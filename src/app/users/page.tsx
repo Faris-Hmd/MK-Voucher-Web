@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from 'react';
-import { fetchActiveSessionsAPI, fetchHostsAPI, removeActiveSessionAPI, fetchVouchersAPI, fetchLeasesAPI, fetchSchedulersAPI, formatUptimeAPI } from '@/api';
+import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI } from '@/api';
 import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle } from 'lucide-react';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 export default function UsersPage() {
   const [data, setData] = useState<any[]>([]);
@@ -31,58 +32,36 @@ export default function UsersPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [activeRaw, hostsRaw, usersRaw, leasesRaw, schedsRaw] = await Promise.all([
-        fetchActiveSessionsAPI().catch(() => []),
-        fetchHostsAPI().catch(() => []),
-        fetchVouchersAPI().catch(() => []),
-        fetchLeasesAPI().catch(() => []),
-        fetchSchedulersAPI().catch(() => [])
-      ]);
+      const clients = await fetchNetworkClientsAPI();
 
-      const active = Array.isArray(activeRaw) ? activeRaw : [];
-      const hosts = Array.isArray(hostsRaw) ? hostsRaw : [];
-      const users = Array.isArray(usersRaw) ? usersRaw : [];
-      const leases = Array.isArray(leasesRaw) ? leasesRaw : [];
-
-      const hostClients = hosts.map((h: any) => {
-        const hostMac = (h['mac-address'] || '').toLowerCase();
-        const session = active.find((s: any) => (s['mac-address'] || '').toLowerCase() === hostMac || s.address === h.address);
-        const isOnline = !!session;
-        const userName = session?.user || h.comment || '';
-        const userObj = userName ? users.find((u: any) => u.name === userName) : null;
-        const lease = leases.find((l: any) => (l['mac-address'] || '').toLowerCase() === hostMac);
-
-        let deviceName = lease?.['host-name'] || h['host-name'] || '';
-        if (!deviceName) deviceName = isOnline ? (session?.user || 'Active Client') : 'Offline Client';
-
-        return {
-          id: h['.id'] || hostMac || h.address,
-          name: deviceName,
-          ip: h.address || session?.address || 'N/A',
-          mac: hostMac,
-          isOnline,
-          usage: session ? formatBytes(session['bytes-out']) : '—',
-          session: session ? formatUptimeAPI(session.uptime) : '—',
-          rawSession: session,
-          profile: userObj?.profile || session?.profile || 'default'
-        };
-      });
+      const unifiedClients = clients.map((c: any) => ({
+        id: c.id,
+        sessionId: c.sessionId,
+        name: c.name,
+        ip: c.ipAddress || 'N/A',
+        mac: c.macAddress,
+        isOnline: c.isOnline,
+        usage: c.isOnline ? formatBytes(c.bytesOut) : '—',
+        session: c.isOnline ? formatUptimeAPI(c.uptime) : '—',
+        rawSession: c.sessionId ? { '.id': c.sessionId } : null,
+        profile: c.profile || 'default'
+      }));
 
       const seen = new Set<string>();
-      const unifiedClients = hostClients.filter((c: any) => {
+      const deduplicatedClients = unifiedClients.filter((c: any) => {
         if (!c.ip || c.ip === 'N/A') return true;
         if (seen.has(c.ip)) return false;
         seen.add(c.ip);
         return true;
       });
 
-      unifiedClients.sort((a: any, b: any) => {
+      deduplicatedClients.sort((a: any, b: any) => {
         if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
         return a.name.localeCompare(b.name);
       });
 
-      setData(unifiedClients);
-      setOnlineCount(unifiedClients.filter((c: any) => c.isOnline).length);
+      setData(deduplicatedClients);
+      setOnlineCount(deduplicatedClients.filter((c: any) => c.isOnline).length);
     } catch (error) {
       console.error("Error loading users data:", error);
     } finally {
@@ -113,7 +92,8 @@ export default function UsersPage() {
   );
 
   return (
-    <div style={{ padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+      {isLoading && <LoadingSpinner overlay message="Loading network users..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
           Connected Users

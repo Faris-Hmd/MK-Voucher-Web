@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { useRouter, usePathname } from 'next/navigation';
-import { checkConnectionAPI, fetchSystemResourcesAPI, fetchSystemHealthAPI, fetchActiveSessionsAPI, setServerUrl, fetchRouterProfilesAPI } from '@/api';
+
+import { setServerUrl, fetchRouterProfilesAPI } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
@@ -13,122 +13,131 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isRouterConnected, setIsRouterConnected] = useState(false);
   const [activeRouter, setActiveRouter] = useState<RouterConfig | null>(null);
   const [savedRouters, setSavedRouters] = useState<RouterConfig[]>([]);
-  const [isConnected, setIsConnected] = useState<boolean | null>(null);
-  const [resources, setResources] = useState<any>(null);
-  const [health, setHealth] = useState<any>(null);
-  const [onlineCount, setOnlineCount] = useState<number>(0);
-  
-  const checkInterval = useRef<any>(null);
+  const [wsStatuses, setWsStatuses] = useState<any[]>([]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const storedTheme = localStorage.getItem('@theme');
+      if (storedTheme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+      }
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
-      // Force the app to use the secure proxy
-      setServerUrl('/api/vps');
+      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '/api/vps') : '/api/vps';
+      setServerUrl(storedUrl);
+
       let routers: RouterConfig[] = [];
       try {
-        const cloudRouters = await fetchRouterProfilesAPI();
-        if (cloudRouters && cloudRouters.length > 0) {
-          routers = cloudRouters as RouterConfig[];
+        const localSaved = typeof window !== 'undefined' ? localStorage.getItem('@saved_routers') : null;
+        if (localSaved) {
+          routers = JSON.parse(localSaved);
+        } else {
+          const cloudRouters = await fetchRouterProfilesAPI();
+          if (cloudRouters && cloudRouters.length > 0) {
+            routers = cloudRouters as RouterConfig[];
+          }
         }
       } catch (e) {
         console.error("Failed to fetch cloud routers", e);
       }
-
       setSavedRouters(routers);
+
+      const activeConf = typeof window !== 'undefined' ? localStorage.getItem('@router_config') : null;
+      if (activeConf) {
+        try {
+          const parsed = JSON.parse(activeConf);
+          if (parsed) {
+            setActiveRouter(parsed);
+            setIsRouterConnected(true);
+          }
+        } catch (e) {}
+      }
+
       setIsAutoConnecting(false);
     })();
   }, []);
 
   useEffect(() => {
-    if (isRouterConnected) {
-      checkStatus();
-      checkInterval.current = setInterval(checkStatus, 60000);
-      return () => clearInterval(checkInterval.current);
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => console.log('SW registered:', reg.scope))
+        .catch(err => console.error('SW registration failed:', err));
     }
-  }, [isRouterConnected, activeRouter?.id]);
+  }, []);
 
-  const checkStatus = async () => {
-    if (!isRouterConnected || !activeRouter) return;
-    try {
-      const status = await checkConnectionAPI();
-      setIsConnected(status);
-      if (status) {
-        const [res, h, active] = await Promise.all([
-          fetchSystemResourcesAPI(),
-          fetchSystemHealthAPI(),
-          fetchActiveSessionsAPI().catch(() => [])
-        ]);
-        setResources(res);
-        setHealth(h);
-        setOnlineCount(Array.isArray(active) ? active.length : 0);
-      } else {
-        setResources(null);
-        setHealth(null);
-        setOnlineCount(0);
-      }
-    } catch (e) {
-      setIsConnected(false);
-      setResources(null);
-      setHealth(null);
-      setOnlineCount(0);
+  useEffect(() => {
+    let ws: WebSocket;
+    let reconnectTimeout: any;
+
+    const connectWs = () => {
+      const wsUrl = 'wss://187-127-234-201.nip.io/ws';
+      
+      ws = new WebSocket(wsUrl);
+      ws.onmessage = (event) => {
+        try {
+          const payload = JSON.parse(event.data);
+          if (payload.type === 'status_update') {
+            setWsStatuses(payload.data);
+          }
+        } catch (e) {}
+      };
+      ws.onclose = () => {
+        reconnectTimeout = setTimeout(connectWs, 5000);
+      };
+    };
+
+    connectWs();
+    return () => {
+      clearTimeout(reconnectTimeout);
+      if (ws) ws.close();
+    };
+  }, []);
+
+  const activeRouterWsData = wsStatuses.find(r => r.id === activeRouter?.id);
+  const isConnected = activeRouterWsData?.status === 'online';
+  const resources = isConnected ? {
+    uptime: activeRouterWsData.uptime,
+    'cpu-load': activeRouterWsData.cpuLoad,
+    'free-memory': activeRouterWsData.freeMemory,
+    'total-memory': activeRouterWsData.totalMemory,
+  } : null;
+  const health = isConnected ? activeRouterWsData.health : null;
+
+  const updateSavedRouters = (updated: RouterConfig[]) => {
+    setSavedRouters(updated);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('@saved_routers', JSON.stringify(updated));
     }
   };
-
-
 
   const connectRouter = async (router: RouterConfig, useVpn: boolean): Promise<boolean> => {
     const targetConfig = { ...router, useVpn };
-    await saveConfig(targetConfig);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('@router_config', JSON.stringify(targetConfig));
+    }
     setActiveRouter(targetConfig);
 
-    let verifySuccess = false;
-    const maxRetries = useVpn ? 3 : 1;
-    for (let attempt = 1; attempt <= maxRetries; attempt++) {
-      const status = await checkConnectionAPI();
-      if (status) {
-        verifySuccess = true;
-        break;
-      }
-      if (attempt < maxRetries) {
-        await new Promise(r => setTimeout(r, 1000));
-      }
-    }
+    setIsRouterConnected(true);
+    setIsAutoConnecting(false);
 
-    if (verifySuccess) {
-      setIsConnected(true);
-      setIsRouterConnected(true);
-      setIsAutoConnecting(false);
-      try {
-        const [res, h, active] = await Promise.all([
-          fetchSystemResourcesAPI(),
-          fetchSystemHealthAPI(),
-          fetchActiveSessionsAPI().catch(() => [])
-        ]);
-        setResources(res);
-        setHealth(h);
-        setOnlineCount(Array.isArray(active) ? active.length : 0);
-      } catch (e) {}
-
-      setSavedRouters(prev => {
-        const updatedList = prev.map(r => r.id === router.id ? { ...r, useVpn } : r);
-        return updatedList;
-      });
-      return true;
-    } else {
-      setIsConnected(false);
-      setIsRouterConnected(false);
-      return false;
-    }
+    setSavedRouters(prev => {
+      const updatedList = prev.map(r => r.id === router.id ? { ...r, useVpn } : r);
+      return updatedList;
+    });
+    return true;
   };
 
   const disconnectRouter = async () => {
-    await saveConfig(null as any);
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem('@router_config');
+    }
     setActiveRouter(null);
-    setIsConnected(false);
     setIsRouterConnected(false);
-    setResources(null);
-    setHealth(null);
-    setOnlineCount(0);
   };
 
   if (isAutoConnecting) {
@@ -143,7 +152,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return (
       <RouterSelection
         savedRouters={savedRouters}
+        wsStatuses={wsStatuses}
         onConnectRouter={connectRouter}
+        onUpdateSavedRouters={updateSavedRouters}
       />
     );
   }

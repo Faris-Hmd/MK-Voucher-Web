@@ -15,14 +15,17 @@ export default function BottomNav() {
   const pathname = usePathname();
 
   return (
-    <nav style={{
-      display: 'flex',
-      flexDirection: 'row',
-      borderTop: '1px solid var(--glass-border)',
-      paddingTop: '10px',
-      paddingBottom: '20px',
-      backgroundColor: 'var(--background)'
-    }}>
+    <nav 
+      className="mobile-nav"
+      style={{
+        display: 'flex',
+        flexDirection: 'row',
+        borderTop: '1px solid var(--glass-border)',
+        paddingTop: '10px',
+        paddingBottom: '20px',
+        backgroundColor: 'var(--background)'
+      }}
+    >
       {tabs.map((tab) => {
         const Icon = tab.icon;
         // Default to /vouchers if pathname is '/'

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createVouchersAPI } from '@/api';
 import { RefreshCcw, AlertCircle, Server, Clock, CheckCircle, Circle, Ticket, Key } from 'lucide-react';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 type Profile = { '.id': string; name: string };
 
@@ -60,7 +61,8 @@ export default function VouchersPage() {
   const noProfiles = profiles.length === 0 && !isLoading;
 
   return (
-    <div style={{ padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+      {isLoading && <LoadingSpinner overlay message="Loading profiles..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           Select Profile

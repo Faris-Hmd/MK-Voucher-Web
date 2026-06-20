@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 import { Ticket, ArrowRightLeft, Cpu, Activity, Clock, Thermometer } from 'lucide-react';
 import { formatUptimeAPI } from '@/api';
 import { RouterConfig } from '@/store';
@@ -20,9 +21,32 @@ const TAB_TITLES: Record<string, string> = {
   '/users': 'Users',
 };
 
+const NAV_ITEMS = [
+  { href: '/vouchers', label: 'Vouchers' },
+  { href: '/profiles', label: 'Profiles' },
+  { href: '/batch', label: 'Batch' },
+  { href: '/users', label: 'Users' },
+];
+
 export default function Header({ activeRouter, isConnected, resources, health, onDisconnect }: HeaderProps) {
   const pathname = usePathname();
   const title = TAB_TITLES[pathname] || (pathname === '/' ? 'Vouchers' : 'App');
+
+  const getRouterImage = (router: RouterConfig | null) => {
+    if (!router) return null;
+    const nameLower = (router.name || '').toLowerCase();
+    const modelLower = (router.model || '').toLowerCase();
+    
+    if (nameLower.includes('hap ax2') || nameLower.includes('hap-ax2') || nameLower.includes('hap_ax2') || modelLower.includes('hap-ax2') || modelLower.includes('hap ax2') || modelLower.includes('hap_ax2')) {
+      return '/hap-ax2.png';
+    }
+    if (nameLower.includes('l009') || modelLower.includes('l009')) {
+      return '/l009.png';
+    }
+    return null;
+  };
+
+  const routerImg = getRouterImage(activeRouter);
 
   const getTemperature = () => {
     if (!health) return null;
@@ -34,29 +58,69 @@ export default function Header({ activeRouter, isConnected, resources, health, o
   };
 
   return (
-    <header style={{ paddingBottom: '4px' }}>
+    <header style={{ paddingBottom: '4px', borderBottom: '1px solid var(--glass-border)', backgroundColor: 'var(--background)' }}>
       <div style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '14px 20px 10px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }}>
-            <Ticket size={20} color="#fff" />
+        <div style={{ display: 'flex', alignItems: 'center' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div style={{
+              width: '36px',
+              height: '36px',
+              borderRadius: '8px',
+              backgroundColor: 'var(--primary)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              boxShadow: '0 0 10px rgba(59, 130, 246, 0.3)'
+            }}>
+              <Ticket size={20} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <h1 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.4px', lineHeight: '1.2' }}>
+                MK-Voucher
+              </h1>
+              <span className="mobile-nav" style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                {title}
+              </span>
+            </div>
           </div>
-          <div style={{ display: 'flex', alignItems: 'center' }}>
-            <h1 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.3px' }}>
-              {title}
-            </h1>
+
+          {/* Desktop Navigation Links */}
+          <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '20px', marginLeft: '30px' }}>
+            {NAV_ITEMS.map((item) => {
+              const isActive = pathname === item.href || (pathname === '/' && item.href === '/vouchers');
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  style={{
+                    fontSize: '13px',
+                    fontWeight: isActive ? '700' : '500',
+                    color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                    position: 'relative',
+                    padding: '6px 0',
+                    transition: 'color 0.2s'
+                  }}
+                >
+                  {item.label}
+                  {isActive && (
+                    <div style={{
+                      position: 'absolute',
+                      bottom: '-2px',
+                      left: 0,
+                      right: 0,
+                      height: '2px',
+                      backgroundColor: 'var(--primary)',
+                      borderRadius: '2px'
+                    }} />
+                  )}
+                </Link>
+              );
+            })}
           </div>
         </div>
 
@@ -70,13 +134,23 @@ export default function Header({ activeRouter, isConnected, resources, health, o
             backgroundColor: 'var(--card-bg)',
             border: '1px solid var(--glass-border)'
           }}>
-            <div style={{
-              width: '6px', height: '6px', borderRadius: '50%',
-              backgroundColor: isConnected ? '#22c55e' : '#ef4444'
-            }} />
+            {routerImg ? (
+              <img src={routerImg} alt="Router" style={{ width: '16px', height: '16px', borderRadius: '4px', objectFit: 'cover', marginRight: '2px' }} />
+            ) : (
+              <div style={{
+                width: '6px', height: '6px', borderRadius: '50%',
+                backgroundColor: isConnected ? '#22c55e' : '#ef4444'
+              }} />
+            )}
             <span style={{ fontSize: '11px', color: 'var(--foreground)', fontWeight: '600', maxWidth: '85px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activeRouter ? (activeRouter.name || activeRouter.ip) : 'Router'}
             </span>
+            {routerImg && (
+              <div style={{
+                width: '6px', height: '6px', borderRadius: '50%',
+                backgroundColor: isConnected ? '#22c55e' : '#ef4444'
+              }} />
+            )}
           </div>
 
           <button

@@ -9,7 +9,21 @@
   --glass-border: rgba(255, 255, 255, 0.08);
   --text-muted: #8e9196;
   --input-bg: #242424;
-  --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+}
+
+:root[data-theme='light'] {
+  --background: #f9fafb;
+  --foreground: #111827;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --accent: #10b981;
+  --secondary: #f3f4f6;
+  --card-bg: #ffffff;
+  --glass-border: rgba(0, 0, 0, 0.06);
+  --text-muted: #6b7280;
+  --input-bg: #f3f4f6;
 }
 
 body {
@@ -94,3 +108,31 @@ input, textarea {
   font-weight: 500;
   display: block;
 }
+
+/* Spinner Animation */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spinner {
+  animation: spin 1s linear infinite;
+}
+
+/* Responsiveness Media Queries */
+@media (max-width: 768px) {
+  .desktop-nav {
+    display: none !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .mobile-nav {
+    display: none !important;
+  }
+}
+

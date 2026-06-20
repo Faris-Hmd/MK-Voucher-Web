@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI, generateProfileScript } from '@/api';
-import { RefreshCcw, Server, Plus, X, Time, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle } from 'lucide-react';
+import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI } from '@/api';
+import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle } from 'lucide-react';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 type Profile = { '.id': string; name: string };
 
@@ -104,7 +105,8 @@ export default function ProfilesPage() {
   };
 
   return (
-    <div style={{ padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+      {isLoading && <LoadingSpinner overlay message="Loading profiles..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           PROFILES ({profiles.length})
@@ -303,11 +305,7 @@ export default function ProfilesPage() {
                   if (isData) {
                     return '# Voucher only ends by usage. No wall-clock timeout script generated.';
                   } else {
-                    const parts = comment.split('|');
-                    let validity = '1h'; // default fallback
-                    const timePart = parts.find((pt: string) => pt.startsWith('TIME:'));
-                    if (timePart) validity = timePart.split(':')[1];
-                    return generateProfileScript(validity) || '# No script needed for unlimited time validity.';
+                    return '# The MikroTik script for this profile is generated securely on the VPS backend when the profile is created.';
                   }
                 })()}
               </pre>
