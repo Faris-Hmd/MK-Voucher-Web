@@ -55,20 +55,20 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             setActiveRouter(parsed);
             setIsRouterConnected(true);
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       setIsAutoConnecting(false);
     })();
   }, []);
 
-  useEffect(() => {
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js')
-        .then(reg => console.log('SW registered:', reg.scope))
-        .catch(err => console.error('SW registration failed:', err));
-    }
-  }, []);
+  // useEffect(() => {
+  //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  //     navigator.serviceWorker.register('/sw.js')
+  //       .then(reg => console.log('SW registered:', reg.scope))
+  //       .catch(err => console.error('SW registration failed:', err));
+  //   }
+  // }, []);
 
   useEffect(() => {
     let ws: WebSocket;
@@ -76,7 +76,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
     const connectWs = () => {
       const wsUrl = 'wss://187-127-234-201.nip.io/ws';
-      
+
       ws = new WebSocket(wsUrl);
       ws.onmessage = (event) => {
         try {
@@ -84,7 +84,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           if (payload.type === 'status_update') {
             setWsStatuses(payload.data);
           }
-        } catch (e) {}
+        } catch (e) { }
       };
       ws.onclose = () => {
         reconnectTimeout = setTimeout(connectWs, 5000);
@@ -161,12 +161,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: 'var(--background)' }}>
-      <Header 
-        activeRouter={activeRouter} 
-        isConnected={isConnected} 
-        resources={resources} 
+      <Header
+        activeRouter={activeRouter}
+        isConnected={isConnected}
+        resources={resources}
         health={health}
-        onDisconnect={disconnectRouter} 
+        onDisconnect={disconnectRouter}
       />
       <main style={{ flex: 1, overflowY: 'auto' }}>
         {children}

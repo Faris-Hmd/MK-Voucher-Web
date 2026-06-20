@@ -34,7 +34,11 @@ export default function ProfilesPage() {
 
   const loadProfiles = async () => {
     setIsLoading(true);
-    try { setProfiles(await fetchProfilesAPI()); }
+    try {
+      setProfiles(await fetchProfilesAPI());
+
+
+    }
     catch { }
     finally { setIsLoading(false); }
   };
@@ -50,7 +54,7 @@ export default function ProfilesPage() {
 
   const handleCreate = async () => {
     if (!newProfileName.trim()) { alert('Profile name is required.'); return; }
-    
+
     let limitMB: number | undefined;
     if (limitType === 'data') {
       if (!dataLimit.trim()) {
@@ -69,10 +73,10 @@ export default function ProfilesPage() {
       const validity = limitType === 'time' ? getValidity() : 'unlimited';
       const isUnlimitedTime = limitType === 'data';
       await createProfileAPI(newProfileName.trim(), validity, limitMB, isUnlimitedTime, printLabel.trim());
-      
-      setNewProfileName(''); 
-      setDays('0'); 
-      setHours('1'); 
+
+      setNewProfileName('');
+      setDays('0');
+      setHours('1');
       setMinutes('0');
       setDataLimit('');
       setPrintLabel('');
@@ -130,7 +134,7 @@ export default function ProfilesPage() {
           const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
           const endPart = parts.find((pt: string) => pt.startsWith('END_BY_USAGE:'));
           const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
-          
+
           const limitText = limitPart ? `${limitPart.split(':')[1]} MB` : '';
           const labelText = labelPart ? labelPart.split(':')[1] : '';
           const isDataBased = !!limitText;

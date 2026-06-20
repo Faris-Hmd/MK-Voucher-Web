@@ -21,6 +21,7 @@ export default function VouchersPage() {
     setIsLoading(true);
     try {
       const p = await fetchProfilesAPI();
+      console.log("Profiles:", p);
       setProfiles(p);
       if (p.length > 0 && !selectedProfile) setSelectedProfile(p[0].name);
     } catch { }
@@ -47,8 +48,8 @@ export default function VouchersPage() {
     setIsGenerating(true);
     try {
       const now = new Date();
-      const ts = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
-      const comment = `${ts} | ${String(voucherCount).padStart(4,'0')}`;
+      const ts = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const comment = `${ts} | ${String(voucherCount).padStart(4, '0')}`;
       const results = await createVouchersAPI(selectedProfile, parseInt(voucherCount), parseInt(voucherLength), comment, limitBytesTotal);
       alert(`Done! Generated ${results.length} vouchers for "${selectedProfile}".`);
     } catch (err: any) {
@@ -136,10 +137,10 @@ export default function VouchersPage() {
           <div style={{ flex: 1.2 }}>
             <label className="label">Quantity</label>
             <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
-              <input 
-                type="number" 
-                value={voucherCount} 
-                onChange={e => setVoucherCount(e.target.value)} 
+              <input
+                type="number"
+                value={voucherCount}
+                onChange={e => setVoucherCount(e.target.value)}
                 style={{ flex: 1, fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', background: 'none', border: 'none', outline: 'none' }}
               />
             </div>
@@ -147,8 +148,8 @@ export default function VouchersPage() {
           <div style={{ flex: 1 }}>
             <label className="label">Length</label>
             <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
-              <select 
-                value={voucherLength} 
+              <select
+                value={voucherLength}
                 onChange={e => setVoucherLength(e.target.value)}
                 style={{ flex: 1, fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', background: 'none', border: 'none', outline: 'none', appearance: 'none' }}
               >

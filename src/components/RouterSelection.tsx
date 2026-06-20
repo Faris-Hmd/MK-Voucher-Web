@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { RouterConfig } from '@/store';
 import { executeRouterScriptAPI } from '@/api';
-import { 
-  Server, Wifi, ChevronRight, Plus, Trash2, Edit3, 
-  ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck 
+import {
+  Server, Wifi, ChevronRight, Plus, Trash2, Edit3,
+  ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck
 } from 'lucide-react';
 
 interface RouterSelectionProps {
@@ -17,15 +17,15 @@ interface RouterSelectionProps {
 
 type SelectionView = 'list' | 'add' | 'edit';
 
-export default function RouterSelection({ 
-  savedRouters, 
-  wsStatuses, 
+export default function RouterSelection({
+  savedRouters,
+  wsStatuses,
   onConnectRouter,
-  onUpdateSavedRouters 
+  onUpdateSavedRouters
 }: RouterSelectionProps) {
   const [currentView, setCurrentView] = useState<SelectionView>('list');
   const [editingRouterId, setEditingRouterId] = useState<string | null>(null);
-  
+
   // Form states
   const [deviceName, setDeviceName] = useState('');
   const [ip, setIp] = useState('192.168.88.1');
@@ -33,7 +33,7 @@ export default function RouterSelection({
   const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'other'>('hap-ax2');
   const [user, setUser] = useState('admin');
   const [pass, setPass] = useState('');
-  
+
   // Loading & status states
   const [isLoading, setIsLoading] = useState(false);
   const [zeroTouchStatus, setZeroTouchStatus] = useState('');
@@ -44,7 +44,7 @@ export default function RouterSelection({
   const getRouterImage = (router: RouterConfig) => {
     const nameLower = (router.name || '').toLowerCase();
     const modelLower = (router.model || '').toLowerCase();
-    
+
     if (nameLower.includes('hap ax2') || nameLower.includes('hap-ax2') || nameLower.includes('hap_ax2') || modelLower.includes('hap-ax2') || modelLower.includes('hap ax2') || modelLower.includes('hap_ax2')) {
       return '/hap-ax2.png';
     }
@@ -248,8 +248,8 @@ export default function RouterSelection({
               <h2 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>Active Gateways</h2>
               <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Manage local and cloud router configurations</p>
             </div>
-            <button 
-              className="btn-primary" 
+            <button
+              className="btn-primary"
               style={{ padding: '8px 14px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}
               onClick={handleOpenAdd}
             >
@@ -266,7 +266,7 @@ export default function RouterSelection({
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               {savedRouters.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', border: '1px dashed var(--glass-border)', borderRadius: '16px' }}>
-                  <Server size={32} style={{ marginBottom: '12px', opacity: 0.5 }} />
+                  <Server size={16} style={{ marginBottom: '12px', opacity: 0.5 }} />
                   <p style={{ fontSize: '15px', fontWeight: '600', margin: '0 0 4px' }}>No routers added yet</p>
                   <p style={{ fontSize: '12px', margin: 0 }}>Click the "Add Router" button to get started.</p>
                 </div>
@@ -276,13 +276,13 @@ export default function RouterSelection({
                   const isOnline = wsStatus?.status === 'online';
                   const routerImg = getRouterImage(router);
                   return (
-                    <div 
-                      key={router.id} 
-                      className="glass-card" 
-                      style={{ 
-                        cursor: 'pointer', 
-                        display: 'flex', 
-                        alignItems: 'center', 
+                    <div
+                      key={router.id}
+                      className="glass-card"
+                      style={{
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
                         justifyContent: 'space-between',
                         gap: '15px',
                         transition: 'transform 0.2s, border-color 0.2s',
@@ -290,13 +290,13 @@ export default function RouterSelection({
                       onClick={() => handleConnect(router)}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flex: 1 }}>
-                        <div style={{ 
-                          width: '46px', 
-                          height: '46px', 
-                          borderRadius: '12px', 
-                          backgroundColor: 'var(--secondary)', 
-                          display: 'flex', 
-                          alignItems: 'center', 
+                        <div style={{
+                          width: '46px',
+                          height: '46px',
+                          borderRadius: '12px',
+                          backgroundColor: 'var(--secondary)',
+                          display: 'flex',
+                          alignItems: 'center',
                           justifyContent: 'center',
                           overflow: 'hidden',
                           border: '1px solid var(--glass-border)'
@@ -329,11 +329,11 @@ export default function RouterSelection({
                             </span>
                             {router.wifiName && (
                               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                                 • SSID: {router.wifiName}
+                                • SSID: {router.wifiName}
                               </span>
                             )}
                           </div>
-                          
+
                           {isOnline && wsStatus && wsStatus.cpuLoad !== undefined && (
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
                               <span style={{ backgroundColor: 'var(--secondary)', border: '1px solid var(--glass-border)', padding: '2px 6px', borderRadius: '4px' }}>CPU: {wsStatus.cpuLoad}%</span>
@@ -351,13 +351,13 @@ export default function RouterSelection({
                       </div>
 
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <button 
+                        <button
                           style={{ padding: '8px', color: 'var(--text-muted)', transition: 'color 0.2s' }}
                           onClick={(e) => handleOpenEdit(router, e)}
                         >
                           <Edit3 size={18} />
                         </button>
-                        <button 
+                        <button
                           style={{ padding: '8px', color: '#ef4444', transition: 'color 0.2s' }}
                           onClick={(e) => handleDeleteRouter(router.id!, e)}
                         >
@@ -378,8 +378,8 @@ export default function RouterSelection({
       {(currentView === 'add' || currentView === 'edit') && (
         <div style={{ maxWidth: '600px', margin: '0 auto' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px' }}>
-            <button 
-              style={{ color: 'var(--text-muted)' }} 
+            <button
+              style={{ color: 'var(--text-muted)' }}
               onClick={() => setCurrentView('list')}
             >
               <ArrowLeft size={20} />
@@ -392,10 +392,10 @@ export default function RouterSelection({
           <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div>
               <label className="label">Device Label / Profile Name</label>
-              <input 
-                type="text" 
-                className="input-field" 
-                placeholder="e.g. Living Room AP" 
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. Living Room AP"
                 value={deviceName}
                 onChange={e => setDeviceName(e.target.value)}
               />
@@ -404,20 +404,20 @@ export default function RouterSelection({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
               <div>
                 <label className="label">Local IP / Gateway</label>
-                <input 
-                  type="text" 
-                  className="input-field" 
-                  placeholder="e.g. 192.168.88.1" 
+                <input
+                  type="text"
+                  className="input-field"
+                  placeholder="e.g. 192.168.88.1"
                   value={ip}
                   onChange={e => setIp(e.target.value)}
                 />
               </div>
               <div>
                 <label className="label">SSID (Wi-Fi Name)</label>
-                <input 
-                  type="text" 
-                  className="input-field" 
-                  placeholder="e.g. Abdo Wifi" 
+                <input
+                  type="text"
+                  className="input-field"
+                  placeholder="e.g. Abdo Wifi"
                   value={wifiName}
                   onChange={e => setWifiName(e.target.value)}
                 />
@@ -452,18 +452,18 @@ export default function RouterSelection({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
               <div>
                 <label className="label">Admin Username</label>
-                <input 
-                  type="text" 
-                  className="input-field" 
+                <input
+                  type="text"
+                  className="input-field"
                   value={user}
                   onChange={e => setUser(e.target.value)}
                 />
               </div>
               <div>
                 <label className="label">Admin Password</label>
-                <input 
-                  type="password" 
-                  className="input-field" 
+                <input
+                  type="password"
+                  className="input-field"
                   placeholder="Leave empty if none"
                   value={pass}
                   onChange={e => setPass(e.target.value)}
@@ -473,18 +473,18 @@ export default function RouterSelection({
 
             {/* Quick Actions Panel */}
             <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button 
-                className="btn-primary" 
+              <button
+                className="btn-primary"
                 style={{ width: '100%', gap: '8px' }}
                 onClick={handleSaveLocally}
               >
                 Save Locally
               </button>
 
-              <button 
-                className="btn-primary" 
-                style={{ 
-                  width: '100%', 
+              <button
+                className="btn-primary"
+                style={{
+                  width: '100%',
                   backgroundColor: 'var(--accent)',
                   gap: '8px'
                 }}
@@ -494,9 +494,9 @@ export default function RouterSelection({
                 {isLoading ? 'Configuring Tunnel...' : 'Auto-Provision Cloud VPN (REST)'}
               </button>
 
-              <button 
-                style={{ 
-                  width: '100%', 
+              <button
+                style={{
+                  width: '100%',
                   padding: '12px',
                   borderRadius: '10px',
                   border: '1px solid var(--glass-border)',
@@ -544,7 +544,7 @@ export default function RouterSelection({
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={20} /> RouterOS Setup Script
               </h3>
-              <button 
+              <button
                 style={{ color: 'var(--text-muted)', fontSize: '20px', fontWeight: '700' }}
                 onClick={() => setShowScriptModal(false)}
               >
@@ -604,8 +604,8 @@ export default function RouterSelection({
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button 
-                className="btn-primary" 
+              <button
+                className="btn-primary"
                 style={{ padding: '8px 20px', borderRadius: '8px', backgroundColor: 'var(--secondary)', color: 'var(--foreground)' }}
                 onClick={() => setShowScriptModal(false)}
               >

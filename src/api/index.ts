@@ -37,6 +37,8 @@ export const fetchRouterProfilesAPI = async (): Promise<Array<{ id: string; name
 };
 
 export const fetchProfilesAPI = async () => {
+  console.log("hit");
+
   const proxyUrl = '/api/vps/api';
   const routerId = await getSelectedRouterId();
   if (!routerId) throw new Error("No router selected");
@@ -49,7 +51,9 @@ export const fetchProfilesAPI = async () => {
     const txt = await res.text();
     throw new Error(`Failed to fetch profiles (${res.status}): ${txt.substring(0, 100)}`);
   }
-  return await res.json();
+  const data = await res.json();
+  console.log("Fetched profiles:", data);
+  return data;
 };
 
 export const deleteProfileAPI = async (id: string) => {
