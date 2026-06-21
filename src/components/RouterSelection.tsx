@@ -1,11 +1,15 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
-import { executeRouterScriptAPI } from '@/api';
+import { executeRouterScriptAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI } from '@/api';
+import { useModal } from '@/context/ModalContext';
+
 import {
-  Server, Wifi, ChevronRight, Plus, Trash2, Edit3,
-  ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck
+  Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
+  ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
+  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2
 } from 'lucide-react';
 
 interface RouterSelectionProps {
@@ -23,6 +27,8 @@ export default function RouterSelection({
   onConnectRouter,
   onUpdateSavedRouters
 }: RouterSelectionProps) {
+  const nextRouter = useRouter();
+  const { showAlert, showConfirm } = useModal();
   const [currentView, setCurrentView] = useState<SelectionView>('list');
   const [editingRouterId, setEditingRouterId] = useState<string | null>(null);
 
@@ -40,6 +46,20 @@ export default function RouterSelection({
   const [showScriptModal, setShowScriptModal] = useState(false);
   const [generatedScript, setGeneratedScript] = useState('');
   const [copied, setCopied] = useState(false);
+  const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
+  const [connectingRouterId, setConnectingRouterId] = useState<string | null>(null);
+
+  const editingRouter = savedRouters.find(r => r.id === editingRouterId);
+  const isCloudRouter = editingRouter ? (editingRouter.isCloudManaged || editingRouter.useVpn) : false;
+  const showLocalIpField = currentView === 'edit' && !isCloudRouter;
+
+  useEffect(() => {
+    const handleGlobalClick = () => {
+      setActiveDropdownId(null);
+    };
+    window.addEventListener('click', handleGlobalClick);
+    return () => window.removeEventListener('click', handleGlobalClick);
+  }, []);
 
   const getRouterImage = (router: RouterConfig) => {
     const nameLower = (router.name || '').toLowerCase();
@@ -54,13 +74,14 @@ export default function RouterSelection({
     return null;
   };
 
-  const handleConnect = async (router: RouterConfig) => {
+  const handleConnect = async (router: RouterConfig, useVpn: boolean = true) => {
+    setConnectingRouterId(router.id || null);
     setIsLoading(true);
-    // Connect using VPN if it's a cloud-managed router, otherwise direct local IP
-    const success = await onConnectRouter(router, !!router.isCloudManaged);
+    const success = await onConnectRouter(router, useVpn);
     setIsLoading(false);
+    setConnectingRouterId(null);
     if (!success) {
-      alert('Failed to connect to router. Check your network or credentials.');
+      showAlert('Connection Failed', 'Failed to connect to router. Check your network or credentials.', 'error');
     }
   };
 
@@ -89,51 +110,82 @@ export default function RouterSelection({
 
   const handleDeleteRouter = async (routerId: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('Are you sure you want to delete this router configuration?')) return;
-    const updated = savedRouters.filter(r => r.id !== routerId);
-    onUpdateSavedRouters(updated);
+    showConfirm(
+      'Delete Router',
+      'Are you sure you want to delete this router configuration from the cloud?',
+      async () => {
+        try {
+          setIsLoading(true);
+          await deleteRouterProfileAPI(routerId);
+          const fresh = await fetchRouterProfilesAPI();
+          onUpdateSavedRouters(fresh || []);
+          showAlert('Deleted', 'Router deleted successfully.', 'success');
+        } catch (err: any) {
+          console.error(err);
+          showAlert('Delete Failed', `Failed to delete router: ${err.message}`, 'error');
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    );
   };
 
   const getVpsIp = () => {
     const storedUrl = localStorage.getItem('@server_url') || '/api/vps';
+    let resolved = '';
     if (storedUrl.startsWith('/')) {
-      return window.location.hostname;
+      resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
+    } else {
+      resolved = storedUrl.replace(/^https?:\/\//, '').split(':')[0].split('/')[0];
     }
-    return storedUrl.replace(/^https?:\/\//, '').split(':')[0].split('/')[0];
-  };
-
-  // Local Save
-  const handleSaveLocally = () => {
-    if (!deviceName && !wifiName) {
-      alert('Please enter a Device Label or Wi-Fi SSID.');
-      return;
-    }
-    if (!ip) {
-      alert('Please enter the Local IP/Gateway address.');
-      return;
-    }
-
-    const routerId = editingRouterId || `local_${Date.now()}`;
-    const newConfig: RouterConfig = {
-      id: routerId,
-      name: deviceName || wifiName || ip,
-      ip: ip.trim(),
-      user: user.trim(),
-      pass,
-      wifiName: wifiName.trim(),
-      model: routerModel,
-      isCloudManaged: false,
+    
+    // Check if private IP or localhost
+    const isPrivate = (hostStr: string) => {
+      const clean = hostStr.trim().toLowerCase();
+      if (clean === 'localhost' || clean === '127.0.0.1') return true;
+      if (clean.startsWith('192.168.')) return true;
+      if (clean.startsWith('10.')) return true;
+      const parts = clean.split('.');
+      if (parts.length === 4 && parts[0] === '172') {
+        const second = parseInt(parts[1], 10);
+        if (!isNaN(second) && second >= 16 && second <= 31) return true;
+      }
+      return false;
     };
 
-    let updatedList: RouterConfig[];
-    if (editingRouterId) {
-      updatedList = savedRouters.map(r => r.id === editingRouterId ? newConfig : r);
-    } else {
-      updatedList = [newConfig, ...savedRouters];
+    if (isPrivate(resolved)) {
+      return '187.127.234.201';
+    }
+    return resolved;
+  };
+
+  // Update Cloud Profile
+  const handleUpdateRouter = async () => {
+    if (!editingRouterId) return;
+    if (!deviceName && !wifiName) {
+      showAlert('Input Required', 'Please enter a Device Label or Wi-Fi SSID.', 'warning');
+      return;
     }
 
-    onUpdateSavedRouters(updatedList);
-    setCurrentView('list');
+    setIsLoading(true);
+    try {
+      await updateRouterProfileAPI(editingRouterId, {
+        name: deviceName,
+        wifiName: wifiName,
+        user: user,
+        pass: pass,
+        model: routerModel,
+      });
+      const fresh = await fetchRouterProfilesAPI();
+      onUpdateSavedRouters(fresh || []);
+      showAlert('Saved', 'Router changes saved successfully.', 'success');
+      setCurrentView('list');
+    } catch (err: any) {
+      console.error(err);
+      showAlert('Save Failed', `Failed to save changes: ${err.message}`, 'error');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // Generate Cloud VPN Script (Server-side)
@@ -170,7 +222,7 @@ export default function RouterSelection({
   // Auto-Provision via REST
   const handleAutoProvisionVPN = async () => {
     if (!ip || !user) {
-      alert('Please fill out the Local IP and Administrator credentials.');
+      showAlert('Credentials Required', 'Please fill out the Local IP and Administrator credentials.', 'warning');
       return;
     }
 
@@ -202,14 +254,14 @@ export default function RouterSelection({
         model: data.router.model,
       };
 
-      const updated = [completeConfig, ...savedRouters.filter(r => r.id !== completeConfig.id)];
-      onUpdateSavedRouters(updated);
+      const fresh = await fetchRouterProfilesAPI();
+      onUpdateSavedRouters(fresh || []);
 
-      alert('Auto-VPN setup completed successfully! Router is now cloud-linked.');
+      showAlert('VPN Configured', 'Auto-VPN setup completed successfully! Router is now cloud-linked.', 'success');
       setCurrentView('list');
     } catch (e: any) {
       console.error(e);
-      alert(`Auto-provisioning failed: ${e.message || 'REST connection timed out'}.\n\nFallback: Try using the "Generate Terminal Script" method.`);
+      showAlert('Provisioning Failed', `Auto-provisioning failed: ${e.message || 'REST connection timed out'}.\n\nFallback: Try using the "Generate Terminal Script" method.`, 'error');
     } finally {
       setIsLoading(false);
       setZeroTouchStatus('');
@@ -224,9 +276,11 @@ export default function RouterSelection({
       if (data) {
         setGeneratedScript(data.script);
         setShowScriptModal(true);
+        const fresh = await fetchRouterProfilesAPI();
+        onUpdateSavedRouters(fresh || []);
       }
     } catch (e: any) {
-      alert(`Failed to generate terminal script: ${e.message}`);
+      showAlert('Script Error', `Failed to generate terminal script: ${e.message}`, 'error');
     } finally {
       setIsLoading(false);
     }
@@ -235,26 +289,79 @@ export default function RouterSelection({
   const copyScript = () => {
     navigator.clipboard.writeText(generatedScript);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => {
+      setCopied(false);
+      setShowScriptModal(false);
+      setCurrentView('list');
+    }, 1200);
   };
 
   return (
-    <div style={{ padding: '20px', minHeight: '100vh', backgroundColor: 'var(--background)', color: 'var(--foreground)' }}>
+    <div className="app-container" style={{ padding: 0 }}>
+      {/* Brand App Bar / Header */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '16px 20px',
+        borderBottom: '1px solid var(--glass-border)',
+        backgroundColor: 'var(--background)'
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <div style={{
+            width: '36px',
+            height: '36px',
+            borderRadius: '8px',
+            backgroundColor: 'var(--primary)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+            <Ticket size={20} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            <span style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
+              HotSpot
+            </span>
+            <span style={{ fontSize: '9px', fontWeight: '700', color: 'var(--primary)', letterSpacing: '0.8px', textTransform: 'uppercase', marginTop: '1.5px' }}>
+              Manager
+            </span>
+          </div>
+        </div>
+        {currentView === 'list' && (
+          <button
+            onClick={() => nextRouter.push('/register-router')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(59, 130, 246, 0.1)',
+              border: '1.2px solid rgba(59, 130, 246, 0.3)',
+              borderRadius: '8px',
+              padding: '6px 12px',
+              gap: '6px',
+              cursor: 'pointer',
+              color: 'var(--primary)',
+              fontWeight: '700',
+              fontSize: '12px',
+              transition: 'all 0.2s ease',
+            }}
+          >
+            <Plus size={16} />
+            <span>Add Router</span>
+          </button>
+        )}
+      </div>
+
+      <div style={{ padding: '20px' }}>
       {/* List View */}
       {currentView === 'list' && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
             <div>
-              <h2 style={{ fontSize: '24px', fontWeight: '700', margin: 0 }}>Active Gateways</h2>
-              <p style={{ fontSize: '13px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Manage local and cloud router configurations</p>
+              <h2 className="page-title">Active Gateways</h2>
+              <p className="page-subtitle">Manage local and cloud router configurations</p>
             </div>
-            <button
-              className="btn-primary"
-              style={{ padding: '8px 14px', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}
-              onClick={handleOpenAdd}
-            >
-              <Plus size={16} /> Add Router
-            </button>
           </div>
 
           {isLoading ? (
@@ -274,101 +381,333 @@ export default function RouterSelection({
                 savedRouters.map(router => {
                   const wsStatus = wsStatuses.find(s => s.id === router.id);
                   const isOnline = wsStatus?.status === 'online';
+                  const isConnectingThis = connectingRouterId === router.id;
                   const routerImg = getRouterImage(router);
+
                   return (
                     <div
                       key={router.id}
-                      className="glass-card"
                       style={{
-                        cursor: 'pointer',
+                        backgroundColor: 'var(--card-bg)',
+                        borderRadius: '12px',
+                        border: '1.2px solid var(--glass-border)',
+                        padding: '12px',
+                        marginBottom: '16px',
                         display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '15px',
-                        transition: 'transform 0.2s, border-color 0.2s',
+                        flexDirection: 'column',
+                        gap: '10px',
+                        position: 'relative',
+                        zIndex: activeDropdownId === router.id ? 10 : 1
                       }}
-                      onClick={() => handleConnect(router)}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '15px', flex: 1 }}>
-                        <div style={{
-                          width: '46px',
-                          height: '46px',
-                          borderRadius: '12px',
-                          backgroundColor: 'var(--secondary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          overflow: 'hidden',
-                          border: '1px solid var(--glass-border)'
-                        }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', flex: 1, gap: '12px' }}>
                           {routerImg ? (
-                            <img src={routerImg} alt="Router" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                            <img
+                              src={routerImg}
+                              style={{ width: '44px', height: '44px', objectFit: 'contain' }}
+                              alt="Router"
+                            />
                           ) : (
-                            <Server size={22} color="var(--primary)" />
-                          )}
-                        </div>
-                        <div style={{ flex: 1 }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700' }}>
-                              {router.name || router.ip || 'Unnamed Router'}
-                            </h3>
-                            {router.isCloudManaged ? (
-                              <span style={{ fontSize: '10px', backgroundColor: 'rgba(59, 130, 246, 0.15)', color: '#3b82f6', padding: '2px 6px', borderRadius: '4px', fontWeight: '700' }}>Cloud VPN</span>
-                            ) : (
-                              <span style={{ fontSize: '10px', backgroundColor: 'rgba(107, 114, 128, 0.15)', color: 'var(--text-muted)', padding: '2px 6px', borderRadius: '4px', fontWeight: '700' }}>Local</span>
-                            )}
-                            {isOnline ? (
-                              <span style={{ fontSize: '10px', backgroundColor: 'rgba(34, 197, 94, 0.15)', color: '#22c55e', padding: '2px 6px', borderRadius: '4px', fontWeight: '700' }}>Online</span>
-                            ) : (
-                              <span style={{ fontSize: '10px', backgroundColor: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', padding: '2px 6px', borderRadius: '4px', fontWeight: '700' }}>Offline</span>
-                            )}
-                          </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '4px', flexWrap: 'wrap' }}>
-                            <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <Wifi size={12} /> {router.isCloudManaged ? router.vpnIp : router.ip}
-                            </span>
-                            {router.wifiName && (
-                              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                                • SSID: {router.wifiName}
-                              </span>
-                            )}
-                          </div>
-
-                          {isOnline && wsStatus && wsStatus.cpuLoad !== undefined && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px', fontSize: '11px', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
-                              <span style={{ backgroundColor: 'var(--secondary)', border: '1px solid var(--glass-border)', padding: '2px 6px', borderRadius: '4px' }}>CPU: {wsStatus.cpuLoad}%</span>
-                              {wsStatus.totalMemory && wsStatus.freeMemory && (
-                                <span style={{ backgroundColor: 'var(--secondary)', border: '1px solid var(--glass-border)', padding: '2px 6px', borderRadius: '4px' }}>
-                                  RAM: {Math.round(((wsStatus.totalMemory - wsStatus.freeMemory) / wsStatus.totalMemory) * 100)}%
-                                </span>
-                              )}
-                              {wsStatus.uptime && (
-                                <span style={{ backgroundColor: 'var(--secondary)', border: '1px solid var(--glass-border)', padding: '2px 6px', borderRadius: '4px' }}>Up: {wsStatus.uptime.replace(/[0-9]+s/g, '') || '< 1m'}</span>
-                              )}
+                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', backgroundColor: 'var(--input-bg)', display: 'flex', justifyContent: 'center', alignItems: 'center', border: '1.5px solid var(--glass-border)' }}>
+                              <Cpu size={22} color="var(--text-muted)" />
                             </div>
                           )}
+
+                          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
+                              {router.name || 'MikroTik Router'}
+                            </h3>
+
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                              {router.isCloudManaged && (
+                                <div style={{
+                                  padding: '3px 6px',
+                                  borderRadius: '6px',
+                                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                                  border: '1px solid rgba(59, 130, 246, 0.3)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '3px',
+                                  color: '#3b82f6',
+                                  fontSize: '9px',
+                                  fontWeight: '700'
+                                }}>
+                                  <Cloud size={10} />
+                                  <span>CLOUD</span>
+                                </div>
+                              )}
+                              {wsStatus ? (
+                                <div style={{
+                                  padding: '1.5px 6px',
+                                  borderRadius: '6px',
+                                  backgroundColor: isOnline ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                                  border: '1px solid ' + (isOnline ? 'rgba(34, 197, 94, 0.25)' : 'rgba(239, 68, 68, 0.25)'),
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  color: isOnline ? '#22c55e' : '#ef4444',
+                                  fontSize: '9px',
+                                  fontWeight: '700',
+                                  textTransform: 'uppercase'
+                                }}>
+                                  <div style={{
+                                    width: '5px',
+                                    height: '5px',
+                                    borderRadius: '50%',
+                                    backgroundColor: isOnline ? '#22c55e' : '#ef4444'
+                                  }} />
+                                  <span>{wsStatus.status}</span>
+                                </div>
+                              ) : (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                  <Loader2 size={10} color="var(--text-muted)" style={{ animation: 'spin 1s linear infinite' }} />
+                                  <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: '500' }}>Checking...</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          {router.isCloudManaged ? (
+                            <button
+                              disabled={isConnectingThis || isLoading}
+                              onClick={(e) => { e.stopPropagation(); handleConnect(router, true); }}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                backgroundColor: 'var(--primary)',
+                                padding: '6px 12px',
+                                borderRadius: '8px',
+                                gap: '4px',
+                                opacity: (isConnectingThis || isLoading) ? 0.6 : 1,
+                                color: '#fff',
+                                fontSize: '11px',
+                                fontWeight: '700',
+                                cursor: 'pointer',
+                                border: 'none'
+                              }}
+                            >
+                              {isConnectingThis ? (
+                                <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
+                              ) : (
+                                <Cloud size={12} />
+                              )}
+                              <span>Connect</span>
+                            </button>
+                          ) : (
+                            <div style={{ display: 'flex', gap: '4px' }}>
+                              <button
+                                disabled={isConnectingThis || isLoading}
+                                onClick={(e) => { e.stopPropagation(); handleConnect(router, false); }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  backgroundColor: 'var(--secondary)',
+                                  padding: '6px 8px',
+                                  borderRadius: '8px',
+                                  gap: '4px',
+                                  border: '1px solid var(--glass-border)',
+                                  color: 'var(--foreground)',
+                                  fontSize: '10px',
+                                  fontWeight: '600',
+                                  cursor: 'pointer'
+                                }}
+                              >
+                                <Wifi size={12} />
+                                <span>Local</span>
+                              </button>
+                              <button
+                                disabled={isConnectingThis || isLoading}
+                                onClick={(e) => { e.stopPropagation(); handleConnect(router, true); }}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  backgroundColor: 'var(--primary)',
+                                  padding: '6px 8px',
+                                  borderRadius: '8px',
+                                  gap: '4px',
+                                  color: '#fff',
+                                  fontSize: '10px',
+                                  fontWeight: '600',
+                                  cursor: 'pointer',
+                                  border: 'none'
+                                }}
+                              >
+                                <ShieldCheck size={12} />
+                                <span>VPN</span>
+                              </button>
+                            </div>
+                          )}
+
+                          <div style={{ position: 'relative' }}>
+                            <button
+                              onClick={(e) => { e.stopPropagation(); setActiveDropdownId(activeDropdownId === router.id ? null : (router.id || null)); }}
+                              style={{ padding: '4px', cursor: 'pointer', background: 'none', border: 'none', display: 'flex', alignItems: 'center' }}
+                            >
+                              <MoreVertical size={18} color="var(--text-muted)" />
+                            </button>
+
+                            {activeDropdownId === router.id && (
+                              <div style={{
+                                position: 'absolute',
+                                top: '28px',
+                                right: 0,
+                                backgroundColor: 'var(--card-bg)',
+                                borderRadius: '8px',
+                                border: '1px solid var(--glass-border)',
+                                width: '120px',
+                                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
+                                zIndex: 100,
+                                display: 'flex',
+                                flexDirection: 'column'
+                              }}>
+                                <button
+                                  onClick={(e) => { setActiveDropdownId(null); handleOpenEdit(router, e); }}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: '12px',
+                                    borderBottom: '1px solid var(--glass-border)',
+                                    color: 'var(--foreground)',
+                                    fontSize: '13px',
+                                    fontWeight: 500,
+                                    cursor: 'pointer',
+                                    background: 'none',
+                                    borderLeft: 'none',
+                                    borderRight: 'none',
+                                    borderTop: 'none',
+                                    textAlign: 'left',
+                                    width: '100%'
+                                  }}
+                                >
+                                  <Edit3 size={14} color="var(--foreground)" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); setActiveDropdownId(null); handleDeleteRouter(router.id!, e); }}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: '12px',
+                                    color: '#ef4444',
+                                    fontSize: '13px',
+                                    fontWeight: 500,
+                                    cursor: 'pointer',
+                                    background: 'none',
+                                    border: 'none',
+                                    textAlign: 'left',
+                                    width: '100%'
+                                  }}
+                                >
+                                  <Trash2 size={14} color="#ef4444" />
+                                  <span>Delete</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <button
-                          style={{ padding: '8px', color: 'var(--text-muted)', transition: 'color 0.2s' }}
-                          onClick={(e) => handleOpenEdit(router, e)}
-                        >
-                          <Edit3 size={18} />
-                        </button>
-                        <button
-                          style={{ padding: '8px', color: '#ef4444', transition: 'color 0.2s' }}
-                          onClick={(e) => handleDeleteRouter(router.id!, e)}
-                        >
-                          <Trash2 size={18} />
-                        </button>
-                        <ChevronRight size={20} color="var(--text-muted)" />
-                      </div>
+                      {/* Telemetry Stats Grid (only when online) - Extremely Compact Row */}
+                      {isOnline && wsStatus && (
+                        <div style={{
+                          display: 'flex',
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: '5px',
+                          paddingTop: '6px',
+                          borderTop: '1px solid var(--glass-border)'
+                        }}>
+                          {/* Active Users */}
+                          <div style={{
+                            flex: 1,
+                            display: 'flex',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '3px',
+                            backgroundColor: 'var(--input-bg)',
+                            padding: '4px',
+                            borderRadius: '5px',
+                            border: '1px solid var(--glass-border)',
+                          }}>
+                            <Users size={10} color="var(--text-muted)" />
+                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {wsStatus.activeUsers || 0} <span style={{ color: 'var(--text-muted)', fontWeight: '400', fontSize: '8px' }}>online</span>
+                            </span>
+                          </div>
+
+                          {/* CPU Load */}
+                          <div style={{
+                            flex: 1,
+                            display: 'flex',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '3px',
+                            backgroundColor: 'var(--input-bg)',
+                            padding: '4px',
+                            borderRadius: '5px',
+                            border: '1px solid var(--glass-border)',
+                          }}>
+                            <Activity size={10} color="var(--text-muted)" />
+                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : 'N/A'} <span style={{ color: 'var(--text-muted)', fontWeight: '400', fontSize: '8px' }}>CPU</span>
+                            </span>
+                          </div>
+
+                          {/* RAM Usage */}
+                          <div style={{
+                            flex: 1,
+                            display: 'flex',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '3px',
+                            backgroundColor: 'var(--input-bg)',
+                            padding: '4px',
+                            borderRadius: '5px',
+                            border: '1px solid var(--glass-border)',
+                          }}>
+                            <Cpu size={10} color="var(--text-muted)" />
+                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {wsStatus.totalMemory && wsStatus.freeMemory ? (
+                                `${Math.round((wsStatus.totalMemory - wsStatus.freeMemory) / (1024 * 1024))}/${Math.round(wsStatus.totalMemory / (1024 * 1024))}MB`
+                              ) : (
+                                'N/A'
+                              )}
+                            </span>
+                          </div>
+
+                          {/* Uptime */}
+                          <div style={{
+                            flex: 1,
+                            display: 'flex',
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: '3px',
+                            backgroundColor: 'var(--input-bg)',
+                            padding: '4px',
+                            borderRadius: '5px',
+                            border: '1px solid var(--glass-border)',
+                          }}>
+                            <Clock size={10} color="var(--text-muted)" />
+                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                              {formatUptimeAPI(wsStatus.uptime)}
+                            </span>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })
               )}
+
             </div>
           )}
         </>
@@ -401,32 +740,45 @@ export default function RouterSelection({
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
-              <div>
-                <label className="label">Local IP / Gateway</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder="e.g. 192.168.88.1"
-                  value={ip}
-                  onChange={e => setIp(e.target.value)}
-                />
+            {showLocalIpField ? (
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div>
+                  <label className="label">Local IP / Gateway</label>
+                  <input
+                    type="text"
+                    className="input-field"
+                    placeholder="e.g. 192.168.88.1"
+                    value={ip}
+                    onChange={e => setIp(e.target.value)}
+                  />
+                </div>
+                <div>
+                  <label className="label">SSID (Wi-Fi Name)</label>
+                  <input
+                    type="text"
+                    className="input-field"
+                    placeholder="e.g. Mikrotik WIFI"
+                    value={wifiName}
+                    onChange={e => setWifiName(e.target.value)}
+                  />
+                </div>
               </div>
+            ) : (
               <div>
                 <label className="label">SSID (Wi-Fi Name)</label>
                 <input
                   type="text"
                   className="input-field"
-                  placeholder="e.g. Abdo Wifi"
+                  placeholder="e.g. Mikrotik WIFI"
                   value={wifiName}
                   onChange={e => setWifiName(e.target.value)}
                 />
               </div>
-            </div>
+            )}
 
             <div>
               <label className="label">Hardware Model</label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                 {(['hap-ax2', 'l009', 'other'] as const).map(model => (
                   <button
                     key={model}
@@ -449,7 +801,7 @@ export default function RouterSelection({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
                 <label className="label">Admin Username</label>
                 <input
@@ -473,47 +825,30 @@ export default function RouterSelection({
 
             {/* Quick Actions Panel */}
             <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                className="btn-primary"
-                style={{ width: '100%', gap: '8px' }}
-                onClick={handleSaveLocally}
-              >
-                Save Locally
-              </button>
-
-              <button
-                className="btn-primary"
-                style={{
-                  width: '100%',
-                  backgroundColor: 'var(--accent)',
-                  gap: '8px'
-                }}
-                disabled={isLoading}
-                onClick={handleAutoProvisionVPN}
-              >
-                {isLoading ? 'Configuring Tunnel...' : 'Auto-Provision Cloud VPN (REST)'}
-              </button>
-
-              <button
-                style={{
-                  width: '100%',
-                  padding: '12px',
-                  borderRadius: '10px',
-                  border: '1px solid var(--glass-border)',
-                  backgroundColor: 'var(--secondary)',
-                  color: 'var(--foreground)',
-                  fontWeight: '600',
-                  fontSize: '14px',
-                  textAlign: 'center',
-                }}
-                onClick={handleGenerateScriptModal}
-              >
-                Generate RouterOS Script (Terminal CLI)
-              </button>
+              {currentView === 'edit' ? (
+                <button
+                  className="btn-primary"
+                  style={{ width: '100%', gap: '8px' }}
+                  disabled={isLoading}
+                  onClick={handleUpdateRouter}
+                >
+                  {isLoading ? 'Saving Changes...' : 'Save Changes'}
+                </button>
+              ) : (
+                <button
+                  className="btn-primary"
+                  style={{ width: '100%' }}
+                  onClick={handleGenerateScriptModal}
+                >
+                  Generate RouterOS Script (Terminal CLI)
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
+
+      </div>
 
       {/* Script Copy Modal */}
       {showScriptModal && (

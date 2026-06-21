@@ -1,14 +1,18 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
+import { usePathname } from 'next/navigation';
 
 import { setServerUrl, fetchRouterProfilesAPI } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
 import BottomNav from './BottomNav';
+import { ModalProvider } from '@/context/ModalContext';
+
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
   const [isRouterConnected, setIsRouterConnected] = useState(false);
   const [activeRouter, setActiveRouter] = useState<RouterConfig | null>(null);
@@ -17,6 +21,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
+      localStorage.removeItem('@saved_routers');
       const storedTheme = localStorage.getItem('@theme');
       if (storedTheme === 'light') {
         document.documentElement.setAttribute('data-theme', 'light');
@@ -33,14 +38,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
       let routers: RouterConfig[] = [];
       try {
-        const localSaved = typeof window !== 'undefined' ? localStorage.getItem('@saved_routers') : null;
-        if (localSaved) {
-          routers = JSON.parse(localSaved);
-        } else {
-          const cloudRouters = await fetchRouterProfilesAPI();
-          if (cloudRouters && cloudRouters.length > 0) {
-            routers = cloudRouters as RouterConfig[];
-          }
+        const cloudRouters = await fetchRouterProfilesAPI();
+        if (cloudRouters && cloudRouters.length > 0) {
+          routers = cloudRouters as RouterConfig[];
         }
       } catch (e) {
         console.error("Failed to fetch cloud routers", e);
@@ -110,9 +110,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const updateSavedRouters = (updated: RouterConfig[]) => {
     setSavedRouters(updated);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('@saved_routers', JSON.stringify(updated));
-    }
   };
 
   const connectRouter = async (router: RouterConfig, useVpn: boolean): Promise<boolean> => {
@@ -142,36 +139,56 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   if (isAutoConnecting) {
     return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: 'var(--background)', justifyContent: 'center', alignItems: 'center', gap: '15px', height: '100vh' }}>
-        <p style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '700' }}>Loading your router configurations...</p>
-      </div>
+      <ModalProvider>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: 'var(--background)', justifyContent: 'center', alignItems: 'center', gap: '15px', height: '100dvh' }}>
+          <p style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '700' }}>Loading your router configurations...</p>
+        </div>
+      </ModalProvider>
     );
   }
 
   if (!isRouterConnected) {
+    if (pathname === '/register-router') {
+      return (
+        <ModalProvider>
+          <main style={{ minHeight: '100dvh', backgroundColor: 'var(--background)', overflowY: 'auto' }}>
+            {children}
+          </main>
+        </ModalProvider>
+      );
+    }
+
     return (
-      <RouterSelection
-        savedRouters={savedRouters}
-        wsStatuses={wsStatuses}
-        onConnectRouter={connectRouter}
-        onUpdateSavedRouters={updateSavedRouters}
-      />
+      <ModalProvider>
+        <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: 'var(--background)' }}>
+          <main style={{ flex: 1, overflowY: 'auto' }}>
+            <RouterSelection
+              savedRouters={savedRouters}
+              wsStatuses={wsStatuses}
+              onConnectRouter={connectRouter}
+              onUpdateSavedRouters={updateSavedRouters}
+            />
+          </main>
+        </div>
+      </ModalProvider>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh', backgroundColor: 'var(--background)' }}>
-      <Header
-        activeRouter={activeRouter}
-        isConnected={isConnected}
-        resources={resources}
-        health={health}
-        onDisconnect={disconnectRouter}
-      />
-      <main style={{ flex: 1, overflowY: 'auto' }}>
-        {children}
-      </main>
-      <BottomNav />
-    </div>
+    <ModalProvider>
+      <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: 'var(--background)' }}>
+        <Header
+          activeRouter={activeRouter}
+          isConnected={isConnected}
+          resources={resources}
+          health={health}
+          onDisconnect={disconnectRouter}
+        />
+        <main style={{ flex: 1, overflowY: 'auto' }}>
+          {children}
+        </main>
+        <BottomNav />
+      </div>
+    </ModalProvider>
   );
 }

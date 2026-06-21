@@ -2,12 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI } from '@/api';
+import { useModal } from '@/context/ModalContext';
+
 import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 type Profile = { '.id': string; name: string };
 
 export default function ProfilesPage() {
+  const { showAlert, showConfirm } = useModal();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
@@ -53,17 +56,20 @@ export default function ProfilesPage() {
   };
 
   const handleCreate = async () => {
-    if (!newProfileName.trim()) { alert('Profile name is required.'); return; }
-
+    if (!newProfileName.trim()) { 
+      showAlert('Name Required', 'Profile name is required.', 'warning'); 
+      return; 
+    }
+    
     let limitMB: number | undefined;
     if (limitType === 'data') {
       if (!dataLimit.trim()) {
-        alert('Data limit is required for Data-Based profiles.');
+        showAlert('Limit Required', 'Data limit is required for Data-Based profiles.', 'warning');
         return;
       }
       limitMB = parseInt(dataLimit.trim(), 10);
       if (isNaN(limitMB) || limitMB <= 0) {
-        alert('Invalid data limit. Please enter a positive number.');
+        showAlert('Invalid Limit', 'Invalid data limit. Please enter a positive number.', 'warning');
         return;
       }
     }
@@ -82,15 +88,27 @@ export default function ProfilesPage() {
       setPrintLabel('');
       setShowInlineCreate(false);
       await loadProfiles();
-    } catch (err: any) { alert(err.message); }
+      showAlert('Profile Created', 'Profile created successfully.', 'success');
+    } catch (err: any) { 
+      showAlert('Error Creating Profile', err.message, 'error'); 
+    }
     finally { setIsCreating(false); }
   };
 
   const handleDelete = async (p: Profile) => {
-    if (confirm(`Delete "${p.name}"?`)) {
-      try { await deleteProfileAPI(p['.id']); loadProfiles(); }
-      catch (err: any) { alert(err.message); }
-    }
+    showConfirm(
+      'Delete Profile',
+      `Delete "${p.name}"?`,
+      async () => {
+        try { 
+          await deleteProfileAPI(p['.id']); 
+          loadProfiles(); 
+          showAlert('Deleted', 'Profile deleted successfully.', 'success');
+        } catch (err: any) { 
+          showAlert('Delete Failed', err.message, 'error'); 
+        }
+      }
+    );
   };
 
   const handleSaveEdit = async () => {
@@ -99,7 +117,10 @@ export default function ProfilesPage() {
     try {
       await renameProfileAPI(editTarget['.id'], editName.trim());
       setEditModal(false); loadProfiles();
-    } catch (err: any) { alert(err.message); }
+      showAlert('Profile Renamed', 'Profile renamed successfully.', 'success');
+    } catch (err: any) { 
+      showAlert('Rename Failed', err.message, 'error'); 
+    }
     finally { setIsSaving(false); }
   };
 
@@ -109,7 +130,7 @@ export default function ProfilesPage() {
   };
 
   return (
-    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {isLoading && <LoadingSpinner overlay message="Loading profiles..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
@@ -260,7 +281,7 @@ export default function ProfilesPage() {
           )}
 
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="btn-primary" style={{ flex: 1, backgroundColor: 'var(--secondary)', color: 'var(--foreground)' }} onClick={() => setShowInlineCreate(false)}>Cancel</button>
+            <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setShowInlineCreate(false)}>Cancel</button>
             <button className="btn-primary" style={{ flex: 1 }} onClick={handleCreate} disabled={isCreating}>
               {isCreating ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : 'Save Profile'}
             </button>
@@ -285,7 +306,7 @@ export default function ProfilesPage() {
               <input className="input-field" value={editName} onChange={e => setEditName(e.target.value)} autoFocus />
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button className="btn-primary" style={{ flex: 1, backgroundColor: 'var(--secondary)', color: 'var(--text-muted)' }} onClick={() => setEditModal(false)}>Cancel</button>
+              <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setEditModal(false)}>Cancel</button>
               <button className="btn-primary" style={{ flex: 1 }} onClick={handleSaveEdit} disabled={isSaving}>
                 {isSaving ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : 'Save'}
               </button>

@@ -2,10 +2,12 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI } from '@/api';
+import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 export default function UsersPage() {
+  const { showAlert, showConfirm } = useModal();
   const [data, setData] = useState<any[]>([]);
   const [onlineCount, setOnlineCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,8 +31,8 @@ export default function UsersPage() {
     return <Laptop size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
   };
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
+  const loadData = useCallback(async (isSilent = false) => {
+    if (!isSilent) setIsLoading(true);
     try {
       const clients = await fetchNetworkClientsAPI();
 
@@ -44,7 +46,9 @@ export default function UsersPage() {
         usage: c.isOnline ? formatBytes(c.bytesOut) : '—',
         session: c.isOnline ? formatUptimeAPI(c.uptime) : '—',
         rawSession: c.sessionId ? { '.id': c.sessionId } : null,
-        profile: c.profile || 'default'
+        profile: c.profile || 'default',
+        timeLeft: c.timeLeft || '',
+        voucherCode: c.voucherCode || ''
       }));
 
       const seen = new Set<string>();
@@ -70,19 +74,26 @@ export default function UsersPage() {
   }, []);
 
   useEffect(() => {
-    loadData();
-    const interval = setInterval(() => loadData(), 20000);
+    loadData(false);
+    const interval = setInterval(() => loadData(true), 30000);
     return () => clearInterval(interval);
   }, [loadData]);
 
   const handleKick = async (client: any) => {
     if (!client.rawSession || !client.rawSession['.id']) return;
-    if (confirm(`Are you sure you want to disconnect ${client.name || 'this user'}?`)) {
-      try {
-        await removeActiveSessionAPI(client.rawSession['.id']);
-        loadData();
-      } catch (error: any) { alert(error.message); }
-    }
+    showConfirm(
+      'Disconnect User',
+      `Are you sure you want to disconnect ${client.name || 'this user'}?`,
+      async () => {
+        try {
+          await removeActiveSessionAPI(client.rawSession['.id']);
+          loadData();
+          showAlert('Disconnected', 'User disconnected successfully.', 'success');
+        } catch (error: any) { 
+          showAlert('Disconnect Failed', error.message, 'error'); 
+        }
+      }
+    );
   };
 
   const filteredData = data.filter(item => 
@@ -92,7 +103,7 @@ export default function UsersPage() {
   );
 
   return (
-    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {isLoading && <LoadingSpinner overlay message="Loading network users..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
@@ -103,7 +114,7 @@ export default function UsersPage() {
             <span style={{ color: '#22c55e' }}>{onlineCount} online</span>
             <span style={{ color: 'var(--text-muted)' }}> / {data.length} total</span>
           </span>
-          <button onClick={loadData} disabled={isLoading} style={{ padding: '4px' }}>
+          <button onClick={() => loadData(false)} disabled={isLoading} style={{ padding: '4px' }}>
             {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
           </button>
         </div>
@@ -159,7 +170,31 @@ export default function UsersPage() {
 
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</div>
-                <div style={{ fontFamily: 'monospace', fontSize: '10px', color: 'var(--text-muted)', marginTop: '1px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.ip}</div>
+                <div style={{ fontFamily: 'monospace', fontSize: '10px', marginTop: '1.5px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
+                  {item.voucherCode ? (
+                    <>
+                      <span style={{ color: 'var(--primary)', fontWeight: '700' }}>{item.voucherCode}</span>
+                      {item.timeLeft && (
+                        <>
+                          <span style={{ color: 'var(--text-muted)' }}>•</span>
+                          <span 
+                            style={{ 
+                              fontWeight: '700', 
+                              padding: '1px 5px', 
+                              borderRadius: '4px', 
+                              backgroundColor: item.timeLeft === 'Expired' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.15)', 
+                              color: item.timeLeft === 'Expired' ? '#ef4444' : '#60a5fa',
+                            }}
+                          >
+                            {item.timeLeft === 'Expired' ? 'Expired' : `${item.timeLeft} left`}
+                          </span>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <span style={{ color: 'var(--text-muted)' }}>{item.ip}</span>
+                  )}
+                </div>
               </div>
 
               <div style={{ alignItems: 'flex-end', minWidth: '70px', display: 'flex', flexDirection: 'column' }}>

@@ -1,7 +1,7 @@
 export interface RouterConfig {
   id?: string;
   name?: string;
-  ip: string;
+  ip?: string;
   user: string;
   pass: string;
   wifiName?: string;

@@ -4,19 +4,30 @@ import React, { useState, useEffect } from 'react';
 import { provisionRestOfConfigAPI } from '@/api';
 import { 
   Rocket, Moon, Sun, Server, Globe, 
-  Settings, Check, AlertTriangle, ShieldCheck 
+  Settings, Check, AlertTriangle, ShieldCheck, X
 } from 'lucide-react';
 
 export default function SettingsPage() {
   const [activeRouter, setActiveRouter] = useState<any>(null);
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [serverUrl, setServerUrl] = useState('/api/vps');
-  const [isEditingServer, setIsEditingServer] = useState(false);
-  const [inputUrl, setInputUrl] = useState('');
   
   // Provisioning state
   const [isProvisioning, setIsProvisioning] = useState(false);
   const [provisionMessage, setProvisionMessage] = useState('');
+
+  // Custom Modal Popup state
+  const [modal, setModal] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    type: 'success' | 'error' | 'warning' | 'confirm';
+    onConfirm?: () => void;
+  }>({
+    isOpen: false,
+    title: '',
+    message: '',
+    type: 'success'
+  });
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -33,11 +44,6 @@ export default function SettingsPage() {
       if (savedTheme === 'light') {
         setTheme('light');
       }
-
-      // 3. Get server URL config
-      const savedUrl = localStorage.getItem('@server_url') || '/api/vps';
-      setServerUrl(savedUrl);
-      setInputUrl(savedUrl);
     }
   }, []);
 
@@ -54,49 +60,59 @@ export default function SettingsPage() {
     }
   };
 
-  // Save server URL override
-  const handleSaveServerUrl = () => {
-    let cleanUrl = inputUrl.trim();
-    if (!cleanUrl) cleanUrl = '/api/vps';
-    setServerUrl(cleanUrl);
-    setIsEditingServer(false);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('@server_url', cleanUrl);
-      window.location.reload(); // Reload to apply updated API endpoint base URL
-    }
+  // Helper functions to open modal
+  const showAlert = (title: string, message: string, type: 'success' | 'error' | 'warning') => {
+    setModal({
+      isOpen: true,
+      title,
+      message,
+      type,
+    });
+  };
+
+  const showConfirm = (title: string, message: string, onConfirm: () => void) => {
+    setModal({
+      isOpen: true,
+      title,
+      message,
+      type: 'confirm',
+      onConfirm
+    });
   };
 
   // Trigger On-Demand Provisioning
   const handleTriggerProvisioning = async () => {
     if (!activeRouter) {
-      alert('No active router configured.');
+      showAlert('Connection Required', 'No active router configured.', 'warning');
       return;
     }
     if (!activeRouter.id) {
-      alert('This router does not have a valid server ID. Please register it as a cloud router first.');
+      showAlert('Invalid Router ID', 'This router does not have a valid server ID. Please register it as a cloud router first.', 'error');
       return;
     }
 
-    if (!confirm('This action will configure the Hotspot profiles, bridge setup, queue rules, and system settings on your remote MikroTik router. Do you want to proceed?')) {
-      return;
-    }
-
-    setIsProvisioning(true);
-    setProvisionMessage('Step 1/2: Submitting provisioning request to server...');
-    try {
-      const res = await provisionRestOfConfigAPI(activeRouter.id);
-      if (res.success) {
-        alert(`Success! ${res.message || 'On-demand REST provisioning complete.'}`);
-      } else {
-        alert(`Provisioning finished with details: ${res.message}`);
+    showConfirm(
+      'Confirm Provisioning',
+      'This action will configure the Hotspot profiles, bridge setup, queue rules, and system settings on your remote MikroTik router. Do you want to proceed?',
+      async () => {
+        setIsProvisioning(true);
+        setProvisionMessage('Step 1/2: Submitting provisioning request to server...');
+        try {
+          const res = await provisionRestOfConfigAPI(activeRouter.id);
+          if (res.success) {
+            showAlert('Success', res.message || 'On-demand REST provisioning complete.', 'success');
+          } else {
+            showAlert('Provisioning finished', `Details: ${res.message}`, 'warning');
+          }
+        } catch (e: any) {
+          console.error(e);
+          showAlert('Provisioning Failed', e.message || 'REST communication timeout', 'error');
+        } finally {
+          setIsProvisioning(false);
+          setProvisionMessage('');
+        }
       }
-    } catch (e: any) {
-      console.error(e);
-      alert(`Provisioning failed: ${e.message || 'REST communication timeout'}`);
-    } finally {
-      setIsProvisioning(false);
-      setProvisionMessage('');
-    }
+    );
   };
 
   return (
@@ -105,7 +121,7 @@ export default function SettingsPage() {
         <h2 style={{ fontSize: '26px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Settings size={28} color="var(--primary)" /> Settings
         </h2>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Configure application preferences, backend parameters, and local provisioning</p>
+        <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Configure application preferences, theme preferences, and local provisioning</p>
       </div>
 
       {/* On-Demand Provisioning Card (Rocket trigger) */}
@@ -180,116 +196,53 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* Grid containing Theme Selector & Server Settings */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', flexWrap: 'wrap' }} className="settings-grid">
-        {/* Theme Preferences */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {theme === 'dark' ? <Moon size={18} color="var(--primary)" /> : <Sun size={18} color="var(--primary)" />} 
-            Theme Preferences
-          </h3>
-          <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>Choose light or dark visual presentation</p>
-          
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: 'auto' }}>
-            <button
-              style={{
-                padding: '10px',
-                borderRadius: '8px',
-                border: '1px solid var(--glass-border)',
-                backgroundColor: theme === 'dark' ? 'var(--primary)' : 'var(--secondary)',
-                color: '#fff',
-                fontSize: '13px',
-                fontWeight: '600',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px'
-              }}
-              onClick={() => toggleTheme('dark')}
-            >
-              <Moon size={14} /> Dark
-            </button>
-            <button
-              style={{
-                padding: '10px',
-                borderRadius: '8px',
-                border: '1px solid var(--glass-border)',
-                backgroundColor: theme === 'light' ? 'var(--primary)' : 'var(--secondary)',
-                color: theme === 'light' ? '#fff' : 'var(--foreground)',
-                fontSize: '13px',
-                fontWeight: '600',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px'
-              }}
-              onClick={() => toggleTheme('light')}
-            >
-              <Sun size={14} /> Light
-            </button>
-          </div>
-        </div>
-
-        {/* Backend Endpoint URL */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Globe size={18} color="var(--primary)" /> API Server Config
-          </h3>
-          <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>Override remote VPS server address for custom nodes</p>
-          
-          <div style={{ marginTop: 'auto' }}>
-            {isEditingServer ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <input
-                  type="text"
-                  className="input-field"
-                  value={inputUrl}
-                  onChange={e => setInputUrl(e.target.value)}
-                  placeholder="e.g. https://my-server.com"
-                />
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button 
-                    className="btn-primary" 
-                    style={{ flex: 1, padding: '8px' }}
-                    onClick={handleSaveServerUrl}
-                  >
-                    Save URL
-                  </button>
-                  <button 
-                    style={{ 
-                      flex: 1, 
-                      padding: '8px', 
-                      borderRadius: '10px', 
-                      border: '1px solid var(--glass-border)', 
-                      backgroundColor: 'var(--secondary)',
-                      color: 'var(--foreground)',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      textAlign: 'center' 
-                    }}
-                    onClick={() => {
-                      setInputUrl(serverUrl);
-                      setIsEditingServer(false);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--secondary)', border: '1px solid var(--glass-border)', padding: '10px 12px', borderRadius: '8px' }}>
-                <span style={{ fontSize: '12px', fontFamily: 'monospace', color: 'var(--foreground)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '200px' }}>
-                  {serverUrl}
-                </span>
-                <button 
-                  style={{ color: 'var(--primary)', fontSize: '12px', fontWeight: '700' }}
-                  onClick={() => setIsEditingServer(true)}
-                >
-                  Edit
-                </button>
-              </div>
-            )}
-          </div>
+      {/* Theme Preferences Card */}
+      <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {theme === 'dark' ? <Moon size={18} color="var(--primary)" /> : <Sun size={18} color="var(--primary)" />} 
+          Theme Preferences
+        </h3>
+        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>Choose light or dark visual presentation</p>
+        
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '4px' }}>
+          <button
+            style={{
+              padding: '10px',
+              borderRadius: '8px',
+              border: '1px solid var(--glass-border)',
+              backgroundColor: theme === 'dark' ? 'var(--primary)' : 'var(--secondary)',
+              color: '#fff',
+              fontSize: '13px',
+              fontWeight: '600',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer'
+            }}
+            onClick={() => toggleTheme('dark')}
+          >
+            <Moon size={14} /> Dark
+          </button>
+          <button
+            style={{
+              padding: '10px',
+              borderRadius: '8px',
+              border: '1px solid var(--glass-border)',
+              backgroundColor: theme === 'light' ? 'var(--primary)' : 'var(--secondary)',
+              color: theme === 'light' ? '#fff' : 'var(--foreground)',
+              fontSize: '13px',
+              fontWeight: '600',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer'
+            }}
+            onClick={() => toggleTheme('light')}
+          >
+            <Sun size={14} /> Light
+          </button>
         </div>
       </div>
 
@@ -320,14 +273,122 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* CSS adjustments to support layout details */}
-      <style jsx global>{`
-        @media (max-width: 600px) {
-          .settings-grid {
-            grid-template-columns: 1fr !important;
-          }
-        }
-      `}</style>
+      {/* Custom Modal Popup */}
+      {modal.isOpen && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.65)',
+          backdropFilter: 'blur(8px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '20px',
+        }}>
+          <div style={{
+            background: 'var(--glass-bg, rgba(20, 20, 20, 0.85))',
+            border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
+            borderRadius: '16px',
+            padding: '24px',
+            maxWidth: '450px',
+            width: '100%',
+            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '16px',
+            color: 'var(--foreground, #fff)',
+          }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                {modal.type === 'success' && <ShieldCheck size={24} color="#22c55e" />}
+                {modal.type === 'error' && <AlertTriangle size={24} color="#ef4444" />}
+                {modal.type === 'warning' && <AlertTriangle size={24} color="#f59e0b" />}
+                {modal.type === 'confirm' && <Rocket size={24} color="var(--primary)" />}
+                <h4 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>{modal.title}</h4>
+              </div>
+              <button 
+                onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
+                style={{ 
+                  background: 'transparent', 
+                  border: 'none', 
+                  color: 'var(--text-muted, #94a3b8)', 
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            
+            <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5 }}>
+              {modal.message}
+            </p>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+              {modal.type === 'confirm' ? (
+                <>
+                  <button 
+                    style={{ 
+                      padding: '8px 16px', 
+                      borderRadius: '8px', 
+                      border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
+                      backgroundColor: 'transparent',
+                      color: 'var(--foreground, #fff)',
+                      fontSize: '13px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
+                  >
+                    Cancel
+                  </button>
+                  <button 
+                    style={{ 
+                      padding: '8px 16px', 
+                      borderRadius: '8px', 
+                      border: 'none',
+                      backgroundColor: 'var(--primary, #3b82f6)',
+                      color: '#fff',
+                      fontSize: '13px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => {
+                      setModal(prev => ({ ...prev, isOpen: false }));
+                      if (modal.onConfirm) modal.onConfirm();
+                    }}
+                  >
+                    Proceed
+                  </button>
+                </>
+              ) : (
+                <button 
+                  style={{ 
+                    padding: '8px 20px', 
+                    borderRadius: '8px', 
+                    border: 'none',
+                    backgroundColor: modal.type === 'success' ? '#22c55e' : modal.type === 'error' ? '#ef4444' : 'var(--primary, #3b82f6)',
+                    color: '#fff',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
+                >
+                  OK
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

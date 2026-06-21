@@ -17,7 +17,7 @@ const getSelectedRouterId = async () => {
 
 
 
-export const fetchRouterProfilesAPI = async (): Promise<Array<{ id: string; name: string; user: string; pass: string; isCloudManaged: boolean; vpnIp?: string }>> => {
+export const fetchRouterProfilesAPI = async (): Promise<Array<{ id: string; name: string; user: string; pass: string; isCloudManaged: boolean; vpnIp?: string; wifiName?: string }>> => {
   try {
     const url = `${SERVER_URL}/api/routers/profiles`;
     console.log("Fetching routers from:", url);
@@ -283,7 +283,8 @@ const getAuthHeaders = async () => {
 const getBaseUrl = async () => {
   const config = await loadConfig();
   if (!config) throw new Error("Router not configured.");
-  let ip = (config.useVpn && config.vpnIp) ? config.vpnIp.trim() : config.ip.trim();
+  let rawIp = (config.useVpn && config.vpnIp) ? config.vpnIp : (config.ip || '');
+  let ip = rawIp.trim();
   if (!ip.startsWith('http://') && !ip.startsWith('https://')) {
     ip = `http://${ip}`;
   }
@@ -379,6 +380,33 @@ export const provisionRestOfConfigAPI = async (routerId: string): Promise<{ succ
   if (!res.ok) {
     const txt = await res.text();
     throw new Error(`Failed to provision router config: ${txt}`);
+  }
+  return await res.json();
+};
+
+export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string }): Promise<{ success: boolean; message: string }> => {
+  const proxyUrl = '/api/vps/api';
+  const res = await fetch(`${proxyUrl}/routers/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`Failed to update router profile: ${txt}`);
+  }
+  return await res.json();
+};
+
+export const deleteRouterProfileAPI = async (id: string): Promise<{ success: boolean; message: string }> => {
+  const proxyUrl = '/api/vps/api';
+  const res = await fetch(`${proxyUrl}/routers/${id}`, {
+    method: 'DELETE',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`Failed to delete router profile: ${txt}`);
   }
   return await res.json();
 };

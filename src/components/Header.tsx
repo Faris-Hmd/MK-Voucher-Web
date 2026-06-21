@@ -19,6 +19,7 @@ const TAB_TITLES: Record<string, string> = {
   '/profiles': 'Profiles',
   '/batch': 'Batch & Print',
   '/users': 'Users',
+  '/settings': 'Settings',
 };
 
 const NAV_ITEMS = [
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
   { href: '/profiles', label: 'Profiles' },
   { href: '/batch', label: 'Batch' },
   { href: '/users', label: 'Users' },
+  { href: '/settings', label: 'Settings' },
 ];
 
 export default function Header({ activeRouter, isConnected, resources, health, onDisconnect }: HeaderProps) {

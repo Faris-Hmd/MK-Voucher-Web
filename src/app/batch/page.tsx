@@ -2,17 +2,44 @@
 
 import React, { useState, useEffect } from 'react';
 import { fetchVoucherBatchesAPI, deleteVouchersAPI } from '@/api';
+import { useModal } from '@/context/ModalContext';
+
 import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
+const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+  const chunks: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) {
+    chunks.push(arr.slice(i, i + size));
+  }
+  return chunks;
+};
+
 export default function BatchPage() {
+  const { showAlert, showConfirm } = useModal();
   const [batches, setBatches] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
+  const [wifiName, setWifiName] = useState('واي فاي');
 
-  useEffect(() => { loadVouchers(); }, []);
+  useEffect(() => {
+    loadVouchers();
+    if (typeof window !== 'undefined') {
+      const activeConf = localStorage.getItem('@router_config');
+      if (activeConf) {
+        try {
+          const parsed = JSON.parse(activeConf);
+          if (parsed && parsed.wifiName) {
+            setWifiName(parsed.wifiName);
+          } else {
+            setWifiName('واي فاي');
+          }
+        } catch (e) {}
+      }
+    }
+  }, []);
 
   const loadVouchers = async () => {
     setIsLoading(true);
@@ -20,7 +47,7 @@ export default function BatchPage() {
       const data = await fetchVoucherBatchesAPI();
       setBatches(Array.isArray(data) ? data : []);
     } catch (err: any) {
-      alert(err.message || 'Failed to load batches.');
+      showAlert('Error Loading Batches', err.message || 'Failed to load batches.', 'error');
     } finally {
       setIsLoading(false);
     }
@@ -33,15 +60,23 @@ export default function BatchPage() {
   };
 
   const handleDeleteGroup = async (prof: string, userNames: string[]) => {
-    if (confirm(`Are you sure you want to delete all ${userNames.length} vouchers in profile ${prof}?`)) {
-      setIsDeleting(true);
-      try {
-        await deleteVouchersAPI(userNames);
-        setSelectedBatch(null);
-        await loadVouchers();
-      } catch(e) { alert("Failed to delete group"); }
-      finally { setIsDeleting(false); }
-    }
+    showConfirm(
+      'Delete Vouchers',
+      `Are you sure you want to delete all ${userNames.length} vouchers in profile ${prof}?`,
+      async () => {
+        setIsDeleting(true);
+        try {
+          await deleteVouchersAPI(userNames);
+          setSelectedBatch(null);
+          await loadVouchers();
+          showAlert('Deleted', 'Vouchers deleted successfully.', 'success');
+        } catch(e) { 
+          showAlert('Delete Failed', 'Failed to delete group', 'error'); 
+        } finally { 
+          setIsDeleting(false); 
+        }
+      }
+    );
   };
 
   const handlePrintGroup = () => {
@@ -81,177 +116,315 @@ export default function BatchPage() {
     const allUsers = [...selectedBatch.unusedVouchers.map((u: any) => getVoucherName(u)), ...selectedBatch.activeVouchers.map((u: any) => getVoucherName(u))];
 
     return (
-      <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+      <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
         {isLoading && <LoadingSpinner overlay message="Loading batch details..." />}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-          <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); }} style={{ padding: '6px' }}>
-            <ArrowLeft size={20} color="var(--primary)" />
-          </button>
-          <div style={{ flex: 1 }}>
-            <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--foreground)' }}>Batch Details</h2>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.profile}</span>
-          </div>
-          <button onClick={loadVouchers} disabled={isLoading} style={{ padding: '6px' }}>
-            {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
-          </button>
-        </div>
-
-        <div className="glass-card" style={{ padding: '14px', marginBottom: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-            <div>
-              <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>Batch Generated Time</span>
-              <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
-                <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
-                  {formatBatchTime(selectedBatch.comment)}
-                </span>
-              </div>
+        
+        <div className="no-print">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
+            <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); }} style={{ padding: '6px' }}>
+              <ArrowLeft size={20} color="var(--primary)" />
+            </button>
+            <div style={{ flex: 1 }}>
+              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--foreground)' }}>Batch Details</h2>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.printLabel || selectedBatch.profile}</span>
             </div>
-          </div>
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="btn-primary" style={{ flex: 1, gap: '6px' }} onClick={handlePrintGroup}>
-              <Printer size={15} /> Print Unused ({selectedBatch.unusedCount})
-            </button>
-            <button onClick={() => handleDeleteGroup(`${selectedBatch.profile} (${selectedBatch.comment})`, allUsers)} style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={isDeleting}>
-              <Trash2 size={16} color="#ef4444" />
+            <button onClick={loadVouchers} disabled={isLoading} style={{ padding: '6px' }}>
+              {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
             </button>
           </div>
-        </div>
 
-        <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-          <div style={{ flex: 1, backgroundColor: 'var(--secondary)', padding: '10px', borderRadius: '12px', border: '1px solid var(--glass-border)', textAlign: 'center' }}>
-            <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '600' }}>TOTAL</span>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--foreground)', marginTop: '2px' }}>{selectedBatch.originalCount}</div>
-          </div>
-          <div style={{ flex: 1, backgroundColor: 'rgba(34, 197, 94, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(34, 197, 94, 0.15)', textAlign: 'center' }}>
-            <span style={{ fontSize: '10px', color: '#22c55e', fontWeight: '600' }}>UNUSED</span>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: '#22c55e', marginTop: '2px' }}>{selectedBatch.unusedCount}</div>
-          </div>
-          <div style={{ flex: 1, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(245, 158, 11, 0.15)', textAlign: 'center' }}>
-            <span style={{ fontSize: '10px', color: '#f59e0b', fontWeight: '600' }}>ACTIVE</span>
-            <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b', marginTop: '2px' }}>{selectedBatch.activeCount}</div>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '16px' }}>
-          <Search size={15} color="var(--text-muted)" style={{ marginRight: '8px' }} />
-          <input 
-            style={{ flex: 1, backgroundColor: 'transparent', border: 'none', color: 'var(--foreground)', fontSize: '13px', outline: 'none' }}
-            placeholder="Search voucher code..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
-
-        {/* Print Only CSS block */}
-        <style dangerouslySetInnerHTML={{__html: `
-          @media print {
-            body * { visibility: hidden; }
-            .print-container, .print-container * { visibility: visible; }
-            .print-container { position: absolute; left: 0; top: 0; width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-            .print-voucher { border: 1px solid #000; padding: 10px; text-align: center; font-family: monospace; }
-          }
-        `}} />
-        <div className="print-container" style={{ display: 'none' }}>
-          {selectedBatch.unusedVouchers.map((u: any) => {
-            const name = getVoucherName(u);
-            return (
-              <div key={name} className="print-voucher">
-                <div>{selectedBatch.profile}</div>
-                <div style={{ fontSize: '18px', fontWeight: 'bold' }}>{name}</div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div style={{ marginBottom: '16px' }}>
-          <h3 style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-            Unused Vouchers ({filteredUnused.length})
-          </h3>
-          {filteredUnused.map((u: any) => {
-            const name = getVoucherName(u);
-            const isCopied = copiedVoucher === name;
-            return (
-              <div 
-                key={name} 
-                className="glass-card" 
-                style={{ 
-                  padding: '10px 12px', 
-                  marginBottom: '6px', 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center',
-                  cursor: 'pointer',
-                  borderColor: isCopied ? 'var(--accent)' : 'var(--glass-border)',
-                  transition: 'border-color 0.2s',
-                }}
-                onClick={() => handleCopy(name)}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <Ticket size={14} color="var(--primary)" />
-                  <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
-                </div>
-                <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
-                  {isCopied ? 'Copied!' : 'Click to copy'}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div style={{ marginBottom: '16px' }}>
-          <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-            Active Vouchers ({filteredInUse.length})
-          </h3>
-          {filteredInUse.map((u: any) => {
-            const name = getVoucherName(u);
-            const isOnline = !!u.isOnline;
-            return (
-              <div 
-                key={name} 
-                className="glass-card" 
-                style={{ 
-                  padding: '10px 12px', 
-                  marginBottom: '6px', 
-                  display: 'flex', 
-                  justifyContent: 'space-between', 
-                  alignItems: 'center',
-                  borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isOnline ? '#22c55e' : '#f59e0b' }} />
-                    <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
-                    {isOnline && (
-                      <span style={{ fontSize: '8px', backgroundColor: 'rgba(34,197,94,0.15)', color: '#22c55e', padding: '1px 4px', borderRadius: '4px', fontWeight: '700' }}>ONLINE</span>
-                    )}
-                  </div>
-                  {isOnline && u.ipAddress && (
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', paddingLeft: '14px' }}>
-                      {u.ipAddress}
-                    </span>
-                  )}
-                </div>
-
-                <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  {isOnline && u.uptime ? (
-                    <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700' }}>{u.uptime}</span>
-                  ) : null}
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                    {isOnline && u.bytesOut ? `↑ ${formatBytes(u.bytesOut)}` : 'Offline'}
+          <div className="glass-card" style={{ padding: '14px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+              <div>
+                <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>Batch Generated Time</span>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                  <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
+                    {formatBatchTime(selectedBatch.comment)}
                   </span>
                 </div>
               </div>
-            );
-          })}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button className="btn-primary" style={{ flex: 1, gap: '6px' }} onClick={handlePrintGroup}>
+                <Printer size={15} /> Print Unused ({selectedBatch.unusedCount})
+              </button>
+              <button onClick={() => handleDeleteGroup(`${selectedBatch.profile} (${selectedBatch.comment})`, allUsers)} style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={isDeleting}>
+                <Trash2 size={16} color="#ef4444" />
+              </button>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+            <div style={{ flex: 1, backgroundColor: 'var(--secondary)', padding: '10px', borderRadius: '12px', border: '1px solid var(--glass-border)', textAlign: 'center' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '600' }}>TOTAL</span>
+              <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--foreground)', marginTop: '2px' }}>{selectedBatch.originalCount}</div>
+            </div>
+            <div style={{ flex: 1, backgroundColor: 'rgba(34, 197, 94, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(34, 197, 94, 0.15)', textAlign: 'center' }}>
+              <span style={{ fontSize: '10px', color: '#22c55e', fontWeight: '600' }}>UNUSED</span>
+              <div style={{ fontSize: '16px', fontWeight: '700', color: '#22c55e', marginTop: '2px' }}>{selectedBatch.unusedCount}</div>
+            </div>
+            <div style={{ flex: 1, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(245, 158, 11, 0.15)', textAlign: 'center' }}>
+              <span style={{ fontSize: '10px', color: '#f59e0b', fontWeight: '600' }}>ACTIVE</span>
+              <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b', marginTop: '2px' }}>{selectedBatch.activeCount}</div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '16px' }}>
+            <Search size={15} color="var(--text-muted)" style={{ marginRight: '8px' }} />
+            <input 
+              style={{ flex: 1, backgroundColor: 'transparent', border: 'none', color: 'var(--foreground)', fontSize: '13px', outline: 'none' }}
+              placeholder="Search voucher code..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <style dangerouslySetInnerHTML={{__html: `
+          @page {
+            size: A4;
+            margin: 0 !important;
+          }
+          @media print {
+            .no-print, header, nav, footer, button, input {
+              display: none !important;
+            }
+            html, body, main, #root, #__next, div:not(.print-container):not(.a4-page):not(.print-voucher):not(.voucher-wifi):not(.voucher-code):not(.voucher-profile) {
+              height: auto !important;
+              min-height: 0 !important;
+              overflow: visible !important;
+              position: static !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: transparent !important;
+              box-shadow: none !important;
+              border: none !important;
+            }
+            .print-container { 
+              display: block !important; 
+              width: 210mm !important; 
+              margin: 0 auto !important;
+              padding: 0 !important;
+              background: transparent !important;
+            }
+            .a4-page {
+              width: 210mm !important;
+              height: 297mm !important;
+              page-break-after: always !important;
+              break-after: page !important;
+              display: grid !important;
+              grid-template-columns: repeat(6, 1fr) !important;
+              grid-template-rows: repeat(12, 1fr) !important;
+              row-gap: 1.5mm !important;
+              column-gap: 1mm !important;
+              padding: 6mm 4mm !important;
+              box-sizing: border-box !important;
+              background: white !important;
+              overflow: hidden !important;
+            }
+            .print-voucher { 
+              border: 1.2px solid #777 !important; 
+              border-radius: 6px !important;
+              padding: 0 !important; 
+              text-align: center !important; 
+              background-color: #fff !important;
+              color: #000 !important;
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+              display: flex !important;
+              flex-direction: column !important;
+              align-items: center !important;
+              justify-content: center !important;
+              height: 100% !important;
+              box-sizing: border-box !important;
+            }
+            .voucher-wifi {
+              font-size: 10.5px !important;
+              font-weight: 700 !important;
+              color: #000 !important;
+              line-height: 1.4 !important;
+              font-family: system-ui, -apple-system, sans-serif !important;
+              white-space: nowrap !important;
+              overflow: hidden !important;
+              text-overflow: ellipsis !important;
+              width: 100% !important;
+              margin-bottom: 1px !important;
+              display: flex !important;
+              align-items: center !important;
+              justify-content: center !important;
+              gap: 3px !important;
+            }
+            .voucher-wifi-icon {
+              width: 10px !important;
+              height: 10px !important;
+              stroke: #000 !important;
+            }
+            .voucher-code {
+              font-size: 18px !important;
+              font-weight: 800 !important;
+              letter-spacing: 0.2px !important;
+              color: #000 !important;
+              line-height: 1.4 !important;
+              font-family: monospace !important;
+              padding: 1px 2px !important;
+            }
+            .voucher-profile {
+              font-size: 10.5px !important;
+              color: #000 !important;
+              font-weight: 600 !important;
+              line-height: 1.4 !important;
+              font-family: system-ui, -apple-system, sans-serif !important;
+              white-space: nowrap !important;
+              overflow: hidden !important;
+              text-overflow: ellipsis !important;
+              width: 100% !important;
+              margin-top: 1px !important;
+            }
+          }
+        `}} />
+        <div className="print-container" style={{ display: 'none' }}>
+          {chunkArray(selectedBatch.unusedVouchers, 72).map((pageVouchers: any[], pageIdx: number) => (
+            <div key={pageIdx} className="a4-page">
+              {pageVouchers.map((u: any) => {
+                const name = getVoucherName(u);
+                return (
+                  <div key={name} className="print-voucher">
+                    <div className="voucher-wifi">
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="10"
+                        height="10"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        className="voucher-wifi-icon"
+                      >
+                        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                        <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                        <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                      </svg>
+                      <span>{wifiName}</span>
+                    </div>
+                    <div className="voucher-code">{name}</div>
+                    <div className="voucher-profile">{selectedBatch.printLabel || selectedBatch.profile}</div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+
+        <div className="no-print">
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
+              Unused Vouchers ({filteredUnused.length})
+            </h3>
+            {filteredUnused.slice(0, 5).map((u: any) => {
+              const name = getVoucherName(u);
+              const isCopied = copiedVoucher === name;
+              return (
+                <div 
+                  key={name} 
+                  className="glass-card" 
+                  style={{ 
+                    padding: '10px 12px', 
+                    marginBottom: '6px', 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    borderColor: isCopied ? 'var(--accent)' : 'var(--glass-border)',
+                    transition: 'border-color 0.2s',
+                  }}
+                  onClick={() => handleCopy(name)}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Ticket size={14} color="var(--primary)" />
+                    <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
+                  </div>
+                  <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
+                    {isCopied ? 'Copied!' : 'Click to copy'}
+                  </span>
+                </div>
+              );
+            })}
+            {filteredUnused.length > 5 && (
+              <div 
+                style={{ 
+                  textAlign: 'center', 
+                  padding: '10px 0', 
+                  fontSize: '12px', 
+                  color: 'var(--text-muted)', 
+                  border: '1.2px dashed var(--glass-border)', 
+                  borderRadius: '10px', 
+                  backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                  marginTop: '8px'
+                }}
+              >
+                + {filteredUnused.length - 5} more unused vouchers
+              </div>
+            )}
+          </div>
+
+          <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
+              Active Vouchers ({filteredInUse.length})
+            </h3>
+            {filteredInUse.map((u: any) => {
+              const name = getVoucherName(u);
+              const isOnline = !!u.isOnline;
+              return (
+                <div 
+                  key={name} 
+                  className="glass-card" 
+                  style={{ 
+                    padding: '10px 12px', 
+                    marginBottom: '6px', 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center',
+                    borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isOnline ? '#22c55e' : '#f59e0b' }} />
+                      <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
+                      {isOnline && (
+                        <span style={{ fontSize: '8px', backgroundColor: 'rgba(34,197,94,0.15)', color: '#22c55e', padding: '1px 4px', borderRadius: '4px', fontWeight: '700' }}>ONLINE</span>
+                      )}
+                    </div>
+                    {isOnline && u.ipAddress && (
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', paddingLeft: '14px' }}>
+                        {u.ipAddress}
+                      </span>
+                    )}
+                  </div>
+
+                  <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    {isOnline && u.uptime ? (
+                      <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700' }}>{u.uptime}</span>
+                    ) : null}
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                      {isOnline && u.bytesOut ? `↑ ${formatBytes(u.bytesOut)}` : 'Offline'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {isLoading && <LoadingSpinner overlay message="Loading voucher batches..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
@@ -262,26 +435,30 @@ export default function BatchPage() {
         </button>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-        {Object.entries(groupedBatches).map(([profileName, profileBatches]: [string, any]) => (
-          <div key={profileName} style={{ marginBottom: '10px' }}>
-            <h3 style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600', marginBottom: '8px', paddingLeft: '4px' }}>{profileName}</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {profileBatches.map((batch: any) => (
-                <div key={batch.comment} className="glass-card" style={{ padding: '12px', cursor: 'pointer' }} onClick={() => setSelectedBatch(batch)}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Calendar size={16} color="var(--primary)" />
-                      </div>
-                      <div>
-                        <div style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600' }}>{formatBatchTime(batch.comment)}</div>
-                        <div style={{ color: 'var(--text-muted)', fontSize: '11px', marginTop: '2px' }}>{batch.originalCount} Vouchers</div>
-                      </div>
-                    </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {batches.map((batch: any) => (
+          <div key={`${batch.profile}_${batch.comment}`} className="glass-card" style={{ padding: '12px', cursor: 'pointer' }} onClick={() => setSelectedBatch(batch)}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Calendar size={16} color="var(--primary)" />
+                </div>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600' }}>{formatBatchTime(batch.comment)}</span>
+                    <span style={{ fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(59, 130, 246, 0.12)', color: 'var(--primary)' }}>
+                      {batch.printLabel || batch.profile}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '11px', flexWrap: 'wrap' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>{batch.originalCount} Vxs</span>
+                    <span style={{ color: 'var(--text-muted)' }}>•</span>
+                    <span style={{ color: '#22c55e', fontWeight: '700' }}>{batch.unusedCount || 0} unused</span>
+                    <span style={{ color: 'var(--text-muted)' }}>•</span>
+                    <span style={{ color: '#f59e0b', fontWeight: '700' }}>{batch.activeCount || 0} active</span>
                   </div>
                 </div>
-              ))}
+              </div>
             </div>
           </div>
         ))}

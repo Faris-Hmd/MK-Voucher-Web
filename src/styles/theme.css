@@ -66,10 +66,10 @@ input, textarea {
 .btn-primary {
   background-color: var(--primary);
   color: #fff;
-  padding: 12px;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 14px;
+  padding: 14px;
+  border-radius: 14px;
+  font-weight: 700;
+  font-size: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -85,13 +85,40 @@ input, textarea {
   cursor: not-allowed;
 }
 
+.btn-secondary {
+  width: 100%;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--glass-border);
+  background-color: var(--secondary);
+  color: var(--foreground);
+  font-weight: 700;
+  font-size: 15px;
+  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.2s;
+}
+
+.btn-secondary:hover {
+  background-color: var(--glass-border);
+}
+
+.btn-secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .input-field {
   background-color: var(--input-bg);
-  border: 1px solid var(--glass-border);
-  border-radius: 10px;
+  border: 1.5px solid var(--glass-border);
+  border-radius: 12px;
   color: var(--foreground);
-  padding: 12px 14px;
-  font-size: 14px;
+  padding: 0 12px;
+  height: 42px;
+  font-size: 13px;
+  font-weight: 600;
   width: 100%;
   outline: none;
   transition: border-color 0.2s;
@@ -103,10 +130,43 @@ input, textarea {
 
 .label {
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
   margin-bottom: 6px;
-  font-weight: 500;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
   display: block;
+}
+
+.app-container {
+  padding: 20px;
+  min-height: 100%;
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.page-subtitle {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin: 4px 0 0;
+}
+
+.grid-2col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 15px;
+}
+
+.grid-3col {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
 }
 
 /* Spinner Animation */
@@ -127,6 +187,40 @@ input, textarea {
 @media (max-width: 768px) {
   .desktop-nav {
     display: none !important;
+  }
+  
+  .app-container {
+    padding: 12px 16px;
+  }
+  
+  .page-title {
+    font-size: 20px;
+  }
+  
+  .page-subtitle {
+    font-size: 12px;
+  }
+  
+  .btn-primary {
+    padding: 12px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+  
+  .btn-secondary {
+    padding: 12px;
+    font-size: 14px;
+    border-radius: 12px;
+  }
+
+  .grid-2col {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .grid-3col {
+    grid-template-columns: 1fr;
+    gap: 8px;
   }
 }
 

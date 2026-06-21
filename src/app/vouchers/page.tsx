@@ -2,12 +2,15 @@
 
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createVouchersAPI } from '@/api';
+import { useModal } from '@/context/ModalContext';
+
 import { RefreshCcw, AlertCircle, Server, Clock, CheckCircle, Circle, Ticket, Key } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 type Profile = { '.id': string; name: string };
 
 export default function VouchersPage() {
+  const { showAlert } = useModal();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<string>('');
@@ -30,7 +33,7 @@ export default function VouchersPage() {
 
   const handleGenerate = async () => {
     if (!selectedProfile) {
-      alert('Select a profile first.');
+      showAlert('Selection Required', 'Select a profile first.', 'warning');
       return;
     }
     let limitBytesTotal: number | undefined;
@@ -51,9 +54,9 @@ export default function VouchersPage() {
       const ts = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
       const comment = `${ts} | ${String(voucherCount).padStart(4, '0')}`;
       const results = await createVouchersAPI(selectedProfile, parseInt(voucherCount), parseInt(voucherLength), comment, limitBytesTotal);
-      alert(`Done! Generated ${results.length} vouchers for "${selectedProfile}".`);
+      showAlert('Generation Complete', `Done! Generated ${results.length} vouchers for "${selectedProfile}".`, 'success');
     } catch (err: any) {
-      alert(err.message || 'Could not generate vouchers.');
+      showAlert('Generation Failed', err.message || 'Could not generate vouchers.', 'error');
     } finally {
       setIsGenerating(false);
     }
@@ -62,7 +65,7 @@ export default function VouchersPage() {
   const noProfiles = profiles.length === 0 && !isLoading;
 
   return (
-    <div style={{ position: 'relative', minHeight: 'calc(100vh - 120px)', padding: '16px', paddingBottom: '100px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {isLoading && <LoadingSpinner overlay message="Loading profiles..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
