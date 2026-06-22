@@ -14,7 +14,7 @@ export default function RegisterRouterPage() {
 
   const [deviceName, setDeviceName] = useState('');
   const [wifiName, setWifiName] = useState('');
-  const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'other'>('hap-ax2');
+  const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
   const [user, setUser] = useState('admin');
   const [pass, setPass] = useState('');
 
@@ -25,7 +25,7 @@ export default function RegisterRouterPage() {
 
   const getVpsIp = () => {
     const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null;
-    const url = storedUrl || 'https://187-127-234-201.nip.io';
+    const url = storedUrl || 'https://2a02-4780-7-43e7--1.sslip.io';
     let resolved = '';
     if (url.startsWith('/')) {
       resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
@@ -46,7 +46,7 @@ export default function RegisterRouterPage() {
       return false;
     };
 
-    if (isPrivate(resolved)) {
+    if (isPrivate(resolved) || resolved.includes('sslip.io') || resolved.includes('2a02-4780-7-43e7')) {
       return '187.127.234.201';
     }
     return resolved;
@@ -62,7 +62,7 @@ export default function RegisterRouterPage() {
     setIsLoading(true);
     try {
       const routerId = `cloud_${Date.now()}`;
-      const serverUrl = (typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null) || 'https://187-127-234-201.nip.io';
+      const serverUrl = (typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null) || 'https://2a02-4780-7-43e7--1.sslip.io';
       const vpsPublicIp = getVpsIp();
 
       const targetUrl = `${serverUrl}/api/routers/generate-script`;
@@ -202,28 +202,43 @@ export default function RegisterRouterPage() {
 
         <div>
           <label className="label" style={{ marginBottom: '8px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Hardware Model</label>
-          <div style={{ display: 'flex', flexDirection: 'row', gap: '10px' }}>
-            {(['hap-ax2', 'l009', 'other'] as const).map(model => (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '10px' }}>
+            {(['hap-ax2', 'hap-ax3', 'l009', 'hap-lite', 'hap-ac2', 'hap-ac3', 'hap-ax-lite', 'chr', 'other'] as const).map(model => (
               <button
                 key={model}
                 type="button"
                 style={{
-                  flex: 1,
-                  padding: '12px 10px',
+                  padding: '12px 5px',
                   borderRadius: '10px',
                   border: '1.2px solid var(--glass-border)',
                   backgroundColor: routerModel === model ? 'var(--primary)' : 'var(--input-bg)',
                   color: '#fff',
-                  fontSize: '13px',
+                  fontSize: '11px',
                   fontWeight: '700',
-                  textTransform: 'uppercase',
+                  textAlign: 'center',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                   boxShadow: routerModel === model ? '0 4px 12px rgba(59, 130, 246, 0.2)' : 'none'
                 }}
                 onClick={() => setRouterModel(model)}
               >
-                {model}
+                {model === 'other'
+                  ? 'Other'
+                  : model === 'hap-lite'
+                  ? 'hAP Lite'
+                  : model === 'hap-ac2'
+                  ? 'hAP ac²'
+                  : model === 'hap-ax2'
+                  ? 'hAP ax²'
+                  : model === 'hap-ax3'
+                  ? 'hAP ax³'
+                  : model === 'hap-ac3'
+                  ? 'hAP ac³'
+                  : model === 'hap-ax-lite'
+                  ? 'hAP ax lite'
+                  : model === 'chr'
+                  ? 'CHR'
+                  : model.toUpperCase()}
               </button>
             ))}
           </div>

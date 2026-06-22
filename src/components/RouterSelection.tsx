@@ -36,7 +36,7 @@ export default function RouterSelection({
   const [deviceName, setDeviceName] = useState('');
   const [ip, setIp] = useState('192.168.88.1');
   const [wifiName, setWifiName] = useState('');
-  const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'other'>('hap-ax2');
+  const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
   const [user, setUser] = useState('admin');
   const [pass, setPass] = useState('');
 
@@ -65,11 +65,29 @@ export default function RouterSelection({
     const nameLower = (router.name || '').toLowerCase();
     const modelLower = (router.model || '').toLowerCase();
 
+    if (nameLower.includes('hap ax3') || nameLower.includes('hap-ax3') || nameLower.includes('hap_ax3') || modelLower.includes('hap-ax3') || modelLower.includes('hap ax3') || modelLower.includes('hap_ax3')) {
+      return '/hap-ax3.png';
+    }
+    if (nameLower.includes('hap ac3') || nameLower.includes('hap-ac3') || nameLower.includes('hap_ac3') || modelLower.includes('hap-ac3') || modelLower.includes('hap ac3') || modelLower.includes('hap_ac3')) {
+      return '/hap-ac3.png';
+    }
+    if (nameLower.includes('hap ax lite') || nameLower.includes('hap-ax-lite') || nameLower.includes('hap-ax-lite') || modelLower.includes('hap-ax-lite') || modelLower.includes('hap-ax-lite')) {
+      return '/hap-ax-lite.png';
+    }
     if (nameLower.includes('hap ax2') || nameLower.includes('hap-ax2') || nameLower.includes('hap_ax2') || modelLower.includes('hap-ax2') || modelLower.includes('hap ax2') || modelLower.includes('hap_ax2')) {
       return '/hap-ax2.png';
     }
+    if (nameLower.includes('hap ac2') || nameLower.includes('hap-ac2') || nameLower.includes('hap_ac2') || modelLower.includes('hap-ac2') || modelLower.includes('hap ac2') || modelLower.includes('hap_ac2')) {
+      return '/hap-ac2.png';
+    }
+    if (nameLower.includes('hap lite') || nameLower.includes('hap-lite') || nameLower.includes('hap_lite') || modelLower.includes('hap-lite') || modelLower.includes('hap lite') || modelLower.includes('hap_lite') || nameLower.includes('lite')) {
+      return '/hap-lite.png';
+    }
     if (nameLower.includes('l009') || modelLower.includes('l009')) {
       return '/l009.png';
+    }
+    if (nameLower.includes('chr') || modelLower.includes('chr')) {
+      return '/chr.png';
     }
     return null;
   };
@@ -131,7 +149,7 @@ export default function RouterSelection({
   };
 
   const getVpsIp = () => {
-    const storedUrl = localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io';
+    const storedUrl = localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io';
     let resolved = '';
     if (storedUrl.startsWith('/')) {
       resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
@@ -153,7 +171,7 @@ export default function RouterSelection({
       return false;
     };
 
-    if (isPrivate(resolved)) {
+    if (isPrivate(resolved) || resolved.includes('sslip.io') || resolved.includes('2a02-4780-7-43e7')) {
       return '187.127.234.201';
     }
     return resolved;
@@ -191,7 +209,7 @@ export default function RouterSelection({
   // Generate Cloud VPN Script (Server-side)
   const generateCloudScript = async (): Promise<{ script: string; router: any } | null> => {
     const routerId = editingRouterId || `cloud_${Date.now()}`;
-    const serverUrl = localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io';
+    const serverUrl = localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io';
     const vpsPublicIp = getVpsIp();
 
     const targetUrl = `${serverUrl}/api/routers/generate-script`;
@@ -768,24 +786,40 @@ export default function RouterSelection({
 
             <div>
               <label className="label">Hardware Model</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
-                {(['hap-ax2', 'l009', 'other'] as const).map(model => (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
+                {(['hap-ax2', 'hap-ax3', 'l009', 'hap-lite', 'hap-ac2', 'hap-ac3', 'hap-ax-lite', 'chr', 'other'] as const).map(model => (
                   <button
                     key={model}
                     type="button"
                     style={{
-                      padding: '10px',
+                      padding: '10px 5px',
                       borderRadius: '8px',
                       border: '1px solid var(--glass-border)',
                       backgroundColor: routerModel === model ? 'var(--primary)' : 'var(--secondary)',
                       color: '#fff',
-                      fontSize: '13px',
+                      fontSize: '11px',
                       fontWeight: '600',
-                      textTransform: 'uppercase',
+                      textAlign: 'center',
                     }}
                     onClick={() => setRouterModel(model)}
                   >
-                    {model}
+                    {model === 'other'
+                      ? 'Other'
+                      : model === 'hap-lite'
+                      ? 'hAP Lite'
+                      : model === 'hap-ac2'
+                      ? 'hAP ac²'
+                      : model === 'hap-ax2'
+                      ? 'hAP ax²'
+                      : model === 'hap-ax3'
+                      ? 'hAP ax³'
+                      : model === 'hap-ac3'
+                      ? 'hAP ac³'
+                      : model === 'hap-ax-lite'
+                      ? 'hAP ax lite'
+                      : model === 'chr'
+                      ? 'CHR'
+                      : model.toUpperCase()}
                   </button>
                 ))}
               </div>

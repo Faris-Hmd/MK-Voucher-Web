@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { fetchVoucherBatchesAPI, deleteVouchersAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 
-import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket } from 'lucide-react';
+import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 const chunkArray = <T,>(arr: T[], size: number): T[][] => {
@@ -504,30 +504,48 @@ export default function BatchPage() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {getGroupedItems().map((batch: any) => (
-          <div key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`} className="glass-card" style={{ padding: '12px', cursor: 'pointer' }} onClick={() => setSelectedBatch(batch)}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Calendar size={16} color="var(--primary)" />
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600' }}>
-                    {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '11px', flexWrap: 'wrap' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>{batch.originalCount} Vxs</span>
-                    <span style={{ color: 'var(--text-muted)' }}>•</span>
-                    <span style={{ color: '#22c55e', fontWeight: '700' }}>{batch.unusedCount || 0} unused</span>
-                    <span style={{ color: 'var(--text-muted)' }}>•</span>
-                    <span style={{ color: '#f59e0b', fontWeight: '700' }}>{batch.activeCount || 0} active</span>
-                  </div>
-                </div>
-              </div>
+          <div
+            key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`}
+            className="list-item-card batch-card-grid"
+            style={{ cursor: 'pointer' }}
+            onClick={() => setSelectedBatch(batch)}
+          >
+            {/* 1. Icon */}
+            <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+              <Calendar size={16} color="var(--primary)" />
+            </div>
+
+            {/* 2. Title */}
+            <div style={{ minWidth: 0 }}>
+              <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
+              </span>
+            </div>
+
+            {/* 3. Profile Column */}
+            <div className="batch-profile-col" style={{ display: 'flex', alignItems: 'center' }}>
               {!batch.isProfileGroup && (
-                <span style={{ fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(59, 130, 246, 0.12)', color: 'var(--primary)', flexShrink: 0, marginLeft: '8px' }}>
+                <span className="badge-profile" style={{ fontSize: '10px' }}>
                   {batch.printLabel || batch.profile}
                 </span>
               )}
+            </div>
+
+            {/* 4. Stats Column */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px', textAlign: 'right' }}>
+              <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--foreground)' }}>
+                {batch.originalCount} Vxs
+              </span>
+              <div style={{ display: 'flex', gap: '6px', fontSize: '9px', fontWeight: '700' }}>
+                <span style={{ color: '#22c55e' }}>{batch.unusedCount || 0} U</span>
+                <span style={{ color: 'var(--text-muted)' }}>•</span>
+                <span style={{ color: '#f59e0b' }}>{batch.activeCount || 0} A</span>
+              </div>
+            </div>
+
+            {/* 5. Chevron */}
+            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+              <ChevronRight size={16} color="var(--text-muted)" />
             </div>
           </div>
         ))}

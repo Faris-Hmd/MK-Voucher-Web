@@ -161,8 +161,8 @@ export default function ProfilesPage() {
           const isDataBased = !!limitText;
 
           return (
-            <div key={p['.id']} style={{ display: 'flex', alignItems: 'center', borderRadius: '14px', borderWidth: '1.5px', borderStyle: 'solid', padding: '12px', backgroundColor: 'var(--card-bg)', borderColor: 'var(--glass-border)' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center', marginRight: '10px', backgroundColor: 'var(--secondary)', display: 'flex' }}>
+            <div key={p['.id']} className="list-item-card" style={{ display: 'flex', alignItems: 'center' }}>
+              <div style={{ width: '36px', height: '36px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center', marginRight: '12px', backgroundColor: 'var(--secondary)', display: 'flex', flexShrink: 0 }}>
                 {isDataBased ? <Server size={18} color="var(--primary)" /> : <Clock size={18} color="var(--primary)" />}
               </div>
 

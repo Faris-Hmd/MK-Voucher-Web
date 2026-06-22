@@ -1,17 +1,18 @@
 "use client";
-
+ 
 import React, { useState, useEffect, useCallback } from 'react';
-import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI } from '@/api';
+import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI, fetchIpBindingsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle } from 'lucide-react';
+import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
-
+ 
 export default function UsersPage() {
   const { showAlert, showConfirm } = useModal();
   const [data, setData] = useState<any[]>([]);
   const [onlineCount, setOnlineCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [selectedClient, setSelectedClient] = useState<any | null>(null);
 
   const formatBytes = (bytes: string | number) => {
     const b = typeof bytes === 'string' ? parseInt(bytes, 10) : bytes;
@@ -20,7 +21,10 @@ export default function UsersPage() {
     return Math.floor(b / (1024 * 1024)) + ' MB';
   };
 
-  const getDeviceIcon = (deviceName: string) => {
+  const getDeviceIcon = (deviceName: string, isAP?: boolean) => {
+    if (isAP) {
+      return <Wifi size={16} color="var(--primary)" style={{ opacity: 0.9 }} />;
+    }
     const name = (deviceName || '').toLowerCase();
     if (name.includes('phone') || name.includes('iphone') || name.includes('android') || name.includes('galaxy') || name.includes('redmi') || name.includes('pixel') || name.includes('huawei') || name.includes('oppo') || name.includes('vivo') || name.includes('xiaomi')) {
       return <Smartphone size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
@@ -34,22 +38,68 @@ export default function UsersPage() {
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent) setIsLoading(true);
     try {
-      const clients = await fetchNetworkClientsAPI();
+      const [clients, bindings] = await Promise.all([
+        fetchNetworkClientsAPI(),
+        fetchIpBindingsAPI().catch(() => [])
+      ]);
 
-      const unifiedClients = clients.map((c: any) => ({
-        id: c.id,
-        sessionId: c.sessionId,
-        name: c.name,
-        ip: c.ipAddress || 'N/A',
-        mac: c.macAddress,
-        isOnline: c.isOnline,
-        usage: c.isOnline ? formatBytes(c.bytesOut) : '—',
-        session: c.isOnline ? formatUptimeAPI(c.uptime) : '—',
-        rawSession: c.sessionId ? { '.id': c.sessionId } : null,
-        profile: c.profile || 'default',
-        timeLeft: c.timeLeft || '',
-        voucherCode: c.voucherCode || ''
-      }));
+      const apMacs = new Set(
+        bindings
+          .filter((b: any) => {
+            const comment = b.comment || '';
+            return b.type === 'bypassed' && (
+              comment.startsWith('AP:') || 
+              comment.toLowerCase().includes('ap bypassed') ||
+              comment.toLowerCase().includes('tp-link ap') ||
+              comment.toLowerCase().includes('ruijie ap') ||
+              comment.toLowerCase().includes('grandstream ap')
+            );
+          })
+          .map((b: any) => (b['mac-address'] || '').toLowerCase())
+      );
+
+      const isAPDevice = (name: string, mac: string) => {
+        const nameLower = (name || '').toLowerCase();
+        if (apMacs.has((mac || '').toLowerCase())) return true;
+        if (
+          nameLower.includes('eap225') || 
+          nameLower.includes('eap-225') || 
+          nameLower.includes('eap610') || 
+          nameLower.includes('eap-610') || 
+          nameLower.includes('cpe510') || 
+          nameLower.includes('cpe-510') || 
+          nameLower.includes('cpe710') || 
+          nameLower.includes('cpe-710') || 
+          nameLower.includes('ruijie ap') ||
+          nameLower.includes('grandstream ap') ||
+          nameLower.includes('tp-link ap') ||
+          nameLower.includes('unifi ap') ||
+          nameLower.includes('ubiquiti ap')
+        ) {
+          return true;
+        }
+        return false;
+      };
+
+      const unifiedClients = clients.map((c: any) => {
+        const mac = c.macAddress || c.mac;
+        const isAP = isAPDevice(c.name, mac);
+        return {
+          id: c.id,
+          sessionId: c.sessionId,
+          name: c.name,
+          ip: c.ipAddress || 'N/A',
+          mac: mac,
+          isOnline: c.isOnline,
+          isAP,
+          usage: c.isOnline ? formatBytes((parseInt(c.bytesIn, 10) || 0) + (parseInt(c.bytesOut, 10) || 0)) : '—',
+          session: c.isOnline ? formatUptimeAPI(c.uptime) : '—',
+          rawSession: c.sessionId ? { '.id': c.sessionId } : null,
+          profile: c.profile || 'default',
+          timeLeft: c.timeLeft || '',
+          voucherCode: c.voucherCode || ''
+        };
+      });
 
       const seen = new Set<string>();
       const deduplicatedClients = unifiedClients.filter((c: any) => {
@@ -60,7 +110,21 @@ export default function UsersPage() {
       });
 
       deduplicatedClients.sort((a: any, b: any) => {
+        // 1. Online vs Offline
         if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
+        
+        // 2. Both are online: Voucher/Custom Profile vs default profile vs AP
+        if (a.isOnline) {
+          // Put APs at the bottom of the online section
+          if (a.isAP !== b.isAP) return a.isAP ? 1 : -1;
+
+          // Put default profiles down below custom profiles/vouchers
+          const aHasVoucher = !!a.voucherCode && a.profile !== 'default';
+          const bHasVoucher = !!b.voucherCode && b.profile !== 'default';
+          if (aHasVoucher !== bHasVoucher) return aHasVoucher ? -1 : 1;
+        }
+        
+        // 3. Alphabetical fallback
         return a.name.localeCompare(b.name);
       });
 
@@ -121,7 +185,7 @@ export default function UsersPage() {
       </div>
 
       {data.length > 0 && (
-        <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '10px', borderWidth: '1.2px', borderStyle: 'solid', borderColor: 'var(--glass-border)', padding: '0 10px', height: '38px', marginBottom: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '10px', borderWidth: '1.2px', borderStyle: 'solid', borderColor: 'var(--glass-border)', padding: '0 10px', height: '38px', marginBottom: '16px' }}>
           <Search size={16} color="var(--text-muted)" style={{ marginRight: '6px' }} />
           <input 
             value={searchQuery}
@@ -147,62 +211,170 @@ export default function UsersPage() {
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
           {filteredData.map(item => (
-            <div
-              key={item.id}
-              onClick={() => item.isOnline && handleKick(item)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                borderRadius: '10px',
-                backgroundColor: 'var(--card-bg)',
-                padding: '10px 12px',
-                borderWidth: '1.2px',
-                borderStyle: 'solid',
-                borderColor: 'var(--glass-border)',
-                cursor: item.isOnline ? 'pointer' : 'default',
-              }}
-            >
-              <div style={{ width: '34px', height: '34px', borderRadius: '8px', backgroundColor: 'var(--secondary)', alignItems: 'center', justifyContent: 'center', position: 'relative', display: 'flex' }}>
-                {getDeviceIcon(item.name)}
-                <div style={{ position: 'absolute', top: '-1.5px', right: '-1.5px', width: '9px', height: '9px', borderRadius: '4.5px', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--card-bg)', backgroundColor: item.isOnline ? '#22c55e' : 'var(--text-muted)' }} />
+            <div key={item.id} className={`user-card-compact ${!item.isOnline ? 'offline' : ''}`}>
+              {/* Column 1: Icon & Status dot */}
+              <div className="user-col-icon">
+                {getDeviceIcon(item.name, item.isAP)}
+                <div className="status-dot" style={{ 
+                  backgroundColor: item.isOnline ? '#22c55e' : 'var(--text-muted)' 
+                }} />
               </div>
-
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.name}</div>
-                <div style={{ fontFamily: 'monospace', fontSize: '10px', marginTop: '1.5px', display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'wrap' }}>
-                  {item.voucherCode ? (
-                    <>
-                      <span style={{ color: 'var(--primary)', fontWeight: '700' }}>{item.voucherCode}</span>
-                      {item.timeLeft && (
-                        <>
-                          <span style={{ color: 'var(--text-muted)' }}>•</span>
-                          <span 
-                            style={{ 
-                              fontWeight: '700', 
-                              padding: '1px 5px', 
-                              borderRadius: '4px', 
-                              backgroundColor: item.timeLeft === 'Expired' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(59, 130, 246, 0.15)', 
-                              color: item.timeLeft === 'Expired' ? '#ef4444' : '#60a5fa',
-                            }}
-                          >
-                            {item.timeLeft === 'Expired' ? 'Expired' : `${item.timeLeft} left`}
-                          </span>
-                        </>
-                      )}
-                    </>
-                  ) : (
-                    <span style={{ color: 'var(--text-muted)' }}>{item.ip}</span>
-                  )}
-                </div>
+ 
+              {/* Column 2: Name */}
+              <div className="user-col-info">
+                <span className="user-name" title={item.name}>{item.name}</span>
               </div>
-
-              <div style={{ alignItems: 'flex-end', minWidth: '70px', display: 'flex', flexDirection: 'column' }}>
-                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>{item.usage}</span>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '1px' }}>{item.session}</span>
+ 
+              {/* Column 3: Marks / Badges (AP / Offline) */}
+              <div className="user-col-marks">
+                {item.isAP && (
+                  <span className="badge-ap">
+                    <Wifi size={9} /> AP
+                  </span>
+                )}
+                {!item.isOnline && (
+                  <span className="badge-offline">
+                    Offline
+                  </span>
+                )}
+              </div>
+ 
+              {/* Column 4: Profile */}
+              <div className="user-col-profile">
+                {item.isOnline ? (
+                  <span className="badge-profile">
+                    <Tag size={10} color="var(--text-muted)" />
+                    {item.profile}
+                  </span>
+                ) : (
+                  <span className="mac-address">MAC: {item.mac || '—'}</span>
+                )}
+              </div>
+ 
+              {/* Column 5: Time Left / Usage */}
+              <div className="user-col-time">
+                {item.isOnline && (
+                  <>
+                    {item.timeLeft ? (
+                      <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
+                        <Clock size={10} />
+                        {item.timeLeft}
+                      </span>
+                    ) : (
+                      <span className="badge-unlimited">Unlimited</span>
+                    )}
+                    <span className="badge-traffic" title="Total Used Traffic (Upload + Download)">
+                      ↓↑ {item.usage}
+                    </span>
+                  </>
+                )}
+              </div>
+ 
+              {/* Column 6: Info Button */}
+              <div className="user-col-action">
+                <button 
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedClient(item);
+                  }}
+                  title="View Client Details"
+                  className="info-btn"
+                >
+                  <Info size={15} />
+                </button>
               </div>
             </div>
           ))}
+        </div>
+      )}
+ 
+      {/* Client Details Modal */}
+      {selectedClient && (
+        <div className="modal-overlay" onClick={() => setSelectedClient(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Client Details</h3>
+              <button className="modal-close-btn" onClick={() => setSelectedClient(null)}>×</button>
+            </div>
+            
+            <div className="modal-body">
+              <div className="detail-row">
+                <span className="detail-label">Device Name:</span>
+                <span className="detail-value font-semibold">{selectedClient.name}</span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">IP Address:</span>
+                <span className="detail-value monospace">{selectedClient.ip}</span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">MAC Address:</span>
+                <span className="detail-value monospace">{selectedClient.mac}</span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">Network Profile:</span>
+                <span className="detail-value">
+                  <span className="badge-profile">
+                    <Tag size={10} color="var(--text-muted)" />
+                    {selectedClient.profile}
+                  </span>
+                </span>
+              </div>
+              
+              {selectedClient.isOnline && (
+                <>
+                  <div className="detail-row">
+                    <span className="detail-label">Voucher Code:</span>
+                    <span className="detail-value">
+                      {selectedClient.voucherCode ? (
+                        <span className="badge-voucher">
+                          <Ticket size={10} color="var(--primary)" />
+                          {selectedClient.voucherCode}
+                        </span>
+                      ) : (
+                        <span className="no-voucher">None</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Remaining Time:</span>
+                    <span className="detail-value">
+                      {selectedClient.timeLeft ? (
+                        <span className={`badge-time ${selectedClient.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
+                          <Clock size={10} />
+                          {selectedClient.timeLeft}
+                        </span>
+                      ) : (
+                        <span className="badge-unlimited">Unlimited</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Uptime:</span>
+                    <span className="detail-value">{selectedClient.session || '—'}</span>
+                  </div>
+                  <div className="detail-row">
+                    <span className="detail-label">Used Traffic:</span>
+                    <span className="detail-value monospace">{selectedClient.usage}</span>
+                  </div>
+                </>
+              )}
+            </div>
+            
+            {selectedClient.isOnline && selectedClient.rawSession && (
+              <div className="modal-footer">
+                <button
+                  className="modal-action-btn kick"
+                  onClick={() => {
+                    handleKick(selectedClient);
+                    setSelectedClient(null);
+                  }}
+                >
+                  <XCircle size={15} />
+                  Disconnect Client
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

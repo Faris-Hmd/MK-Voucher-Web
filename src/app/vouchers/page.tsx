@@ -102,17 +102,16 @@ export default function VouchersPage() {
               <div
                 key={prof['.id'] || prof.name}
                 onClick={() => setSelectedProfile(prof.name)}
+                className="list-item-card"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  padding: '12px',
-                  borderRadius: '14px',
-                  borderWidth: '1.5px',
-                  borderStyle: 'solid',
-                  backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.04)' : 'var(--card-bg)',
-                  borderColor: isSelected ? 'var(--primary)' : 'var(--glass-border)',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  ...(isSelected ? {
+                    backgroundColor: 'rgba(59, 130, 246, 0.04)',
+                    borderColor: 'var(--primary)'
+                  } : {})
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>

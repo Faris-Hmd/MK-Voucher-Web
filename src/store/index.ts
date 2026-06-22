@@ -14,7 +14,7 @@ export interface RouterConfig {
   wgEndpointHost?: string;
   wgEndpointPort?: string;
   wgAllowedIps?: string;
-  model?: 'hap-ax2' | 'l009' | 'other';
+  model?: 'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other';
 }
 
 const CONFIG_KEY = '@router_config';

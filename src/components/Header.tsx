@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Ticket, ArrowRightLeft, Cpu, Activity, Clock, Thermometer } from 'lucide-react';
+import { Ticket, ArrowRightLeft, Cpu, Activity, Clock, Thermometer, Settings } from 'lucide-react';
 import { formatUptimeAPI } from '@/api';
 import { RouterConfig } from '@/store';
 
@@ -19,6 +19,7 @@ const TAB_TITLES: Record<string, string> = {
   '/profiles': 'Profiles',
   '/batch': 'Batch & Print',
   '/users': 'Users',
+  '/aps': 'Access Points',
   '/settings': 'Settings',
 };
 
@@ -27,7 +28,7 @@ const NAV_ITEMS = [
   { href: '/profiles', label: 'Profiles' },
   { href: '/batch', label: 'Batch' },
   { href: '/users', label: 'Users' },
-  { href: '/settings', label: 'Settings' },
+  { href: '/aps', label: 'APs' },
 ];
 
 export default function Header({ activeRouter, isConnected, resources, health, onDisconnect }: HeaderProps) {
@@ -39,11 +40,29 @@ export default function Header({ activeRouter, isConnected, resources, health, o
     const nameLower = (router.name || '').toLowerCase();
     const modelLower = (router.model || '').toLowerCase();
     
+    if (nameLower.includes('hap ax3') || nameLower.includes('hap-ax3') || nameLower.includes('hap_ax3') || modelLower.includes('hap-ax3') || modelLower.includes('hap ax3') || modelLower.includes('hap_ax3')) {
+      return '/hap-ax3.png';
+    }
+    if (nameLower.includes('hap ac3') || nameLower.includes('hap-ac3') || nameLower.includes('hap_ac3') || modelLower.includes('hap-ac3') || modelLower.includes('hap ac3') || modelLower.includes('hap_ac3')) {
+      return '/hap-ac3.png';
+    }
+    if (nameLower.includes('hap ax lite') || nameLower.includes('hap-ax-lite') || nameLower.includes('hap-ax-lite') || modelLower.includes('hap-ax-lite') || modelLower.includes('hap-ax-lite')) {
+      return '/hap-ax-lite.png';
+    }
     if (nameLower.includes('hap ax2') || nameLower.includes('hap-ax2') || nameLower.includes('hap_ax2') || modelLower.includes('hap-ax2') || modelLower.includes('hap ax2') || modelLower.includes('hap_ax2')) {
       return '/hap-ax2.png';
     }
+    if (nameLower.includes('hap ac2') || nameLower.includes('hap-ac2') || nameLower.includes('hap_ac2') || modelLower.includes('hap-ac2') || modelLower.includes('hap ac2') || modelLower.includes('hap_ac2')) {
+      return '/hap-ac2.png';
+    }
+    if (nameLower.includes('hap lite') || nameLower.includes('hap-lite') || nameLower.includes('hap_lite') || modelLower.includes('hap-lite') || modelLower.includes('hap lite') || modelLower.includes('hap_lite') || nameLower.includes('lite')) {
+      return '/hap-lite.png';
+    }
     if (nameLower.includes('l009') || modelLower.includes('l009')) {
       return '/l009.png';
+    }
+    if (nameLower.includes('chr') || modelLower.includes('chr')) {
+      return '/chr.png';
     }
     return null;
   };
@@ -154,6 +173,24 @@ export default function Header({ activeRouter, isConnected, resources, health, o
               }} />
             )}
           </div>
+
+          <Link
+            href="/settings"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '6px',
+              borderRadius: '8px',
+              backgroundColor: pathname === '/settings' ? 'var(--primary)' : 'var(--card-bg)',
+              border: pathname === '/settings' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
+              transition: 'background-color 0.2s',
+              cursor: 'pointer'
+            }}
+            title="Settings"
+          >
+            <Settings size={14} color={pathname === '/settings' ? '#fff' : 'var(--foreground)'} />
+          </Link>
 
           <button
             onClick={onDisconnect}

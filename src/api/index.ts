@@ -1,6 +1,6 @@
-import { loadConfig } from '../store';
+import { loadConfig, RouterConfig } from '../store';
 
-export let SERVER_URL = 'https://187-127-234-201.nip.io';
+export let SERVER_URL = 'https://2a02-4780-7-43e7--1.sslip.io';
 export const setServerUrl = (url: string) => {
   SERVER_URL = url;
 };
@@ -82,7 +82,7 @@ const apiCall = async <T = any>(
   return res.json();
 };
 
-export const fetchRouterProfilesAPI = async (): Promise<Array<{ id: string; name: string; user: string; pass: string; isCloudManaged: boolean; vpnIp?: string; wifiName?: string }>> => {
+export const fetchRouterProfilesAPI = async (): Promise<RouterConfig[]> => {
   try {
     return await apiCall('/routers/profiles', { cache: 'no-store' });
   } catch (e) {
@@ -225,4 +225,28 @@ export const deleteRouterProfileAPI = async (id: string): Promise<{ success: boo
   return apiCall(`/routers/${id}`, {
     method: 'DELETE'
   });
+};
+
+export const fetchIpBindingsAPI = async (): Promise<any[]> => {
+  return apiCall('/ip-bindings', { requireRouterId: true, cache: 'no-store' });
+};
+
+export const addIpBindingAPI = async (macAddress: string, ipAddress: string, comment: string, type = 'bypassed'): Promise<{ success: boolean }> => {
+  return apiCall('/ip-bindings/add', {
+    method: 'POST',
+    body: { macAddress, ipAddress, comment, type },
+    requireRouterId: true
+  });
+};
+
+export const removeIpBindingAPI = async (id: string): Promise<{ success: boolean }> => {
+  return apiCall('/ip-bindings/remove', {
+    method: 'POST',
+    body: { id },
+    requireRouterId: true
+  });
+};
+
+export const fetchMyClientInfoAPI = async (): Promise<{ mac: string; ip: string; hostName?: string }> => {
+  return apiCall('/my-client-info', { requireRouterId: true, cache: 'no-store' });
 };

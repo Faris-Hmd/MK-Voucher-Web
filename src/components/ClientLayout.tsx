@@ -33,7 +33,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     (async () => {
-      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io') : 'https://187-127-234-201.nip.io';
+      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io') : 'https://2a02-4780-7-43e7--1.sslip.io';
       setServerUrl(storedUrl);
 
       let routers: RouterConfig[] = [];
@@ -52,7 +52,19 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         try {
           const parsed = JSON.parse(activeConf);
           if (parsed) {
-            setActiveRouter(parsed);
+            let reconciled = parsed;
+            if (routers.length > 0) {
+              const matchingProfile = routers.find(r => 
+                r.id === parsed.id || 
+                (r.name && parsed.name && r.name.toLowerCase() === parsed.name.toLowerCase())
+              );
+              if (matchingProfile && matchingProfile.id !== parsed.id) {
+                console.log(`Reconciling active router ID on startup: ${parsed.id} -> ${matchingProfile.id}`);
+                reconciled = { ...parsed, id: matchingProfile.id };
+                localStorage.setItem('@router_config', JSON.stringify(reconciled));
+              }
+            }
+            setActiveRouter(reconciled);
             setIsRouterConnected(true);
           }
         } catch (e) { }
@@ -75,8 +87,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     let reconnectTimeout: any;
 
     const connectWs = () => {
-      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io') : 'https://187-127-234-201.nip.io';
-      let wsUrl = 'wss://187-127-234-201.nip.io/ws';
+      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io') : 'https://2a02-4780-7-43e7--1.sslip.io';
+      let wsUrl = 'wss://2a02-4780-7-43e7--1.sslip.io/ws';
       if (!storedUrl.startsWith('/')) {
         wsUrl = storedUrl.replace(/^http/, 'ws') + '/ws';
       }
@@ -102,6 +114,32 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     };
   }, []);
 
+  // Dynamic reconciliation effect when wsStatuses or activeRouter changes
+  useEffect(() => {
+    if (activeRouter && wsStatuses.length > 0) {
+      const matchingStatus = wsStatuses.find(status => {
+        if (status.id === activeRouter.id) return true;
+        const nameMatch = status.name && activeRouter.name && status.name.toLowerCase() === activeRouter.name.toLowerCase();
+        return nameMatch;
+      });
+
+      if (matchingStatus && matchingStatus.id !== activeRouter.id) {
+        console.log(`Reconciling active router ID from WebSocket: ${activeRouter.id} -> ${matchingStatus.id}`);
+        const reconciledRouter = { ...activeRouter, id: matchingStatus.id };
+        setActiveRouter(reconciledRouter);
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('@router_config', JSON.stringify(reconciledRouter));
+        }
+        setSavedRouters(prev => prev.map(r => {
+          if (r.id === activeRouter.id) {
+            return reconciledRouter;
+          }
+          return r;
+        }));
+      }
+    }
+  }, [activeRouter, wsStatuses]);
+
   const activeRouterWsData = wsStatuses.find(r => r.id === activeRouter?.id);
   const isConnected = activeRouterWsData?.status === 'online';
   const resources = isConnected ? {
@@ -117,7 +155,19 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   };
 
   const connectRouter = async (router: RouterConfig, useVpn: boolean): Promise<boolean> => {
-    const targetConfig = { ...router, useVpn };
+    let targetRouter = router;
+    if (savedRouters.length > 0) {
+      const matchingProfile = savedRouters.find(r => 
+        r.id === router.id || 
+        (r.name && router.name && r.name.toLowerCase() === router.name.toLowerCase())
+      );
+      if (matchingProfile && matchingProfile.id !== router.id) {
+        console.log(`Reconciling connect router ID: ${router.id} -> ${matchingProfile.id}`);
+        targetRouter = { ...router, id: matchingProfile.id };
+      }
+    }
+
+    const targetConfig = { ...targetRouter, useVpn };
     if (typeof window !== 'undefined') {
       localStorage.setItem('@router_config', JSON.stringify(targetConfig));
     }
@@ -127,7 +177,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     setIsAutoConnecting(false);
 
     setSavedRouters(prev => {
-      const updatedList = prev.map(r => r.id === router.id ? { ...r, useVpn } : r);
+      const updatedList = prev.map(r => r.id === targetRouter.id ? { ...r, useVpn } : r);
       return updatedList;
     });
     return true;

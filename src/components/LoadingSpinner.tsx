@@ -26,18 +26,42 @@ export default function LoadingSpinner({ overlay = false, message = 'Fetching da
     return (
       <div style={{
         position: 'absolute',
-        top: 0, 
-        left: 0, 
-        right: 0, 
-        bottom: 0,
-        backgroundColor: 'rgba(10, 10, 10, 0.85)',
+        top: '12px',
+        left: '50%',
+        transform: 'translateX(-50%)',
+        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+        backdropFilter: 'blur(8px)',
+        border: '1.2px solid var(--glass-border)',
+        padding: '6px 14px',
+        borderRadius: '20px',
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 100,
-        borderRadius: '16px'
+        gap: '8px',
+        zIndex: 1000,
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+        pointerEvents: 'none' /* Allows touches and clicks to pass through on mobile */
       }}>
-        {spinnerEl}
+        <div 
+          className="spinner"
+          style={{
+            width: '14px',
+            height: '14px',
+            borderRadius: '50%',
+            border: '2px solid var(--glass-border)',
+            borderTopColor: 'var(--primary)'
+          }} 
+        />
+        {message && (
+          <span style={{ 
+            color: 'var(--foreground)', 
+            fontSize: '11px', 
+            fontWeight: '600', 
+            whiteSpace: 'nowrap',
+            letterSpacing: '0.2px'
+          }}>
+            {message}
+          </span>
+        )}
       </div>
     );
   }
