@@ -1,9 +1,14 @@
 import { loadConfig } from '../store';
 
-
-export let SERVER_URL = '/api/vps';
+export let SERVER_URL = 'https://187-127-234-201.nip.io';
 export const setServerUrl = (url: string) => {
   SERVER_URL = url;
+};
+
+export const getAuthHeadersClient = () => {
+  return {
+    'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026'
+  };
 };
 
 const getSelectedRouterId = async () => {
@@ -11,220 +16,145 @@ const getSelectedRouterId = async () => {
   return config?.id;
 };
 
+interface RequestOptions {
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  body?: any;
+  requireRouterId?: boolean;
+  routerIdOverride?: string;
+  cache?: RequestCache;
+}
 
+const apiCall = async <T = any>(
+  path: string,
+  options: RequestOptions = {}
+): Promise<T> => {
+  const {
+    method = 'GET',
+    body,
+    requireRouterId = false,
+    routerIdOverride,
+    cache
+  } = options;
 
+  let urlPath = path;
 
+  if (requireRouterId) {
+    const routerId = routerIdOverride || await getSelectedRouterId();
+    if (!routerId) {
+      throw new Error("No router selected");
+    }
+    urlPath = `/routers/${routerId}${path.startsWith('/') ? path : '/' + path}`;
+  }
 
+  const url = `${SERVER_URL}/api${urlPath.startsWith('/') ? urlPath : '/' + urlPath}`;
 
+  const headers: HeadersInit = {
+    ...getAuthHeadersClient()
+  };
+
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+    cache
+  });
+
+  if (!res.ok) {
+    const errorText = await res.text().catch(() => '');
+    let errorMessage = `API error (${res.status}): ${res.statusText}`;
+    try {
+      const parsed = JSON.parse(errorText);
+      if (parsed.error || parsed.message) {
+        errorMessage = parsed.error || parsed.message;
+      }
+    } catch {
+      if (errorText) {
+        errorMessage = errorText.substring(0, 200);
+      }
+    }
+    throw new Error(errorMessage);
+  }
+
+  return res.json();
+};
 
 export const fetchRouterProfilesAPI = async (): Promise<Array<{ id: string; name: string; user: string; pass: string; isCloudManaged: boolean; vpnIp?: string; wifiName?: string }>> => {
   try {
-    const url = `${SERVER_URL}/api/routers/profiles`;
-    console.log("Fetching routers from:", url);
-    const res = await fetch(url, { cache: 'no-store' });
-    console.log("Fetch response status:", res.status);
-    if (!res.ok) {
-      console.error("Fetch failed with text:", await res.text());
-      return [];
-    }
-    const data = await res.json();
-    console.log("Fetched data:", data);
-    return data;
+    return await apiCall('/routers/profiles', { cache: 'no-store' });
   } catch (e) {
-    console.error("Fetch error:", e);
+    console.error("Fetch router profiles error:", e);
     return [];
   }
 };
 
 export const fetchProfilesAPI = async () => {
-  console.log("hit");
-
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/profiles`, {
-    headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store'
-  });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to fetch profiles (${res.status}): ${txt.substring(0, 100)}`);
-  }
-  const data = await res.json();
-  console.log("Fetched profiles:", data);
-  return data;
+  return apiCall('/profiles', { requireRouterId: true, cache: 'no-store' });
 };
 
 export const deleteProfileAPI = async (id: string) => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/profiles/remove`, {
+  await apiCall('/profiles/remove', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id }),
+    body: { id },
+    requireRouterId: true
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to delete profile (${res.status}): ${txt.substring(0, 100)}`);
-  }
 };
 
 export const renameProfileAPI = async (id: string, newName: string) => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/profiles/set`, {
+  await apiCall('/profiles/set', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id, name: newName }),
+    body: { id, name: newName },
+    requireRouterId: true
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to rename profile (${res.status}): ${txt.substring(0, 100)}`);
-  }
 };
 
 export const createProfileAPI = async (name: string, validity: string, limitMB?: number, isUnlimited?: boolean, printLabel?: string) => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/profiles/add`, {
+  return apiCall('/profiles/add', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name,
-      validity,
-      limitMB,
-      isUnlimited,
-      printLabel
-    })
+    body: { name, validity, limitMB, isUnlimited, printLabel },
+    requireRouterId: true
   });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    console.error("CREATE_PROFILE_ERROR_BODY:", txt);
-    throw new Error(`Failed to create profile (${res.status}): ${txt}`);
-  }
-
-  return await res.json();
 };
 
 export const createVouchersAPI = async (profile: string, count: number, length: number, comment?: string, limitBytesTotal?: number) => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/vouchers`, {
+  const data = await apiCall<{ pins: string[] }>('/vouchers', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      count,
-      length,
-      profile,
-      comment,
-      limitBytesTotal
-    })
+    body: { count, length, profile, comment, limitBytesTotal },
+    requireRouterId: true
   });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to create vouchers (${res.status}): ${txt.substring(0, 100)}`);
-  }
-
-  const data = await res.json();
   return data.pins;
 };
 
-
-
 export const deleteVouchersAPI = async (ids: string[]) => {
   if (!ids || ids.length === 0) return;
-
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/vouchers/delete`, {
+  await apiCall('/vouchers/delete', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ids })
+    body: { ids },
+    requireRouterId: true
   });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to delete vouchers (${res.status}): ${txt.substring(0, 100)}`);
-  }
 };
 
-
-
-
-
-
 export const fetchNetworkClientsAPI = async () => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/network-clients`, {
-    headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store'
-  });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to fetch network clients (${res.status}): ${txt.substring(0, 100)}`);
-  }
-  return await res.json();
+  return apiCall('/network-clients', { requireRouterId: true, cache: 'no-store' });
 };
 
 export const fetchVoucherBatchesAPI = async () => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/vouchers/batches`, {
-    headers: { 'Content-Type': 'application/json' },
-    cache: 'no-store'
-  });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to fetch voucher batches (${res.status}): ${txt.substring(0, 100)}`);
-  }
-  return await res.json();
+  return apiCall('/vouchers/batches', { requireRouterId: true, cache: 'no-store' });
 };
 
 export const removeActiveSessionAPI = async (id: string) => {
-  const proxyUrl = '/api/vps/api';
-  const routerId = await getSelectedRouterId();
-  if (!routerId) throw new Error("No router selected");
-
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/sessions/active/remove`, {
+  await apiCall('/sessions/active/remove', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id })
+    body: { id },
+    requireRouterId: true
   });
-
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to kick user (${res.status}): ${txt.substring(0, 100)}`);
-  }
 };
-
-
-
 
 export const formatUptimeAPI = (uptime: string): string => {
   if (!uptime || uptime === '0s' || uptime === '00:00:00' || uptime === 'Offline') return uptime === 'Offline' ? 'Offline' : '0m';
-
-  // MikroTik formats: "1d02:03:04", "02:03:04", "05:10", "1w2d..."
-  // We want to extract Days, Hours, Minutes and ignore Seconds.
 
   let totalMins = 0;
 
@@ -267,148 +197,32 @@ export const formatUptimeAPI = (uptime: string): string => {
   return res.trim();
 };
 
-const getAuthHeaders = async () => {
-  const config = await loadConfig();
-  if (!config) throw new Error("Router not configured. Please select a router.");
-  const auth = btoa(`${config.user}:${config.pass}`);
-  return {
-    'Authorization': `Basic ${auth}`,
-    'Content-Type': 'application/json',
-    'Cache-Control': 'no-cache, no-store, must-revalidate',
-    'Pragma': 'no-cache',
-    'Expires': '0'
-  };
-};
-
-const getBaseUrl = async () => {
-  const config = await loadConfig();
-  if (!config) throw new Error("Router not configured.");
-  let rawIp = (config.useVpn && config.vpnIp) ? config.vpnIp : (config.ip || '');
-  let ip = rawIp.trim();
-  if (!ip.startsWith('http://') && !ip.startsWith('https://')) {
-    ip = `http://${ip}`;
-  }
-  return ip;
-};
-
-export const callRouterREST = async (path: string, options: any = {}) => {
-  const baseUrl = await getBaseUrl();
-  const headers = await getAuthHeaders();
-
-  const response = await fetch(`${baseUrl}${path}`, {
-    ...options,
-    headers: {
-      ...headers,
-      ...options.headers,
-    },
+export const setupWireguardTunnelAPI = async (routerId: string, routerData: any): Promise<any> => {
+  return apiCall(`/wireguard/setup`, {
+    method: 'POST',
+    body: routerData,
+    requireRouterId: true,
+    routerIdOverride: routerId
   });
-
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Router REST error (${response.status}): ${text}`);
-  }
-
-  if (response.status === 204) {
-    return null;
-  }
-  const text = await response.text();
-  try {
-    return JSON.parse(text);
-  } catch (e) {
-    return text;
-  }
-};
-
-export const executeRouterScriptAPI = async (script: string) => {
-  const scriptName = "provisioning_tmp";
-
-  // 1. Try to clean up any existing script with the same name
-  try {
-    await callRouterREST('/rest/system/script/remove', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ numbers: scriptName }),
-    });
-  } catch (e) {
-    // Ignore error if it doesn't exist
-  }
-
-  // 2. Add the script
-  await callRouterREST('/rest/system/script', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      name: scriptName,
-      source: script,
-    }),
-  });
-
-  // 3. Run the script
-  let runError: any = null;
-  try {
-    await callRouterREST('/rest/system/script/run', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ number: scriptName }),
-    });
-  } catch (e: any) {
-    runError = e;
-  }
-
-  // 4. Delete the script (cleanup)
-  try {
-    await callRouterREST('/rest/system/script/remove', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ numbers: scriptName }),
-    });
-  } catch (e) {
-    // Ignore error on cleanup
-  }
-
-  if (runError) {
-    throw new Error(`Failed to execute script on router: ${runError.message}`);
-  }
 };
 
 export const provisionRestOfConfigAPI = async (routerId: string): Promise<{ success: boolean; message: string }> => {
-  const proxyUrl = '/api/vps/api';
-  const res = await fetch(`${proxyUrl}/routers/${routerId}/provision-rest`, {
+  return apiCall(`/provision-rest`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    requireRouterId: true,
+    routerIdOverride: routerId
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to provision router config: ${txt}`);
-  }
-  return await res.json();
 };
 
 export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string }): Promise<{ success: boolean; message: string }> => {
-  const proxyUrl = '/api/vps/api';
-  const res = await fetch(`${proxyUrl}/routers/${id}`, {
+  return apiCall(`/routers/${id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
+    body: data
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to update router profile: ${txt}`);
-  }
-  return await res.json();
 };
 
 export const deleteRouterProfileAPI = async (id: string): Promise<{ success: boolean; message: string }> => {
-  const proxyUrl = '/api/vps/api';
-  const res = await fetch(`${proxyUrl}/routers/${id}`, {
-    method: 'DELETE',
-    headers: { 'Content-Type': 'application/json' },
+  return apiCall(`/routers/${id}`, {
+    method: 'DELETE'
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Failed to delete router profile: ${txt}`);
-  }
-  return await res.json();
 };
-
-

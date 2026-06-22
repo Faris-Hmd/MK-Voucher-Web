@@ -23,6 +23,7 @@ export default function BatchPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [wifiName, setWifiName] = useState('واي فاي');
+  const [groupBy, setGroupBy] = useState<'comment' | 'profile'>('comment');
 
   useEffect(() => {
     loadVouchers();
@@ -55,6 +56,9 @@ export default function BatchPage() {
 
   const formatBatchTime = (comment: string | null | undefined): string => {
     if (!comment) return 'Legacy Vouchers';
+    if (comment.startsWith('profile:')) {
+      return comment.replace('profile:', '');
+    }
     const clean = comment.split(' | ')[0];
     return clean;
   };
@@ -102,13 +106,34 @@ export default function BatchPage() {
     return `${Math.floor(bytes / (1024 * 1024))} MB`;
   };
 
-  // Group batches by profile for the main view
-  const groupedBatches = batches.reduce((acc: any, batch: any) => {
-    const p = batch.profile || 'unknown';
-    if (!acc[p]) acc[p] = [];
-    acc[p].push(batch);
-    return acc;
-  }, {});
+  const getGroupedItems = () => {
+    if (groupBy === 'comment') {
+      return batches;
+    }
+    const profileMap: { [key: string]: any } = {};
+    for (const b of batches) {
+      const p = b.profile || 'unknown';
+      if (!profileMap[p]) {
+        profileMap[p] = {
+          profile: p,
+          comment: `profile:${p}`,
+          printLabel: p,
+          originalCount: 0,
+          unusedCount: 0,
+          activeCount: 0,
+          unusedVouchers: [],
+          activeVouchers: [],
+          isProfileGroup: true
+        };
+      }
+      profileMap[p].originalCount += (b.originalCount || 0);
+      profileMap[p].unusedCount += (b.unusedCount || 0);
+      profileMap[p].activeCount += (b.activeCount || 0);
+      profileMap[p].unusedVouchers = [...profileMap[p].unusedVouchers, ...(b.unusedVouchers || [])];
+      profileMap[p].activeVouchers = [...profileMap[p].activeVouchers, ...(b.activeVouchers || [])];
+    }
+    return Object.values(profileMap);
+  };
 
   if (selectedBatch) {
     const filteredUnused = selectedBatch.unusedVouchers.filter((u: any) => getVoucherName(u).toLowerCase().includes(searchQuery.toLowerCase()));
@@ -125,7 +150,9 @@ export default function BatchPage() {
               <ArrowLeft size={20} color="var(--primary)" />
             </button>
             <div style={{ flex: 1 }}>
-              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--foreground)' }}>Batch Details</h2>
+              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--foreground)' }}>
+                {selectedBatch.isProfileGroup ? 'Profile Details' : 'Batch Details'}
+              </h2>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.printLabel || selectedBatch.profile}</span>
             </div>
             <button onClick={loadVouchers} disabled={isLoading} style={{ padding: '6px' }}>
@@ -136,10 +163,12 @@ export default function BatchPage() {
           <div className="glass-card" style={{ padding: '14px', marginBottom: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
               <div>
-                <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>Batch Generated Time</span>
+                <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>
+                  {selectedBatch.isProfileGroup ? 'Voucher Profile' : 'Batch Generated Time'}
+                </span>
                 <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
                   <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
-                    {formatBatchTime(selectedBatch.comment)}
+                    {selectedBatch.isProfileGroup ? selectedBatch.profile : formatBatchTime(selectedBatch.comment)}
                   </span>
                 </div>
               </div>
@@ -149,7 +178,10 @@ export default function BatchPage() {
               <button className="btn-primary" style={{ flex: 1, gap: '6px' }} onClick={handlePrintGroup}>
                 <Printer size={15} /> Print Unused ({selectedBatch.unusedCount})
               </button>
-              <button onClick={() => handleDeleteGroup(`${selectedBatch.profile} (${selectedBatch.comment})`, allUsers)} style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={isDeleting}>
+              <button onClick={() => {
+                const groupLabel = selectedBatch.isProfileGroup ? selectedBatch.profile : `${selectedBatch.profile} (${selectedBatch.comment})`;
+                handleDeleteGroup(groupLabel, allUsers);
+              }} style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={isDeleting}>
                 <Trash2 size={16} color="#ef4444" />
               </button>
             </div>
@@ -435,20 +467,52 @@ export default function BatchPage() {
         </button>
       </div>
 
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '16px' }}>
+        <button
+          onClick={() => setGroupBy('comment')}
+          style={{
+            padding: '8px',
+            borderRadius: '8px',
+            border: '1px solid ' + (groupBy === 'comment' ? 'var(--primary)' : 'var(--glass-border)'),
+            backgroundColor: groupBy === 'comment' ? 'var(--primary)' : 'var(--secondary)',
+            color: '#fff',
+            fontSize: '12px',
+            fontWeight: '700',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          Group by Batch
+        </button>
+        <button
+          onClick={() => setGroupBy('profile')}
+          style={{
+            padding: '8px',
+            borderRadius: '8px',
+            border: '1px solid ' + (groupBy === 'profile' ? 'var(--primary)' : 'var(--glass-border)'),
+            backgroundColor: groupBy === 'profile' ? 'var(--primary)' : 'var(--secondary)',
+            color: '#fff',
+            fontSize: '12px',
+            fontWeight: '700',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          Group by Profile
+        </button>
+      </div>
+
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {batches.map((batch: any) => (
-          <div key={`${batch.profile}_${batch.comment}`} className="glass-card" style={{ padding: '12px', cursor: 'pointer' }} onClick={() => setSelectedBatch(batch)}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {getGroupedItems().map((batch: any) => (
+          <div key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`} className="glass-card" style={{ padding: '12px', cursor: 'pointer' }} onClick={() => setSelectedBatch(batch)}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
+                <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   <Calendar size={16} color="var(--primary)" />
                 </div>
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600' }}>{formatBatchTime(batch.comment)}</span>
-                    <span style={{ fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(59, 130, 246, 0.12)', color: 'var(--primary)' }}>
-                      {batch.printLabel || batch.profile}
-                    </span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600' }}>
+                    {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', fontSize: '11px', flexWrap: 'wrap' }}>
                     <span style={{ color: 'var(--text-muted)' }}>{batch.originalCount} Vxs</span>
@@ -459,6 +523,11 @@ export default function BatchPage() {
                   </div>
                 </div>
               </div>
+              {!batch.isProfileGroup && (
+                <span style={{ fontSize: '9px', fontWeight: '700', padding: '1px 5px', borderRadius: '4px', backgroundColor: 'rgba(59, 130, 246, 0.12)', color: 'var(--primary)', flexShrink: 0, marginLeft: '8px' }}>
+                  {batch.printLabel || batch.profile}
+                </span>
+              )}
             </div>
           </div>
         ))}

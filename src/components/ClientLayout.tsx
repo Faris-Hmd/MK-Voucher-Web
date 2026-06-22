@@ -33,7 +33,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     (async () => {
-      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '/api/vps') : '/api/vps';
+      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io') : 'https://187-127-234-201.nip.io';
       setServerUrl(storedUrl);
 
       let routers: RouterConfig[] = [];
@@ -75,7 +75,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     let reconnectTimeout: any;
 
     const connectWs = () => {
-      const wsUrl = 'wss://187-127-234-201.nip.io/ws';
+      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io') : 'https://187-127-234-201.nip.io';
+      let wsUrl = 'wss://187-127-234-201.nip.io/ws';
+      if (!storedUrl.startsWith('/')) {
+        wsUrl = storedUrl.replace(/^http/, 'ws') + '/ws';
+      }
 
       ws = new WebSocket(wsUrl);
       ws.onmessage = (event) => {

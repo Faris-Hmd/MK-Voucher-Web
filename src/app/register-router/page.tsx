@@ -25,7 +25,7 @@ export default function RegisterRouterPage() {
 
   const getVpsIp = () => {
     const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null;
-    const url = storedUrl || '/api/vps';
+    const url = storedUrl || 'https://187-127-234-201.nip.io';
     let resolved = '';
     if (url.startsWith('/')) {
       resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
@@ -62,7 +62,7 @@ export default function RegisterRouterPage() {
     setIsLoading(true);
     try {
       const routerId = `cloud_${Date.now()}`;
-      const serverUrl = (typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null) || '/api/vps';
+      const serverUrl = (typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null) || 'https://187-127-234-201.nip.io';
       const vpsPublicIp = getVpsIp();
 
       const targetUrl = `${serverUrl}/api/routers/generate-script`;
@@ -70,6 +70,7 @@ export default function RegisterRouterPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
+          'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026',
         },
         body: JSON.stringify({
           id: routerId,

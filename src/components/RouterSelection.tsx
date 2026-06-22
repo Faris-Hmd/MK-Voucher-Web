@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
-import { executeRouterScriptAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI } from '@/api';
+import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 
 import {
@@ -131,7 +131,7 @@ export default function RouterSelection({
   };
 
   const getVpsIp = () => {
-    const storedUrl = localStorage.getItem('@server_url') || '/api/vps';
+    const storedUrl = localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io';
     let resolved = '';
     if (storedUrl.startsWith('/')) {
       resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
@@ -191,14 +191,15 @@ export default function RouterSelection({
   // Generate Cloud VPN Script (Server-side)
   const generateCloudScript = async (): Promise<{ script: string; router: any } | null> => {
     const routerId = editingRouterId || `cloud_${Date.now()}`;
-    const serverUrl = localStorage.getItem('@server_url') || '/api/vps';
+    const serverUrl = localStorage.getItem('@server_url') || 'https://187-127-234-201.nip.io';
     const vpsPublicIp = getVpsIp();
 
-    const targetUrl = serverUrl.startsWith('/') ? `${serverUrl}/api/routers/generate-script` : `${serverUrl}/api/routers/generate-script`;
+    const targetUrl = `${serverUrl}/api/routers/generate-script`;
     const res = await fetch(targetUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026',
       },
       body: JSON.stringify({
         id: routerId,
@@ -227,32 +228,21 @@ export default function RouterSelection({
     }
 
     setIsLoading(true);
-    setZeroTouchStatus('Step 1/3: Generating WireGuard configuration...');
+    setZeroTouchStatus('Step 1/2: Submitting router configuration to VPS...');
     try {
-      const data = await generateCloudScript();
-      if (!data) throw new Error('No script data returned.');
-
-      setZeroTouchStatus('Step 2/3: Setting temporary credentials...');
-      const tempConfig: RouterConfig = { ip, user, pass };
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('@router_config', JSON.stringify(tempConfig));
-      }
-
-      setZeroTouchStatus('Step 3/3: Pushing script via local REST...');
-      await executeRouterScriptAPI(data.script);
-
-      // Successfully provisioned! Add the cloud-managed profile
-      const completeConfig: RouterConfig = {
-        id: data.router.id,
-        name: data.router.name,
-        ip: ip.trim(),
-        user: data.router.user,
-        pass: data.router.pass,
-        wifiName: data.router.wifiName,
-        vpnIp: data.router.vpnIp,
-        isCloudManaged: true,
-        model: data.router.model,
+      const routerId = editingRouterId || `cloud_${Date.now()}`;
+      const routerData = {
+        id: routerId,
+        name: deviceName || 'New Router',
+        host: ip.trim(),
+        user: user,
+        password: pass,
+        model: routerModel,
+        wifiName: wifiName,
       };
+
+      setZeroTouchStatus('Step 2/2: Registering and configuring WireGuard on router...');
+      await setupWireguardTunnelAPI(routerId, routerData);
 
       const fresh = await fetchRouterProfilesAPI();
       onUpdateSavedRouters(fresh || []);
