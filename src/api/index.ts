@@ -206,9 +206,10 @@ export const setupWireguardTunnelAPI = async (routerId: string, routerData: any)
   });
 };
 
-export const provisionRestOfConfigAPI = async (routerId: string): Promise<{ success: boolean; message: string }> => {
+export const provisionRestOfConfigAPI = async (routerId: string, wifiName?: string, options?: string[]): Promise<{ success: boolean; message: string }> => {
   return apiCall(`/provision-rest`, {
     method: 'POST',
+    body: { wifiName, options },
     requireRouterId: true,
     routerIdOverride: routerId
   });

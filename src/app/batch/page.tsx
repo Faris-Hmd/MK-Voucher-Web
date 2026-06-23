@@ -3,9 +3,9 @@
 import React, { useState, useEffect } from 'react';
 import { fetchVoucherBatchesAPI, deleteVouchersAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-
 import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import useSWR from 'swr';
 
 const chunkArray = <T,>(arr: T[], size: number): T[][] => {
   const chunks: T[][] = [];
@@ -17,17 +17,16 @@ const chunkArray = <T,>(arr: T[], size: number): T[][] => {
 
 export default function BatchPage() {
   const { showAlert, showConfirm } = useModal();
-  const [batches, setBatches] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
   const [wifiName, setWifiName] = useState('واي فاي');
   const [groupBy, setGroupBy] = useState<'comment' | 'profile'>('comment');
+  const [routerId, setRouterId] = useState<string>('');
 
   useEffect(() => {
-    loadVouchers();
     if (typeof window !== 'undefined') {
+      setRouterId(localStorage.getItem('selectedRouterId') || 'default');
       const activeConf = localStorage.getItem('@router_config');
       if (activeConf) {
         try {
@@ -42,17 +41,21 @@ export default function BatchPage() {
     }
   }, []);
 
-  const loadVouchers = async () => {
-    setIsLoading(true);
-    try {
+  const { data: batchesData, error, mutate, isValidating } = useSWR(
+    routerId ? ['batches', routerId] : null,
+    async () => {
       const data = await fetchVoucherBatchesAPI();
-      setBatches(Array.isArray(data) ? data : []);
-    } catch (err: any) {
-      showAlert('Error Loading Batches', err.message || 'Failed to load batches.', 'error');
-    } finally {
-      setIsLoading(false);
+      return Array.isArray(data) ? data : [];
+    },
+    {
+      revalidateOnFocus: true,
+      revalidateIfStale: true,
+      dedupingInterval: 15000
     }
-  };
+  );
+
+  const batches = batchesData || [];
+  const isLoading = !batchesData && !error;
 
   const formatBatchTime = (comment: string | null | undefined): string => {
     if (!comment) return 'Legacy Vouchers';
@@ -72,7 +75,7 @@ export default function BatchPage() {
         try {
           await deleteVouchersAPI(userNames);
           setSelectedBatch(null);
-          await loadVouchers();
+          mutate();
           showAlert('Deleted', 'Vouchers deleted successfully.', 'success');
         } catch(e) { 
           showAlert('Delete Failed', 'Failed to delete group', 'error'); 
@@ -155,8 +158,8 @@ export default function BatchPage() {
               </h2>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.printLabel || selectedBatch.profile}</span>
             </div>
-            <button onClick={loadVouchers} disabled={isLoading} style={{ padding: '6px' }}>
-              {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
+            <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '6px' }}>
+              {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
             </button>
           </div>
 
@@ -457,13 +460,13 @@ export default function BatchPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message="Loading voucher batches..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading voucher batches..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           BATCH & PRINT
         </h2>
-        <button onClick={loadVouchers} disabled={isLoading} style={{ padding: '4px' }}>
-          {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
+        <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px' }}>
+          {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
         </button>
       </div>
 
@@ -523,7 +526,7 @@ export default function BatchPage() {
             </div>
 
             {/* 3. Profile Column */}
-            <div className="batch-profile-col" style={{ display: 'flex', alignItems: 'center' }}>
+            <div className="batch-profile-col" style={{ alignItems: 'center' }}>
               {!batch.isProfileGroup && (
                 <span className="badge-profile" style={{ fontSize: '10px' }}>
                   {batch.printLabel || batch.profile}
@@ -532,14 +535,13 @@ export default function BatchPage() {
             </div>
 
             {/* 4. Stats Column */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px', textAlign: 'right' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', textAlign: 'right', minWidth: 0 }}>
               <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--foreground)' }}>
                 {batch.originalCount} Vxs
               </span>
-              <div style={{ display: 'flex', gap: '6px', fontSize: '9px', fontWeight: '700' }}>
-                <span style={{ color: '#22c55e' }}>{batch.unusedCount || 0} U</span>
-                <span style={{ color: 'var(--text-muted)' }}>•</span>
-                <span style={{ color: '#f59e0b' }}>{batch.activeCount || 0} A</span>
+              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
+                <span className="badge-unused">{batch.unusedCount || 0} Unused</span>
+                <span className="badge-active-voucher">{batch.activeCount || 0} Active</span>
               </div>
             </div>
 

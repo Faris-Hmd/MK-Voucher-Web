@@ -1,19 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { fetchIpBindingsAPI, addIpBindingAPI, removeIpBindingAPI, fetchNetworkClientsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, Search, Plus, Trash2, Wifi, Network, Laptop, Check, X, ShieldCheck, Info, Lock, Unlock, Link } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import useSWR from 'swr';
 
 export default function AccessPointsPage() {
   const { showAlert, showConfirm } = useModal();
-  const [bindings, setBindings] = useState<any[]>([]);
-  const [allBindings, setAllBindings] = useState<any[]>([]);
-  const [networkClients, setNetworkClients] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'configured' | 'scan' | 'bindings'>('configured');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedAp, setSelectedAp] = useState<any | null>(null);
@@ -23,6 +21,18 @@ export default function AccessPointsPage() {
   const [apModel, setApModel] = useState('TP-Link EAP 225');
   const [customModel, setCustomModel] = useState('');
   const [convertingBindingId, setConvertingBindingId] = useState<string | null>(null);
+  const [routerId, setRouterId] = useState<string>('');
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setRouterId(localStorage.getItem('selectedRouterId') || 'default');
+      const checkMobile = () => setIsMobile(window.innerWidth <= 480);
+      checkMobile();
+      window.addEventListener('resize', checkMobile);
+      return () => window.removeEventListener('resize', checkMobile);
+    }
+  }, []);
 
   const closeAddModal = () => {
     setIsModalOpen(false);
@@ -34,15 +44,14 @@ export default function AccessPointsPage() {
     setConvertingBindingId(null);
   };
 
-  const loadData = useCallback(async (isSilent = false) => {
-    if (!isSilent) setIsLoading(true);
-    try {
+  const { data: apsData, error, mutate, isValidating } = useSWR(
+    routerId ? ['aps', routerId] : null,
+    async () => {
       const [fetchedBindings, fetchedClients] = await Promise.all([
         fetchIpBindingsAPI().catch(() => []),
         fetchNetworkClientsAPI().catch(() => [])
       ]);
 
-      // Filter only bypassed bindings as APs
       const bypassedBindings = fetchedBindings.filter((b: any) => {
         const comment = b.comment || '';
         return b.type === 'bypassed' && (
@@ -67,7 +76,6 @@ export default function AccessPointsPage() {
           isOnline: onlineMacs.has(mac)
         };
       });
-      setBindings(bindingsWithStatus);
 
       const allBindingsWithStatus = fetchedBindings.map((b: any) => {
         const mac = (b['mac-address'] || '').toLowerCase();
@@ -76,25 +84,30 @@ export default function AccessPointsPage() {
           isOnline: onlineMacs.has(mac)
         };
       });
-      setAllBindings(allBindingsWithStatus);
 
-      // Clients that are NOT already in our bypassed bindings list
       const bypassedMacs = new Set(bypassedBindings.map((b: any) => (b['mac-address'] || '').toLowerCase()));
       const availableClients = fetchedClients.filter((c: any) => {
         const mac = (c.macAddress || c.mac || '').toLowerCase();
         return mac && !bypassedMacs.has(mac);
       });
-      setNetworkClients(availableClients);
-    } catch (error) {
-      console.error("Error loading AP data:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
 
-  useEffect(() => {
-    loadData(false);
-  }, [loadData]);
+      return {
+        bindings: bindingsWithStatus,
+        allBindings: allBindingsWithStatus,
+        networkClients: availableClients
+      };
+    },
+    {
+      revalidateOnFocus: true,
+      revalidateIfStale: true,
+      dedupingInterval: 15000
+    }
+  );
+
+  const bindings = apsData?.bindings || [];
+  const allBindings = apsData?.allBindings || [];
+  const networkClients = apsData?.networkClients || [];
+  const isLoading = !apsData && !error;
 
   const handleAddAP = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,7 +130,7 @@ export default function AccessPointsPage() {
     }
     const commentValue = `AP: ${finalModel}${apComment.trim() ? ` - ${apComment.trim()}` : ''}`;
 
-    setIsLoading(true);
+    setActionLoading(true);
     try {
       if (convertingBindingId) {
         await removeIpBindingAPI(convertingBindingId);
@@ -131,14 +144,14 @@ export default function AccessPointsPage() {
       setApModel('TP-Link EAP 225');
       setCustomModel('');
       setConvertingBindingId(null);
-      loadData(false);
+      mutate();
     } catch (error: any) {
       showAlert('Failed to Add', error.message || 'Could not save IP binding.', 'error');
     } finally {
-      setIsLoading(false);
+      setActionLoading(false);
     }
   };
-
+ 
   const handleDeleteAP = (ap: any) => {
     const displayName = ap.comment || ap['mac-address'];
     const isAP = ap.comment && (ap.comment.startsWith('AP:') || ap.comment.toLowerCase().includes('ap bypassed'));
@@ -146,14 +159,14 @@ export default function AccessPointsPage() {
       isAP ? 'Remove Access Point' : 'Remove IP Binding',
       `Are you sure you want to remove ${displayName}? This will delete the IP binding.`,
       async () => {
-        setIsLoading(true);
+        setActionLoading(true);
         try {
           await removeIpBindingAPI(ap['.id']);
           showAlert('Removed', 'IP Binding removed successfully.', 'success');
-          loadData(false);
+          mutate();
         } catch (error: any) {
           showAlert('Failed to Remove', error.message || 'Could not remove binding.', 'error');
-          setIsLoading(false);
+          setActionLoading(false);
         }
       }
     );
@@ -184,6 +197,8 @@ export default function AccessPointsPage() {
       detectedModel = 'Ruijie RAP6262';
     } else if (nameLower.includes('ruijie') || nameLower.includes('ruijy')) {
       detectedModel = 'Ruijie AP (Other)';
+    } else if (nameLower.includes('unifi') || nameLower.includes('ubiquiti') || nameLower.includes('uap')) {
+      detectedModel = 'UniFi AP';
     } else if (nameLower.includes('grandstream') || nameLower.includes('gwn')) {
       detectedModel = 'Grandstream AP';
     } else if (nameLower.includes('tplink') || nameLower.includes('tp-link')) {
@@ -202,6 +217,8 @@ export default function AccessPointsPage() {
     setIsModalOpen(true);
   };
 
+
+
   const getApBrandBadge = (comment: string, name: string = '') => {
     const text = (comment + ' ' + name).toLowerCase();
     let label = '';
@@ -210,20 +227,20 @@ export default function AccessPointsPage() {
 
     if (text.includes('tplink') || text.includes('tp-link') || text.includes('eap') || text.includes('cpe')) {
       label = 'TP-Link';
-      bgColor = 'rgba(6, 182, 212, 0.15)';
-      color = '#22d3ee';
+      bgColor = 'rgba(34, 197, 94, 0.15)';
+      color = '#4ade80';
     } else if (text.includes('ruijie') || text.includes('ruijy') || text.includes('rap')) {
       label = 'Ruijie';
-      bgColor = 'rgba(236, 72, 153, 0.15)';
-      color = '#f472b6';
+      bgColor = 'rgba(59, 130, 246, 0.15)';
+      color = '#60a5fa';
     } else if (text.includes('grandstream') || text.includes('gwn')) {
       label = 'Grandstream';
       bgColor = 'rgba(249, 115, 22, 0.15)';
       color = '#fb923c';
     } else if (text.includes('ubiquiti') || text.includes('unifi')) {
       label = 'UniFi';
-      bgColor = 'rgba(59, 130, 246, 0.15)';
-      color = '#60a5fa';
+      bgColor = 'rgba(99, 102, 241, 0.15)';
+      color = '#818cf8';
     } else if (text.includes('mikrotik')) {
       label = 'MikroTik';
       bgColor = 'rgba(168, 85, 247, 0.15)';
@@ -259,7 +276,7 @@ export default function AccessPointsPage() {
     (item.type || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const filteredClients = networkClients.filter(item => 
+  const filteredClients = networkClients.filter((item: any) => 
     (item.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     (item.mac || item.macAddress || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     (item.ip || item.ipAddress || '').toLowerCase().includes(searchQuery.toLowerCase())
@@ -267,7 +284,7 @@ export default function AccessPointsPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message="Processing device configurations..." />}
+      {(isLoading || isValidating || actionLoading) && <LoadingSpinner overlay message="Processing device configurations..." />}
       
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
@@ -298,64 +315,46 @@ export default function AccessPointsPage() {
             <Plus size={14} color="#fff" />
             <span style={{ fontSize: '11px', fontWeight: '700', color: '#fff' }}>Add AP</span>
           </button>
-          <button onClick={() => loadData(false)} disabled={isLoading} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer' }}>
-            <RefreshCcw size={16} color="var(--primary)" />
+          <button onClick={() => mutate()} disabled={isLoading || isValidating || actionLoading} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer' }}>
+            {(isLoading || isValidating || actionLoading) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
           </button>
         </div>
       </div>
 
       {/* Tabs Controller */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+      <div className="device-tabs-container">
         <button 
           onClick={() => setActiveTab('configured')}
+          className="device-tab-btn"
           style={{
-            flex: 1,
-            padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: '700',
             backgroundColor: activeTab === 'configured' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
             border: activeTab === 'configured' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-            color: activeTab === 'configured' ? 'var(--primary)' : 'var(--text-muted)',
-            cursor: 'pointer',
-            transition: 'all 0.2s'
+            color: activeTab === 'configured' ? 'var(--primary)' : 'var(--text-muted)'
           }}
         >
-          Configured APs ({bindings.length})
+          {isMobile ? `APs (${bindings.length})` : `Config AP (${bindings.length})`}
         </button>
         <button 
           onClick={() => setActiveTab('bindings')}
+          className="device-tab-btn"
           style={{
-            flex: 1,
-            padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: '700',
             backgroundColor: activeTab === 'bindings' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
             border: activeTab === 'bindings' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-            color: activeTab === 'bindings' ? 'var(--primary)' : 'var(--text-muted)',
-            cursor: 'pointer',
-            transition: 'all 0.2s'
+            color: activeTab === 'bindings' ? 'var(--primary)' : 'var(--text-muted)'
           }}
         >
-          IP Bindings ({allBindings.length})
+          {isMobile ? `IP Bind (${allBindings.length})` : `IP Binding (${allBindings.length})`}
         </button>
         <button 
           onClick={() => setActiveTab('scan')}
+          className="device-tab-btn"
           style={{
-            flex: 1,
-            padding: '8px 12px',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: '700',
             backgroundColor: activeTab === 'scan' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
             border: activeTab === 'scan' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-            color: activeTab === 'scan' ? 'var(--primary)' : 'var(--text-muted)',
-            cursor: 'pointer',
-            transition: 'all 0.2s'
+            color: activeTab === 'scan' ? 'var(--primary)' : 'var(--text-muted)'
           }}
         >
-          Scan Clients ({networkClients.length})
+          {isMobile ? `Scan (${networkClients.length})` : `Scan Clients (${networkClients.length})`}
         </button>
       </div>
 
@@ -413,7 +412,7 @@ export default function AccessPointsPage() {
               >
                 {/* 1. Icon */}
                 <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
-                  <Wifi size={18} color="var(--primary)" />
+                  <Wifi size={18} color="var(--primary)" style={{ opacity: 0.9 }} />
                   <div style={{ 
                     position: 'absolute', 
                     bottom: '-2px', 
@@ -424,9 +423,6 @@ export default function AccessPointsPage() {
                     backgroundColor: ap.isOnline ? '#22c55e' : 'var(--text-muted)',
                     border: '1.5px solid var(--card-bg)' 
                   }} />
-                  <div style={{ position: 'absolute', bottom: '-2px', right: '-2px', width: '12px', height: '12px', borderRadius: '6px', backgroundColor: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Check size={8} color="#fff" strokeWidth={3} />
-                  </div>
                 </div>
 
                 {/* 2. Title & Brand */}
@@ -613,7 +609,7 @@ export default function AccessPointsPage() {
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {filteredClients.map((client) => (
+            {filteredClients.map((client: any) => (
               <div
                 key={client.id}
                 className="list-item-card scan-client-card-grid"
@@ -790,6 +786,7 @@ export default function AccessPointsPage() {
                   <option value="Ruijie RAP2260" style={{ backgroundColor: 'var(--background)' }}>Ruijie RAP2260</option>
                   <option value="Ruijie RAP6262" style={{ backgroundColor: 'var(--background)' }}>Ruijie RAP6262</option>
                   <option value="Ruijie AP (Other)" style={{ backgroundColor: 'var(--background)' }}>Ruijie AP (Other)</option>
+                  <option value="UniFi AP" style={{ backgroundColor: 'var(--background)' }}>UniFi AP</option>
                   <option value="Grandstream AP" style={{ backgroundColor: 'var(--background)' }}>Grandstream AP</option>
                   <option value="Other / Custom AP" style={{ backgroundColor: 'var(--background)' }}>Other / Custom AP</option>
                 </select>
@@ -980,6 +977,8 @@ export default function AccessPointsPage() {
                       detectedModel = 'Ruijie RAP6262';
                     } else if (nameLower.includes('ruijie') || nameLower.includes('ruijy')) {
                       detectedModel = 'Ruijie AP (Other)';
+                    } else if (nameLower.includes('unifi') || nameLower.includes('ubiquiti') || nameLower.includes('uap')) {
+                      detectedModel = 'UniFi AP';
                     } else if (nameLower.includes('grandstream') || nameLower.includes('gwn')) {
                       detectedModel = 'Grandstream AP';
                     } else if (nameLower.includes('tplink') || nameLower.includes('tp-link')) {

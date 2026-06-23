@@ -140,6 +140,19 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [activeRouter, wsStatuses]);
 
+  // Sync selectedRouterId with activeRouter.id
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (activeRouter?.id) {
+        localStorage.setItem('selectedRouterId', activeRouter.id);
+      } else if (activeRouter?.name) {
+        localStorage.setItem('selectedRouterId', activeRouter.name);
+      } else {
+        localStorage.removeItem('selectedRouterId');
+      }
+    }
+  }, [activeRouter]);
+
   const activeRouterWsData = wsStatuses.find(r => r.id === activeRouter?.id);
   const isConnected = activeRouterWsData?.status === 'online';
   const resources = isConnected ? {

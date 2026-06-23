@@ -3,16 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-
 import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import useSWR from 'swr';
 
 type Profile = { '.id': string; name: string };
 
 export default function ProfilesPage() {
   const { showAlert, showConfirm } = useModal();
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [isCreating, setIsCreating] = useState(false);
   const [showInlineCreate, setShowInlineCreate] = useState(false);
   const [limitType, setLimitType] = useState<'time' | 'data'>('time');
@@ -33,19 +31,29 @@ export default function ProfilesPage() {
   // Script Modal State
   const [scriptModal, setScriptModal] = useState(false);
   const [scriptTarget, setScriptTarget] = useState<any>(null);
+  const [routerId, setRouterId] = useState<string>('');
 
-  useEffect(() => { loadProfiles(); }, []);
-
-  const loadProfiles = async () => {
-    setIsLoading(true);
-    try {
-      setProfiles(await fetchProfilesAPI());
-
-
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setRouterId(localStorage.getItem('selectedRouterId') || 'default');
     }
-    catch { }
-    finally { setIsLoading(false); }
-  };
+  }, []);
+
+  const { data: profilesList, error, mutate, isValidating } = useSWR(
+    routerId ? ['profiles', routerId] : null,
+    async () => {
+      const data = await fetchProfilesAPI();
+      return Array.isArray(data) ? data : [];
+    },
+    {
+      revalidateOnFocus: true,
+      revalidateIfStale: true,
+      dedupingInterval: 15000
+    }
+  );
+
+  const profiles = profilesList || [];
+  const isLoading = !profilesList && !error;
 
   const getValidity = () => {
     if (limitType === 'data') return 'unlimited';
@@ -88,7 +96,7 @@ export default function ProfilesPage() {
       setDataLimit('');
       setPrintLabel('');
       setShowInlineCreate(false);
-      await loadProfiles();
+      mutate();
       showAlert('Profile Created', 'Profile created successfully.', 'success');
     } catch (err: any) { 
       showAlert('Error Creating Profile', err.message, 'error'); 
@@ -103,7 +111,7 @@ export default function ProfilesPage() {
       async () => {
         try { 
           await deleteProfileAPI(p['.id']); 
-          loadProfiles(); 
+          mutate(); 
           showAlert('Deleted', 'Profile deleted successfully.', 'success');
         } catch (err: any) { 
           showAlert('Delete Failed', err.message, 'error'); 
@@ -117,7 +125,8 @@ export default function ProfilesPage() {
     setIsSaving(true);
     try {
       await renameProfileAPI(editTarget['.id'], editName.trim(), editPrintLabel.trim());
-      setEditModal(false); loadProfiles();
+      setEditModal(false);
+      mutate();
       showAlert('Profile Updated', 'Profile updated successfully.', 'success');
     } catch (err: any) { 
       showAlert('Update Failed', err.message, 'error'); 
@@ -132,13 +141,13 @@ export default function ProfilesPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message="Loading profiles..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading profiles..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           PROFILES ({profiles.length})
         </h2>
-        <button onClick={loadProfiles} disabled={isLoading} style={{ padding: '4px' }}>
-          {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
+        <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px' }}>
+          {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
         </button>
       </div>
 

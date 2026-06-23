@@ -152,28 +152,20 @@ export default function Header({ activeRouter, isConnected, resources, health, o
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            padding: '5px 8px',
+            padding: '0 8px',
+            height: '28px',
             borderRadius: '8px',
             backgroundColor: 'var(--card-bg)',
-            border: '1px solid var(--glass-border)'
+            border: '1px solid var(--glass-border)',
+            boxSizing: 'border-box'
           }}>
-            {routerImg ? (
-              <img src={routerImg} alt="Router" style={{ width: '16px', height: '16px', borderRadius: '4px', objectFit: 'cover', marginRight: '2px' }} />
-            ) : (
-              <div style={{
-                width: '6px', height: '6px', borderRadius: '50%',
-                backgroundColor: isConnected ? '#22c55e' : '#ef4444'
-              }} />
-            )}
+            <div style={{
+              width: '6px', height: '6px', borderRadius: '50%',
+              backgroundColor: isConnected ? '#22c55e' : '#ef4444'
+            }} />
             <span style={{ fontSize: '11px', color: 'var(--foreground)', fontWeight: '600', maxWidth: '85px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               {activeRouter ? (activeRouter.name || activeRouter.ip) : 'Router'}
             </span>
-            {routerImg && (
-              <div style={{
-                width: '6px', height: '6px', borderRadius: '50%',
-                backgroundColor: isConnected ? '#22c55e' : '#ef4444'
-              }} />
-            )}
           </div>
 
           <Link
@@ -182,12 +174,14 @@ export default function Header({ activeRouter, isConnected, resources, health, o
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '6px',
+              width: '28px',
+              height: '28px',
               borderRadius: '8px',
               backgroundColor: pathname === '/settings' ? 'var(--primary)' : 'var(--card-bg)',
               border: pathname === '/settings' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
               transition: 'background-color 0.2s',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              boxSizing: 'border-box'
             }}
             title="Settings"
           >
@@ -199,11 +193,15 @@ export default function Header({ activeRouter, isConnected, resources, health, o
             style={{
               display: 'flex',
               alignItems: 'center',
+              justifyContent: 'center',
               gap: '4px',
-              padding: '5px 8px',
+              padding: '0 8px',
+              height: '28px',
               borderRadius: '8px',
               backgroundColor: 'rgba(59, 130, 246, 0.15)',
-              border: '1px solid var(--primary)'
+              border: '1px solid var(--primary)',
+              cursor: 'pointer',
+              boxSizing: 'border-box'
             }}
           >
             <ArrowRightLeft size={12} color="var(--primary)" />

@@ -3,33 +3,47 @@
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createVouchersAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-
 import { RefreshCcw, AlertCircle, Server, Clock, CheckCircle, Circle, Ticket, Key } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import useSWR from 'swr';
 
 type Profile = { '.id': string; name: string };
 
 export default function VouchersPage() {
   const { showAlert, showConfirm } = useModal();
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedProfile, setSelectedProfile] = useState<string>('');
   const [voucherCount, setVoucherCount] = useState('50');
   const [voucherLength, setVoucherLength] = useState('6');
   const [isGenerating, setIsGenerating] = useState(false);
+  const [routerId, setRouterId] = useState<string>('');
 
-  useEffect(() => { loadProfiles(); }, []);
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setRouterId(localStorage.getItem('selectedRouterId') || 'default');
+    }
+  }, []);
 
-  const loadProfiles = async () => {
-    setIsLoading(true);
-    try {
-      const p = await fetchProfilesAPI();
-      console.log("Profiles:", p);
-      setProfiles(p);
-      if (p.length > 0 && !selectedProfile) setSelectedProfile(p[0].name);
-    } catch { }
-    finally { setIsLoading(false); }
-  };
+  const { data: profilesList, error, mutate, isValidating } = useSWR(
+    routerId ? ['vouchers-profiles', routerId] : null,
+    async () => {
+      const data = await fetchProfilesAPI();
+      return Array.isArray(data) ? data : [];
+    },
+    {
+      revalidateOnFocus: true,
+      revalidateIfStale: true,
+      dedupingInterval: 15000
+    }
+  );
+
+  const profiles = profilesList || [];
+  const isLoading = !profilesList && !error;
+
+  useEffect(() => {
+    if (profiles.length > 0 && !selectedProfile) {
+      setSelectedProfile(profiles[0].name);
+    }
+  }, [profiles, selectedProfile]);
 
   const handleGenerate = () => {
     if (!selectedProfile) {
@@ -71,14 +85,14 @@ export default function VouchersPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message="Loading profiles..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading profiles..." />}
       
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           Generate Vouchers
         </h2>
-        <button onClick={loadProfiles} disabled={isLoading} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer' }}>
-          {isLoading ? (
+        <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer' }}>
+          {(isLoading || isValidating) ? (
             <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} />
           ) : (
             <RefreshCcw size={16} color="var(--primary)" />

@@ -1,18 +1,23 @@
 "use client";
  
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI, fetchIpBindingsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info, AlertTriangle, CheckCircle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
- 
+import useSWR from 'swr';
+
 export default function UsersPage() {
   const { showAlert, showConfirm } = useModal();
-  const [data, setData] = useState<any[]>([]);
-  const [onlineCount, setOnlineCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
   const [selectedClient, setSelectedClient] = useState<any | null>(null);
+  const [routerId, setRouterId] = useState<string>('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setRouterId(localStorage.getItem('selectedRouterId') || 'default');
+    }
+  }, []);
 
   const formatBytes = (bytes: string | number) => {
     const b = typeof bytes === 'string' ? parseInt(bytes, 10) : bytes;
@@ -54,18 +59,15 @@ export default function UsersPage() {
     return <Laptop size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
   };
 
-  const loadData = useCallback(async (isSilent = false) => {
-    if (!isSilent) setIsLoading(true);
-    try {
+  const { data: clientsList, error, mutate, isValidating } = useSWR(
+    routerId ? ['users', routerId] : null,
+    async () => {
       const [clients, bindings] = await Promise.all([
         fetchNetworkClientsAPI(),
         fetchIpBindingsAPI().catch(() => [])
       ]);
 
       const bypassedBindings = bindings.filter((b: any) => b.type === 'bypassed');
-      const bypassedMacs = new Set(
-        bypassedBindings.map((b: any) => (b['mac-address'] || '').toLowerCase())
-      );
 
       const unifiedClients = clients.map((c: any) => {
         const mac = c.macAddress || c.mac;
@@ -101,38 +103,29 @@ export default function UsersPage() {
       });
 
       deduplicatedClients.sort((a: any, b: any) => {
-        // 1. Online vs Offline
         if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
-        
-        // 2. Both are online: Voucher/Custom Profile vs default profile vs AP
         if (a.isOnline) {
-          // Put APs at the bottom of the online section
           if (a.isAP !== b.isAP) return a.isAP ? 1 : -1;
-
-          // Put default profiles down below custom profiles/vouchers
           const aHasVoucher = !!a.voucherCode && a.profile !== 'default';
           const bHasVoucher = !!b.voucherCode && b.profile !== 'default';
           if (aHasVoucher !== bHasVoucher) return aHasVoucher ? -1 : 1;
         }
-        
-        // 3. Alphabetical fallback
         return a.name.localeCompare(b.name);
       });
 
-      setData(deduplicatedClients);
-      setOnlineCount(deduplicatedClients.filter((c: any) => c.isOnline && !c.isAP && !!c.sessionId).length);
-    } catch (error) {
-      console.error("Error loading users data:", error);
-    } finally {
-      setIsLoading(false);
+      return deduplicatedClients;
+    },
+    {
+      refreshInterval: 30000,
+      revalidateOnFocus: true,
+      revalidateIfStale: true,
+      dedupingInterval: 15000
     }
-  }, []);
+  );
 
-  useEffect(() => {
-    loadData(false);
-    const interval = setInterval(() => loadData(true), 30000);
-    return () => clearInterval(interval);
-  }, [loadData]);
+  const data = clientsList || [];
+  const onlineCount = data.filter((c: any) => c.isOnline && !c.isAP && !!c.sessionId).length;
+  const isLoading = !clientsList && !error;
 
   const handleKick = async (client: any) => {
     if (!client.rawSession || !client.rawSession['.id']) return;
@@ -142,7 +135,7 @@ export default function UsersPage() {
       async () => {
         try {
           await removeActiveSessionAPI(client.rawSession['.id']);
-          loadData();
+          mutate();
           showAlert('Disconnected', 'User disconnected successfully.', 'success');
         } catch (error: any) { 
           showAlert('Disconnect Failed', error.message, 'error'); 
@@ -151,7 +144,7 @@ export default function UsersPage() {
     );
   };
 
-  const filteredData = data.filter(item => 
+  const filteredData = data.filter((item: any) => 
     item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     item.ip.toLowerCase().includes(searchQuery.toLowerCase()) ||
     item.profile.toLowerCase().includes(searchQuery.toLowerCase())
@@ -228,13 +221,13 @@ export default function UsersPage() {
     </div>
   );
 
-  const onlineUsers = filteredData.filter(item => item.isOnline && !item.isAP && !!item.sessionId);
-  const waitingUsers = filteredData.filter(item => item.isOnline && !item.isAP && !item.sessionId);
-  const offlineUsers = filteredData.filter(item => !item.isOnline && !item.isAP);
+  const onlineUsers = filteredData.filter((item: any) => item.isOnline && !item.isAP && !!item.sessionId);
+  const waitingUsers = filteredData.filter((item: any) => item.isOnline && !item.isAP && !item.sessionId);
+  const offlineUsers = filteredData.filter((item: any) => !item.isOnline && !item.isAP);
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message="Loading network users..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading network users..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
           Connected Users
@@ -244,8 +237,8 @@ export default function UsersPage() {
             <span style={{ color: '#22c55e' }}>{onlineCount} online</span>
             <span style={{ color: 'var(--text-muted)' }}> / {data.length} total</span>
           </span>
-          <button onClick={() => loadData(false)} disabled={isLoading} style={{ padding: '4px' }}>
-            {isLoading ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
+          <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px' }}>
+            {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
           </button>
         </div>
       </div>
