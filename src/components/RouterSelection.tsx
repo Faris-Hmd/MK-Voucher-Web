@@ -305,7 +305,7 @@ export default function RouterSelection({
   };
 
   return (
-    <div className="app-container" style={{ padding: '24px 20px', maxWidth: '820px', margin: '0 auto', width: '100%' }}>
+    <div className="app-container" style={{ padding: '24px 20px', maxWidth: '1000px', margin: '0 auto', width: '100%' }}>
       {/* List View */}
       {currentView === 'list' && (
         <>
