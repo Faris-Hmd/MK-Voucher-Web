@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Cpu, ShieldCheck, AlertTriangle, Copy, Check, Terminal } from 'lucide-react';
-import { setServerUrl, fetchRouterProfilesAPI } from '@/api';
+import { setServerUrl, fetchRouterProfilesAPI, getAuthHeadersClient } from '@/api';
 import { useModal } from '@/context/ModalContext';
 
 
@@ -70,7 +70,7 @@ export default function RegisterRouterPage() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026',
+          ...getAuthHeadersClient(),
         },
         body: JSON.stringify({
           id: routerId,

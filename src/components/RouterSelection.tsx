@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
-import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI } from '@/api';
+import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, getAuthHeadersClient } from '@/api';
 import { useModal } from '@/context/ModalContext';
 
 import {
@@ -217,7 +217,7 @@ export default function RouterSelection({
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026',
+        ...getAuthHeadersClient(),
       },
       body: JSON.stringify({
         id: routerId,

@@ -32,6 +32,8 @@ interface RequestOptions {
   requireRouterId?: boolean;
   routerIdOverride?: string;
   cache?: RequestCache;
+  /** Timeout in milliseconds. Defaults to 30s for normal calls. */
+  timeoutMs?: number;
 }
 
 const apiCall = async <T = any>(
@@ -43,7 +45,8 @@ const apiCall = async <T = any>(
     body,
     requireRouterId = false,
     routerIdOverride,
-    cache
+    cache,
+    timeoutMs = 30_000
   } = options;
 
   let urlPath = path;
@@ -66,12 +69,26 @@ const apiCall = async <T = any>(
     headers['Content-Type'] = 'application/json';
   }
 
-  const res = await fetch(url, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-    cache
-  });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      cache,
+      signal: controller.signal
+    });
+  } catch (err: any) {
+    if (err?.name === 'AbortError') {
+      throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s. The server may still be processing — check back shortly.`);
+    }
+    throw new Error(`Network error: Unable to reach server. Check your connection.`);
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   if (!res.ok) {
     const errorText = await res.text().catch(() => '');
@@ -221,7 +238,8 @@ export const provisionRestOfConfigAPI = async (routerId: string, wifiName?: stri
     method: 'POST',
     body: { wifiName, options },
     requireRouterId: true,
-    routerIdOverride: routerId
+    routerIdOverride: routerId,
+    timeoutMs: 270_000 // 4.5 minutes — provisioning includes SCP file uploads
   });
 };
 
