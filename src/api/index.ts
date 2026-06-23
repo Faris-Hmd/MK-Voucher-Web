@@ -103,10 +103,10 @@ export const deleteProfileAPI = async (id: string) => {
   });
 };
 
-export const renameProfileAPI = async (id: string, newName: string) => {
+export const renameProfileAPI = async (id: string, newName: string, printLabel?: string) => {
   await apiCall('/profiles/set', {
     method: 'POST',
-    body: { id, name: newName },
+    body: { id, name: newName, printLabel },
     requireRouterId: true
   });
 };

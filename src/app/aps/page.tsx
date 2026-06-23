@@ -3,24 +3,36 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { fetchIpBindingsAPI, addIpBindingAPI, removeIpBindingAPI, fetchNetworkClientsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Plus, Trash2, Wifi, Network, Laptop, Check, X, ShieldCheck } from 'lucide-react';
+import { RefreshCcw, Search, Plus, Trash2, Wifi, Network, Laptop, Check, X, ShieldCheck, Info, Lock, Unlock, Link } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 
 export default function AccessPointsPage() {
   const { showAlert, showConfirm } = useModal();
   const [bindings, setBindings] = useState<any[]>([]);
+  const [allBindings, setAllBindings] = useState<any[]>([]);
   const [networkClients, setNetworkClients] = useState<any[]>([]);
-  const [activeTab, setActiveTab] = useState<'configured' | 'scan'>('configured');
+  const [activeTab, setActiveTab] = useState<'configured' | 'scan' | 'bindings'>('configured');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  // Add AP Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedAp, setSelectedAp] = useState<any | null>(null);
   const [apMac, setApMac] = useState('');
   const [apIp, setApIp] = useState('');
   const [apComment, setApComment] = useState('');
   const [apModel, setApModel] = useState('TP-Link EAP 225');
   const [customModel, setCustomModel] = useState('');
+  const [convertingBindingId, setConvertingBindingId] = useState<string | null>(null);
+
+  const closeAddModal = () => {
+    setIsModalOpen(false);
+    setApMac('');
+    setApIp('');
+    setApComment('');
+    setApModel('TP-Link EAP 225');
+    setCustomModel('');
+    setConvertingBindingId(null);
+  };
 
   const loadData = useCallback(async (isSilent = false) => {
     if (!isSilent) setIsLoading(true);
@@ -41,7 +53,30 @@ export default function AccessPointsPage() {
           comment.toLowerCase().includes('grandstream ap')
         );
       });
-      setBindings(bypassedBindings);
+
+      const onlineMacs = new Set(
+        fetchedClients
+          .filter((c: any) => c.isOnline)
+          .map((c: any) => (c.macAddress || c.mac || '').toLowerCase())
+      );
+
+      const bindingsWithStatus = bypassedBindings.map((b: any) => {
+        const mac = (b['mac-address'] || '').toLowerCase();
+        return {
+          ...b,
+          isOnline: onlineMacs.has(mac)
+        };
+      });
+      setBindings(bindingsWithStatus);
+
+      const allBindingsWithStatus = fetchedBindings.map((b: any) => {
+        const mac = (b['mac-address'] || '').toLowerCase();
+        return {
+          ...b,
+          isOnline: onlineMacs.has(mac)
+        };
+      });
+      setAllBindings(allBindingsWithStatus);
 
       // Clients that are NOT already in our bypassed bindings list
       const bypassedMacs = new Set(bypassedBindings.map((b: any) => (b['mac-address'] || '').toLowerCase()));
@@ -84,6 +119,9 @@ export default function AccessPointsPage() {
 
     setIsLoading(true);
     try {
+      if (convertingBindingId) {
+        await removeIpBindingAPI(convertingBindingId);
+      }
       await addIpBindingAPI(apMac.trim(), apIp.trim(), commentValue, 'bypassed');
       showAlert('Access Point Added', 'AP bypassed successfully.', 'success');
       setIsModalOpen(false);
@@ -92,6 +130,7 @@ export default function AccessPointsPage() {
       setApComment('');
       setApModel('TP-Link EAP 225');
       setCustomModel('');
+      setConvertingBindingId(null);
       loadData(false);
     } catch (error: any) {
       showAlert('Failed to Add', error.message || 'Could not save IP binding.', 'error');
@@ -102,14 +141,15 @@ export default function AccessPointsPage() {
 
   const handleDeleteAP = (ap: any) => {
     const displayName = ap.comment || ap['mac-address'];
+    const isAP = ap.comment && (ap.comment.startsWith('AP:') || ap.comment.toLowerCase().includes('ap bypassed'));
     showConfirm(
-      'Remove Access Point',
-      `Are you sure you want to remove ${displayName}? This will re-enable hotspot portal authentication for this device.`,
+      isAP ? 'Remove Access Point' : 'Remove IP Binding',
+      `Are you sure you want to remove ${displayName}? This will delete the IP binding.`,
       async () => {
         setIsLoading(true);
         try {
           await removeIpBindingAPI(ap['.id']);
-          showAlert('Removed', 'Access Point removed successfully.', 'success');
+          showAlert('Removed', 'IP Binding removed successfully.', 'success');
           loadData(false);
         } catch (error: any) {
           showAlert('Failed to Remove', error.message || 'Could not remove binding.', 'error');
@@ -120,6 +160,7 @@ export default function AccessPointsPage() {
   };
 
   const triggerAddFromClient = (client: any) => {
+    setConvertingBindingId(null);
     setApMac(client.mac || client.macAddress || '');
     const clientIp = client.ip || client.ipAddress || '';
     setApIp(clientIp === 'N/A' ? '' : clientIp);
@@ -163,9 +204,9 @@ export default function AccessPointsPage() {
 
   const getApBrandBadge = (comment: string, name: string = '') => {
     const text = (comment + ' ' + name).toLowerCase();
-    let label = 'Other AP';
-    let bgColor = 'rgba(156, 163, 175, 0.15)';
-    let color = '#9ca3af';
+    let label = '';
+    let bgColor = '';
+    let color = '';
 
     if (text.includes('tplink') || text.includes('tp-link') || text.includes('eap') || text.includes('cpe')) {
       label = 'TP-Link';
@@ -187,6 +228,8 @@ export default function AccessPointsPage() {
       label = 'MikroTik';
       bgColor = 'rgba(168, 85, 247, 0.15)';
       color = '#c084fc';
+    } else {
+      return null;
     }
 
     return (
@@ -209,6 +252,13 @@ export default function AccessPointsPage() {
     (item.address || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  const filteredAllBindings = allBindings.filter(item => 
+    (item.comment || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (item['mac-address'] || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (item.address || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+    (item.type || '').toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   const filteredClients = networkClients.filter(item => 
     (item.name || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     (item.mac || item.macAddress || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -217,12 +267,12 @@ export default function AccessPointsPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message="Processing access point configurations..." />}
+      {isLoading && <LoadingSpinner overlay message="Processing device configurations..." />}
       
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
-          Access Point Management
+          Device Management
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button 
@@ -272,6 +322,23 @@ export default function AccessPointsPage() {
           }}
         >
           Configured APs ({bindings.length})
+        </button>
+        <button 
+          onClick={() => setActiveTab('bindings')}
+          style={{
+            flex: 1,
+            padding: '8px 12px',
+            borderRadius: '8px',
+            fontSize: '12px',
+            fontWeight: '700',
+            backgroundColor: activeTab === 'bindings' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
+            border: activeTab === 'bindings' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
+            color: activeTab === 'bindings' ? 'var(--primary)' : 'var(--text-muted)',
+            cursor: 'pointer',
+            transition: 'all 0.2s'
+          }}
+        >
+          IP Bindings ({allBindings.length})
         </button>
         <button 
           onClick={() => setActiveTab('scan')}
@@ -340,12 +407,23 @@ export default function AccessPointsPage() {
             {filteredBindings.map((ap) => (
               <div
                 key={ap['.id']}
-                className="list-item-card ap-card-grid"
+                className={`list-item-card ap-card-grid ${!ap.isOnline ? 'offline' : ''}`}
                 style={{ cursor: 'pointer' }}
+                onClick={() => setSelectedAp(ap)}
               >
                 {/* 1. Icon */}
                 <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
                   <Wifi size={18} color="var(--primary)" />
+                  <div style={{ 
+                    position: 'absolute', 
+                    bottom: '-2px', 
+                    left: '-2px', 
+                    width: '10px', 
+                    height: '10px', 
+                    borderRadius: '50%', 
+                    backgroundColor: ap.isOnline ? '#22c55e' : 'var(--text-muted)',
+                    border: '1.5px solid var(--card-bg)' 
+                  }} />
                   <div style={{ position: 'absolute', bottom: '-2px', right: '-2px', width: '12px', height: '12px', borderRadius: '6px', backgroundColor: '#22c55e', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Check size={8} color="#fff" strokeWidth={3} />
                   </div>
@@ -360,54 +438,166 @@ export default function AccessPointsPage() {
                         if (comment.startsWith('AP:')) {
                           const apDetails = comment.substring(3).trim();
                           const parts = apDetails.split(' - ');
-                          return parts[0] || 'Access Point';
+                          return parts[1] || parts[0] || 'Access Point';
                         }
                         return comment || 'AP Bypassed';
                       })()}
                     </span>
-                    {getApBrandBadge(ap.comment || '', ap.comment || '')}
                   </div>
-                  {(() => {
-                    const comment = ap.comment || '';
-                    if (comment.startsWith('AP:')) {
-                      const apDetails = comment.substring(3).trim();
-                      const parts = apDetails.split(' - ');
-                      if (parts[1]) {
-                        return <div style={{ color: 'var(--text-muted)', fontStyle: 'italic', marginTop: '2px', fontSize: '10px' }}>{parts[1]}</div>;
-                      }
-                    }
-                    return null;
-                  })()}
-                </div>
-
-                {/* 3. MAC & IP details */}
-                <div className="ap-mac-col" style={{ fontFamily: 'monospace', fontSize: '10px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                  <div>MAC: <span style={{ color: 'var(--foreground)' }}>{(ap['mac-address'] || '').toUpperCase()}</span></div>
-                  {ap.address && <div>IP: <span style={{ color: 'var(--foreground)' }}>{ap.address}</span></div>}
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+                    {(ap['mac-address'] || ap.mac || '').toUpperCase()}
+                  </div>
                 </div>
 
                 {/* 4. Action */}
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                  {getApBrandBadge(ap.comment || '', ap.comment || '')}
                   <button
-                    onClick={() => handleDeleteAP(ap)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedAp(ap);
+                    }}
                     style={{
                       width: '32px',
                       height: '32px',
                       borderRadius: '8px',
-                      backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                      border: '1px solid rgba(239, 68, 68, 0.2)',
+                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                      color: 'var(--text-muted)',
+                      border: '1px solid var(--glass-border)',
                       cursor: 'pointer',
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center'
+                      justifyContent: 'center',
+                      transition: 'all 0.2s ease'
                     }}
-                    title="Remove AP Bypass"
+                    title="View AP Details"
                   >
-                    <Trash2 size={14} color="#ef4444" />
+                    <Info size={15} />
                   </button>
                 </div>
               </div>
             ))}
+          </div>
+        )
+      )}
+
+      {/* IP Bindings Tab View */}
+      {activeTab === 'bindings' && (
+        filteredAllBindings.length === 0 ? (
+          <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
+            <ShieldCheck size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
+            <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
+              {searchQuery ? 'No matching IP bindings' : 'No IP bindings configured'}
+            </p>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {filteredAllBindings.map((binding) => {
+              const type = binding.type || 'regular';
+              const mac = binding['mac-address'] || '';
+              const ip = binding.address || 'Dynamic';
+              const comment = binding.comment || '';
+
+              const getBindingIcon = () => {
+                if (type === 'blocked') {
+                  return <Lock size={18} color="#ef4444" />;
+                }
+                if (type === 'bypassed') {
+                  return <Unlock size={18} color="#22c55e" />;
+                }
+                return <Link size={18} color="var(--primary)" />;
+              };
+
+              const getTypeBadge = () => {
+                if (type === 'bypassed') {
+                  return null;
+                }
+                let color = 'var(--primary)';
+                let bgColor = 'rgba(59, 130, 246, 0.1)';
+                if (type === 'blocked') {
+                  color = '#ef4444';
+                  bgColor = 'rgba(239, 68, 68, 0.1)';
+                }
+                return (
+                  <span style={{ 
+                    fontSize: '9px', 
+                    fontWeight: '700', 
+                    padding: '2px 6px', 
+                    borderRadius: '4px', 
+                    backgroundColor: bgColor, 
+                    color: color,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px'
+                  }}>
+                    {type}
+                  </span>
+                );
+              };
+
+              return (
+                <div
+                  key={binding['.id']}
+                  className={`list-item-card scan-client-card-grid ${!binding.isOnline ? 'offline' : ''}`}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => setSelectedAp(binding)}
+                >
+                  {/* 1. Icon */}
+                  <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
+                    {getBindingIcon()}
+                    <div style={{ 
+                      position: 'absolute', 
+                      bottom: '-2px', 
+                      left: '-2px', 
+                      width: '10px', 
+                      height: '10px', 
+                      borderRadius: '50%', 
+                      backgroundColor: binding.isOnline ? '#22c55e' : 'var(--text-muted)',
+                      border: '1.5px solid var(--card-bg)' 
+                    }} />
+                  </div>
+
+                  {/* 2. Details */}
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '2px' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {comment || 'Unnamed Device'}
+                      </span>
+                      {getTypeBadge()}
+                    </div>
+                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                      {mac.toUpperCase()}
+                    </div>
+                  </div>
+
+                  {/* 4. Action */}
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                    {getApBrandBadge(comment || '', comment || '')}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedAp(binding);
+                      }}
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                        color: 'var(--text-muted)',
+                        border: '1px solid var(--glass-border)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transition: 'all 0.2s ease'
+                      }}
+                      title="View Binding Details"
+                    >
+                      <Info size={15} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )
       )}
@@ -440,18 +630,15 @@ export default function AccessPointsPage() {
                     <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {client.name || 'DHCP Client'}
                     </span>
-                    {getApBrandBadge('', client.name || '')}
+                  </div>
+                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+                    {(client.mac || client.macAddress || '').toUpperCase()}
                   </div>
                 </div>
 
-                {/* 3. Details (MAC/IP) */}
-                <div className="scan-client-details-col" style={{ fontFamily: 'monospace', fontSize: '10px', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '1px' }}>
-                  <div>MAC: <span style={{ color: 'var(--foreground)' }}>{(client.mac || client.macAddress || '').toUpperCase()}</span></div>
-                  <div>IP: <span style={{ color: 'var(--foreground)' }}>{client.ip || client.ipAddress || ''}</span></div>
-                </div>
-
                 {/* 4. Action Button */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }}>
+                  {getApBrandBadge('', client.name || '')}
                   <button
                     onClick={() => triggerAddFromClient(client)}
                     style={{
@@ -515,7 +702,7 @@ export default function AccessPointsPage() {
                 </h3>
               </div>
               <button 
-                onClick={() => setIsModalOpen(false)}
+                onClick={closeAddModal}
                 style={{ 
                   background: 'none', 
                   border: 'none', 
@@ -656,7 +843,7 @@ export default function AccessPointsPage() {
               <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={closeAddModal}
                   style={{
                     flex: 1,
                     height: '38px',
@@ -689,6 +876,144 @@ export default function AccessPointsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* AP Details Modal */}
+      {selectedAp && (
+        <div className="modal-overlay" onClick={() => setSelectedAp(null)}>
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="modal-title">Access Point Details</h3>
+              <button className="modal-close-btn" onClick={() => setSelectedAp(null)}>×</button>
+            </div>
+            
+            <div className="modal-body">
+              <div className="detail-row">
+                <span className="detail-label">Status:</span>
+                <span className="detail-value font-semibold" style={{ display: 'flex', alignItems: 'center', gap: '6px', color: selectedAp.isOnline ? '#22c55e' : 'var(--text-muted)' }}>
+                  <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: selectedAp.isOnline ? '#22c55e' : 'var(--text-muted)' }} />
+                  {selectedAp.isOnline ? 'Online' : 'Offline'}
+                </span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">AP Model / Device:</span>
+                <span className="detail-value font-semibold">
+                  {(() => {
+                    const comment = selectedAp.comment || '';
+                    if (comment.startsWith('AP:')) {
+                      const apDetails = comment.substring(3).trim();
+                      const parts = apDetails.split(' - ');
+                      return parts[0] || 'Access Point';
+                    }
+                    return 'AP Bypassed';
+                  })()}
+                </span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">Comment Name:</span>
+                <span className="detail-value">
+                  {(() => {
+                    const comment = selectedAp.comment || '';
+                    if (comment.startsWith('AP:')) {
+                      const apDetails = comment.substring(3).trim();
+                      const parts = apDetails.split(' - ');
+                      return parts[1] || parts[0] || 'Access Point';
+                    }
+                    return comment || 'AP Bypassed';
+                  })()}
+                </span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">IP Address:</span>
+                <span className="detail-value monospace">{selectedAp.address || 'Not Assigned / Dynamic'}</span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">MAC Address:</span>
+                <span className="detail-value monospace">{(selectedAp['mac-address'] || '').toUpperCase()}</span>
+              </div>
+              <div className="detail-row">
+                <span className="detail-label">Brand / Vendor:</span>
+                <span className="detail-value">
+                  {getApBrandBadge(selectedAp.comment || '', selectedAp.comment || '')}
+                </span>
+              </div>
+              {selectedAp.type && (
+                <div className="detail-row">
+                  <span className="detail-label">Binding Type:</span>
+                  <span className="detail-value" style={{ textTransform: 'capitalize', fontWeight: 'bold' }}>
+                    {selectedAp.type}
+                  </span>
+                </div>
+              )}
+            </div>
+            
+            <div className="modal-footer" style={{ gap: '10px' }}>
+              {!(selectedAp.comment || '').startsWith('AP:') && (
+                <button
+                  className="modal-action-btn primary"
+                  onClick={() => {
+                    const mac = selectedAp['mac-address'] || selectedAp.macAddress || selectedAp.mac || '';
+                    setApMac(mac);
+                    const ip = selectedAp.address || selectedAp.ip || '';
+                    setApIp(ip === 'N/A' || ip === 'Dynamic' ? '' : ip);
+                    
+                    const commentName = selectedAp.comment || '';
+                    setApComment(commentName);
+                    
+                    const nameLower = commentName.toLowerCase();
+                    let detectedModel = 'TP-Link EAP 225';
+                    let detectedCustom = '';
+
+                    if (nameLower.includes('eap225') || nameLower.includes('eap-225')) {
+                      detectedModel = 'TP-Link EAP 225';
+                    } else if (nameLower.includes('eap610') || nameLower.includes('eap-610') || nameLower.includes('610')) {
+                      detectedModel = 'TP-Link EAP 610';
+                    } else if (nameLower.includes('cpe510') || nameLower.includes('cpe-510') || nameLower.includes('510')) {
+                      detectedModel = 'TP-Link CPE 510';
+                    } else if (nameLower.includes('cpe710') || nameLower.includes('cpe-710') || nameLower.includes('710')) {
+                      detectedModel = 'TP-Link CPE 710';
+                    } else if (nameLower.includes('2260')) {
+                      detectedModel = 'Ruijie RAP2260';
+                    } else if (nameLower.includes('6262')) {
+                      detectedModel = 'Ruijie RAP6262';
+                    } else if (nameLower.includes('ruijie') || nameLower.includes('ruijy')) {
+                      detectedModel = 'Ruijie AP (Other)';
+                    } else if (nameLower.includes('grandstream') || nameLower.includes('gwn')) {
+                      detectedModel = 'Grandstream AP';
+                    } else if (nameLower.includes('tplink') || nameLower.includes('tp-link')) {
+                      detectedModel = 'TP-Link AP (Other)';
+                    } else if (commentName && commentName !== 'DHCP Client' && commentName !== 'Active Client' && commentName !== 'Offline Client') {
+                      detectedModel = 'Other / Custom AP';
+                      detectedCustom = commentName;
+                    } else {
+                      detectedModel = 'Other / Custom AP';
+                      detectedCustom = 'Custom AP';
+                    }
+
+                    setApModel(detectedModel);
+                    setCustomModel(detectedCustom);
+                    setConvertingBindingId(selectedAp['.id'] || null);
+                    setSelectedAp(null);
+                    setIsModalOpen(true);
+                  }}
+                >
+                  <Wifi size={14} />
+                  Add to AP
+                </button>
+              )}
+              <button
+                className="modal-action-btn kick"
+                onClick={() => {
+                  handleDeleteAP(selectedAp);
+                  setSelectedAp(null);
+                }}
+              >
+                <Trash2 size={14} />
+                {selectedAp.comment?.startsWith('AP:') ? 'Remove AP Bypass' : selectedAp.type === 'bypassed' ? 'Remove Bypass' : 'Remove Binding'}
+              </button>
+            </div>
           </div>
         </div>
       )}

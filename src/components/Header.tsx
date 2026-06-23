@@ -19,7 +19,7 @@ const TAB_TITLES: Record<string, string> = {
   '/profiles': 'Profiles',
   '/batch': 'Batch & Print',
   '/users': 'Users',
-  '/aps': 'Access Points',
+  '/aps': 'Devices',
   '/settings': 'Settings',
 };
 
@@ -28,7 +28,7 @@ const NAV_ITEMS = [
   { href: '/profiles', label: 'Profiles' },
   { href: '/batch', label: 'Batch' },
   { href: '/users', label: 'Users' },
-  { href: '/aps', label: 'APs' },
+  { href: '/aps', label: 'Devices' },
 ];
 
 export default function Header({ activeRouter, isConnected, resources, health, onDisconnect }: HeaderProps) {
@@ -79,12 +79,14 @@ export default function Header({ activeRouter, isConnected, resources, health, o
   };
 
   return (
-    <header style={{ paddingBottom: '4px', borderBottom: '1px solid var(--glass-border)', backgroundColor: 'var(--background)' }}>
+    <header style={{ paddingBottom: '4px', borderBottom: '1px solid var(--glass-border)', backgroundColor: 'var(--background)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
       <div style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        padding: '14px 20px 10px'
+        padding: '14px 20px 10px',
+        width: '100%',
+        maxWidth: '1280px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -211,8 +213,8 @@ export default function Header({ activeRouter, isConnected, resources, health, o
       </div>
 
       {isConnected && resources && (
-        <div style={{ padding: '2px 20px 10px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+        <div style={{ padding: '2px 20px 10px', width: '100%', display: 'flex', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', width: '100%', maxWidth: '1280px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
               <Cpu size={11} color="var(--text-muted)" />
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>

@@ -2,14 +2,14 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Wifi } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop } from 'lucide-react';
 
 const tabs = [
   { href: '/vouchers', label: 'Vouchers', icon: Ticket },
   { href: '/profiles', label: 'Profiles', icon: Server },
   { href: '/batch', label: 'Batch', icon: Layers },
   { href: '/users', label: 'Users', icon: Users },
-  { href: '/aps', label: 'APs', icon: Wifi },
+  { href: '/aps', label: 'Devices', icon: Laptop },
 ];
 
 export default function BottomNav() {

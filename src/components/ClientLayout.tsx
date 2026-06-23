@@ -238,8 +238,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           health={health}
           onDisconnect={disconnectRouter}
         />
-        <main style={{ flex: 1, overflowY: 'auto' }}>
-          {children}
+        <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <div style={{ width: '100%', maxWidth: '1280px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+            {children}
+          </div>
         </main>
         <BottomNav />
       </div>

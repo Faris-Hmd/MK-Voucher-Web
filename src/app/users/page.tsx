@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI, fetchIpBindingsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info } from 'lucide-react';
+import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info, AlertTriangle, CheckCircle } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
  
 export default function UsersPage() {
@@ -21,11 +21,30 @@ export default function UsersPage() {
     return Math.floor(b / (1024 * 1024)) + ' MB';
   };
 
-  const getDeviceIcon = (deviceName: string, isAP?: boolean) => {
-    if (isAP) {
+  const getDeviceIcon = (deviceName: string, comment: string, isBypassed?: boolean) => {
+    const name = (deviceName || '').toLowerCase();
+    const comm = (comment || '').toLowerCase();
+    const isAPName = comm.startsWith('ap:') || 
+                     comm.includes('ap bypassed') ||
+                     comm.includes('tp-link ap') ||
+                     comm.includes('ruijie ap') ||
+                     comm.includes('grandstream ap') ||
+                     name.includes('eap225') || 
+                     name.includes('eap-225') || 
+                     name.includes('eap610') || 
+                     name.includes('eap-610') || 
+                     name.includes('cpe510') || 
+                     name.includes('cpe-510') || 
+                     name.includes('cpe710') || 
+                     name.includes('cpe-710') || 
+                     name.includes('ruijie') ||
+                     name.includes('grandstream') ||
+                     name.includes('tp-link ap') ||
+                     name.includes('unifi') ||
+                     name.includes('ubiquiti');
+    if (isBypassed && isAPName) {
       return <Wifi size={16} color="var(--primary)" style={{ opacity: 0.9 }} />;
     }
-    const name = (deviceName || '').toLowerCase();
     if (name.includes('phone') || name.includes('iphone') || name.includes('android') || name.includes('galaxy') || name.includes('redmi') || name.includes('pixel') || name.includes('huawei') || name.includes('oppo') || name.includes('vivo') || name.includes('xiaomi')) {
       return <Smartphone size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
     }
@@ -43,47 +62,17 @@ export default function UsersPage() {
         fetchIpBindingsAPI().catch(() => [])
       ]);
 
-      const apMacs = new Set(
-        bindings
-          .filter((b: any) => {
-            const comment = b.comment || '';
-            return b.type === 'bypassed' && (
-              comment.startsWith('AP:') || 
-              comment.toLowerCase().includes('ap bypassed') ||
-              comment.toLowerCase().includes('tp-link ap') ||
-              comment.toLowerCase().includes('ruijie ap') ||
-              comment.toLowerCase().includes('grandstream ap')
-            );
-          })
-          .map((b: any) => (b['mac-address'] || '').toLowerCase())
+      const bypassedBindings = bindings.filter((b: any) => b.type === 'bypassed');
+      const bypassedMacs = new Set(
+        bypassedBindings.map((b: any) => (b['mac-address'] || '').toLowerCase())
       );
-
-      const isAPDevice = (name: string, mac: string) => {
-        const nameLower = (name || '').toLowerCase();
-        if (apMacs.has((mac || '').toLowerCase())) return true;
-        if (
-          nameLower.includes('eap225') || 
-          nameLower.includes('eap-225') || 
-          nameLower.includes('eap610') || 
-          nameLower.includes('eap-610') || 
-          nameLower.includes('cpe510') || 
-          nameLower.includes('cpe-510') || 
-          nameLower.includes('cpe710') || 
-          nameLower.includes('cpe-710') || 
-          nameLower.includes('ruijie ap') ||
-          nameLower.includes('grandstream ap') ||
-          nameLower.includes('tp-link ap') ||
-          nameLower.includes('unifi ap') ||
-          nameLower.includes('ubiquiti ap')
-        ) {
-          return true;
-        }
-        return false;
-      };
 
       const unifiedClients = clients.map((c: any) => {
         const mac = c.macAddress || c.mac;
-        const isAP = isAPDevice(c.name, mac);
+        const macLower = (mac || '').toLowerCase();
+        const binding = bypassedBindings.find((b: any) => (b['mac-address'] || '').toLowerCase() === macLower);
+        const isAP = !!binding;
+        const comment = binding ? (binding.comment || '') : '';
         return {
           id: c.id,
           sessionId: c.sessionId,
@@ -92,6 +81,7 @@ export default function UsersPage() {
           mac: mac,
           isOnline: c.isOnline,
           isAP,
+          comment,
           usage: c.isOnline ? formatBytes((parseInt(c.bytesIn, 10) || 0) + (parseInt(c.bytesOut, 10) || 0)) : '—',
           session: c.isOnline ? formatUptimeAPI(c.uptime) : '—',
           rawSession: c.sessionId ? { '.id': c.sessionId } : null,
@@ -103,6 +93,7 @@ export default function UsersPage() {
 
       const seen = new Set<string>();
       const deduplicatedClients = unifiedClients.filter((c: any) => {
+        if (c.isAP) return false;
         if (!c.ip || c.ip === 'N/A') return true;
         if (seen.has(c.ip)) return false;
         seen.add(c.ip);
@@ -129,7 +120,7 @@ export default function UsersPage() {
       });
 
       setData(deduplicatedClients);
-      setOnlineCount(deduplicatedClients.filter((c: any) => c.isOnline).length);
+      setOnlineCount(deduplicatedClients.filter((c: any) => c.isOnline && !c.isAP && !!c.sessionId).length);
     } catch (error) {
       console.error("Error loading users data:", error);
     } finally {
@@ -165,6 +156,81 @@ export default function UsersPage() {
     item.ip.toLowerCase().includes(searchQuery.toLowerCase()) ||
     item.profile.toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const renderUserCard = (item: any) => (
+    <div key={item.id} className={`user-card-compact ${!item.isOnline ? 'offline' : ''}`}>
+      {/* Column 1: Icon & Status dot */}
+      <div className="user-col-icon">
+        {getDeviceIcon(item.name, item.comment || '', item.isAP)}
+        <div className="status-dot" style={{ 
+          backgroundColor: item.isOnline ? ((item.sessionId || item.isAP) ? '#22c55e' : '#eab308') : 'var(--text-muted)' 
+        }} />
+      </div>
+  
+      {/* Column 2: Name */}
+      <div className="user-col-info">
+        <span className="user-name" title={item.name} style={(!item.sessionId && !item.isAP) ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' } : {}}>
+          {item.name}
+        </span>
+      </div>
+  
+      {/* Column 4: Profile */}
+      <div className="user-col-profile">
+        {item.isOnline && item.sessionId ? (
+          <span className="badge-profile">
+            <Tag size={10} color="var(--text-muted)" />
+            {item.profile}
+          </span>
+        ) : null}
+      </div>
+  
+      {/* Column 5: Time Left / Usage */}
+      <div className="user-col-time">
+        {item.isOnline && item.sessionId && (
+          <>
+            {item.timeLeft ? (
+              <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
+                <Clock size={10} />
+                {item.timeLeft}
+              </span>
+            ) : (
+              <span className="badge-unlimited">Unlimited</span>
+            )}
+            <span className="badge-traffic" title="Total Used Traffic (Upload + Download)">
+              ↓↑ {item.usage}
+            </span>
+          </>
+        )}
+      </div>
+  
+      {/* Column 6: Info Button */}
+      <div className="user-col-action">
+        {item.isOnline && !item.isAP && !item.sessionId && (
+          <AlertTriangle size={15} color="#eab308" />
+        )}
+        {item.isAP && (
+          <CheckCircle size={15} color="#22c55e" />
+        )}
+        {!item.isOnline && (
+          <XCircle size={15} color="var(--text-muted)" style={{ opacity: 0.6 }} />
+        )}
+        <button 
+          onClick={(e) => {
+            e.stopPropagation();
+            setSelectedClient(item);
+          }}
+          title="View Client Details"
+          className="info-btn"
+        >
+          <Info size={15} />
+        </button>
+      </div>
+    </div>
+  );
+
+  const onlineUsers = filteredData.filter(item => item.isOnline && !item.isAP && !!item.sessionId);
+  const waitingUsers = filteredData.filter(item => item.isOnline && !item.isAP && !item.sessionId);
+  const offlineUsers = filteredData.filter(item => !item.isOnline && !item.isAP);
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
@@ -209,82 +275,53 @@ export default function UsersPage() {
           </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {filteredData.map(item => (
-            <div key={item.id} className={`user-card-compact ${!item.isOnline ? 'offline' : ''}`}>
-              {/* Column 1: Icon & Status dot */}
-              <div className="user-col-icon">
-                {getDeviceIcon(item.name, item.isAP)}
-                <div className="status-dot" style={{ 
-                  backgroundColor: item.isOnline ? '#22c55e' : 'var(--text-muted)' 
-                }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          {/* Section 1: Online Users */}
+          {onlineUsers.length > 0 && (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
+                <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Online Users ({onlineUsers.length})
+                </span>
               </div>
- 
-              {/* Column 2: Name */}
-              <div className="user-col-info">
-                <span className="user-name" title={item.name}>{item.name}</span>
-              </div>
- 
-              {/* Column 3: Marks / Badges (AP / Offline) */}
-              <div className="user-col-marks">
-                {item.isAP && (
-                  <span className="badge-ap">
-                    <Wifi size={9} /> AP
-                  </span>
-                )}
-                {!item.isOnline && (
-                  <span className="badge-offline">
-                    Offline
-                  </span>
-                )}
-              </div>
- 
-              {/* Column 4: Profile */}
-              <div className="user-col-profile">
-                {item.isOnline ? (
-                  <span className="badge-profile">
-                    <Tag size={10} color="var(--text-muted)" />
-                    {item.profile}
-                  </span>
-                ) : (
-                  <span className="mac-address">MAC: {item.mac || '—'}</span>
-                )}
-              </div>
- 
-              {/* Column 5: Time Left / Usage */}
-              <div className="user-col-time">
-                {item.isOnline && (
-                  <>
-                    {item.timeLeft ? (
-                      <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
-                        <Clock size={10} />
-                        {item.timeLeft}
-                      </span>
-                    ) : (
-                      <span className="badge-unlimited">Unlimited</span>
-                    )}
-                    <span className="badge-traffic" title="Total Used Traffic (Upload + Download)">
-                      ↓↑ {item.usage}
-                    </span>
-                  </>
-                )}
-              </div>
- 
-              {/* Column 6: Info Button */}
-              <div className="user-col-action">
-                <button 
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedClient(item);
-                  }}
-                  title="View Client Details"
-                  className="info-btn"
-                >
-                  <Info size={15} />
-                </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {onlineUsers.map(renderUserCard)}
               </div>
             </div>
-          ))}
+          )}
+
+          {/* Section 2: Waiting (Not Authenticated) Users */}
+          {waitingUsers.length > 0 && (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#eab308' }} />
+                <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Waiting (Not Authenticated) ({waitingUsers.length})
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {waitingUsers.map(renderUserCard)}
+              </div>
+            </div>
+          )}
+
+
+
+          {/* Section 4: Offline Users */}
+          {offlineUsers.length > 0 && (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', opacity: 0.6 }} />
+                <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Offline Users ({offlineUsers.length})
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {offlineUsers.map(renderUserCard)}
+              </div>
+            </div>
+          )}
         </div>
       )}
  

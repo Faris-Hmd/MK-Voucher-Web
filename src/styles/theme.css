@@ -328,28 +328,28 @@ input, textarea {
 /* Compact User Cards - Grid Layout for Perfect Column Alignment */
 .user-card-compact, .user-list-header {
   display: grid;
-  grid-template-columns: 32px 1.5fr 0.7fr 1.2fr 1.8fr 32px;
+  grid-template-columns: 32px 3.5fr 1.2fr 1.5fr auto;
   align-items: center;
   gap: 12px;
 }
 
 .batch-card-grid {
   display: grid;
-  grid-template-columns: 32px 2fr 1fr 1.5fr 32px;
+  grid-template-columns: 32px 3.5fr 1fr 1.5fr auto;
   align-items: center;
   gap: 12px;
 }
 
 .ap-card-grid {
   display: grid;
-  grid-template-columns: 36px 1.8fr 1.5fr 32px;
+  grid-template-columns: 36px 1fr auto;
   align-items: center;
   gap: 12px;
 }
 
 .scan-client-card-grid {
   display: grid;
-  grid-template-columns: 36px 1.6fr 1.8fr 90px;
+  grid-template-columns: 36px 1fr auto;
   align-items: center;
   gap: 12px;
 }
@@ -372,7 +372,7 @@ input, textarea {
   background-color: var(--secondary);
 }
 
-.user-card-compact.offline {
+.user-card-compact.offline, .list-item-card.offline {
   background-color: rgba(255, 255, 255, 0.015);
   opacity: 0.65;
 }
@@ -545,6 +545,8 @@ input, textarea {
 
 .user-col-action {
   display: flex;
+  align-items: center;
+  gap: 8px;
   justify-content: flex-end;
 }
 
@@ -692,6 +694,26 @@ input, textarea {
   color: #f87171;
 }
 
+.modal-action-btn.primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: rgba(59, 130, 246, 0.15);
+  color: var(--primary);
+  border: 1px solid rgba(59, 130, 246, 0.3);
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.modal-action-btn.primary:hover {
+  background-color: rgba(59, 130, 246, 0.25);
+  border-color: var(--primary);
+}
+
 @keyframes modalFadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -705,11 +727,11 @@ input, textarea {
 /* Responsive Overrides */
 @media (max-width: 768px) {
   .user-card-compact, .user-list-header {
-    grid-template-columns: 32px 1.5fr 0.7fr 1.2fr 1.8fr 32px;
+    grid-template-columns: 32px 3fr 1.2fr 1.5fr auto;
     gap: 8px;
   }
   .batch-card-grid {
-    grid-template-columns: 32px 2fr 1.5fr 32px;
+    grid-template-columns: 32px 3fr 1.5fr auto;
     gap: 8px;
   }
   .batch-profile-col {
@@ -722,26 +744,23 @@ input, textarea {
 
 @media (max-width: 480px) {
   .user-card-compact, .user-list-header {
-    grid-template-columns: 32px 1.3fr 1fr 1.5fr 28px;
+    grid-template-columns: 32px 2.2fr 1fr 1.2fr auto;
     gap: 6px;
   }
   .batch-card-grid {
-    grid-template-columns: 32px 1.5fr 1.2fr 32px;
+    grid-template-columns: 32px 2.5fr 1.2fr auto;
     gap: 6px;
   }
   .ap-card-grid {
-    grid-template-columns: 36px 1.5fr 32px;
+    grid-template-columns: 36px 1fr auto;
     gap: 6px;
   }
   .ap-mac-col {
     display: none;
   }
   .scan-client-card-grid {
-    grid-template-columns: 36px 1.8fr 85px;
+    grid-template-columns: 36px 1fr auto;
     gap: 6px;
-  }
-  .scan-client-details-col {
-    display: none;
   }
   .user-list-header {
     display: none; /* Hide headers on mobile phone screens to save space */

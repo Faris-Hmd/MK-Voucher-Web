@@ -27,6 +27,7 @@ export default function ProfilesPage() {
   const [editModal, setEditModal] = useState(false);
   const [editTarget, setEditTarget] = useState<Profile | null>(null);
   const [editName, setEditName] = useState('');
+  const [editPrintLabel, setEditPrintLabel] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   // Script Modal State
@@ -115,11 +116,11 @@ export default function ProfilesPage() {
     if (!editName.trim() || !editTarget) return;
     setIsSaving(true);
     try {
-      await renameProfileAPI(editTarget['.id'], editName.trim());
+      await renameProfileAPI(editTarget['.id'], editName.trim(), editPrintLabel.trim());
       setEditModal(false); loadProfiles();
-      showAlert('Profile Renamed', 'Profile renamed successfully.', 'success');
+      showAlert('Profile Updated', 'Profile updated successfully.', 'success');
     } catch (err: any) { 
-      showAlert('Rename Failed', err.message, 'error'); 
+      showAlert('Update Failed', err.message, 'error'); 
     }
     finally { setIsSaving(false); }
   };
@@ -201,7 +202,16 @@ export default function ProfilesPage() {
                 <button onClick={() => handleOpenScript(p)} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
                   <Code size={13} color="var(--primary)" />
                 </button>
-                <button onClick={() => { setEditTarget(p); setEditName(p.name); setEditModal(true); }} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
+                <button onClick={() => {
+                  setEditTarget(p);
+                  setEditName(p.name);
+                  const comment = (p as any).comment || '';
+                  const parts = comment.split('|');
+                  const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
+                  const currentPrintLabel = labelPart ? labelPart.split(':')[1] : '';
+                  setEditPrintLabel(currentPrintLabel);
+                  setEditModal(true);
+                }} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
                   <Edit2 size={13} color="var(--primary)" />
                 </button>
                 <button onClick={() => handleDelete(p)} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'rgba(239,68,68,0.06)', borderColor: 'rgba(239,68,68,0.12)' }}>
@@ -300,10 +310,14 @@ export default function ProfilesPage() {
       {editModal && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px', zIndex: 1000 }}>
           <div className="glass-card" style={{ width: '100%', maxWidth: '360px' }}>
-            <h3 style={{ color: 'var(--foreground)', fontSize: '15px', fontWeight: '700', margin: '0 0 14px 0' }}>Rename Profile</h3>
-            <div style={{ marginBottom: '16px' }}>
+            <h3 style={{ color: 'var(--foreground)', fontSize: '15px', fontWeight: '700', margin: '0 0 14px 0' }}>Edit Profile</h3>
+            <div style={{ marginBottom: '12px' }}>
               <label className="label">Profile Name</label>
               <input className="input-field" value={editName} onChange={e => setEditName(e.target.value)} autoFocus />
+            </div>
+            <div style={{ marginBottom: '16px' }}>
+              <label className="label">Print Label (printed on voucher)</label>
+              <input className="input-field" placeholder="e.g. 2 Hours Voucher" value={editPrintLabel} onChange={e => setEditPrintLabel(e.target.value)} />
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setEditModal(false)}>Cancel</button>
