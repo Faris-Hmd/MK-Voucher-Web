@@ -371,44 +371,30 @@ export default function RouterSelection({
                             </h3>
 
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                              {router.isCloudManaged && (
-                                <div style={{
-                                  padding: '3px 6px',
-                                  borderRadius: '6px',
-                                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                                  border: '1px solid rgba(59, 130, 246, 0.3)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '3px',
-                                  color: '#3b82f6',
-                                  fontSize: '9px',
-                                  fontWeight: '700'
-                                }}>
-                                  <Cloud size={10} />
-                                  <span>CLOUD</span>
-                                </div>
-                              )}
                               {wsStatus ? (
                                 <div style={{
-                                  padding: '1.5px 6px',
+                                  padding: '3px 8px',
                                   borderRadius: '6px',
-                                  backgroundColor: isOnline ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                                  border: '1px solid ' + (isOnline ? 'rgba(34, 197, 94, 0.25)' : 'rgba(239, 68, 68, 0.25)'),
+                                  backgroundColor: isOnline ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+                                  border: '1px solid ' + (isOnline ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'),
                                   display: 'flex',
                                   alignItems: 'center',
-                                  gap: '4px',
+                                  gap: '5px',
                                   color: isOnline ? '#22c55e' : '#ef4444',
-                                  fontSize: '9px',
+                                  fontSize: '10px',
                                   fontWeight: '700',
-                                  textTransform: 'uppercase'
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '0.4px'
                                 }}>
                                   <div style={{
-                                    width: '5px',
-                                    height: '5px',
+                                    width: '7px',
+                                    height: '7px',
                                     borderRadius: '50%',
-                                    backgroundColor: isOnline ? '#22c55e' : '#ef4444'
+                                    backgroundColor: isOnline ? '#22c55e' : '#ef4444',
+                                    boxShadow: isOnline ? '0 0 6px #22c55e' : 'none',
+                                    animation: isOnline ? 'pulse 2s ease-in-out infinite' : 'none'
                                   }} />
-                                  <span>{wsStatus.status}</span>
+                                  <span>{isOnline ? 'Online' : 'Offline'}</span>
                                 </div>
                               ) : (
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
