@@ -218,7 +218,7 @@ export default function RegisterRouterPage() {
                   textAlign: 'center',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
-                  boxShadow: routerModel === model ? '0 4px 12px rgba(59, 130, 246, 0.2)' : 'none'
+                  boxShadow: routerModel === model ? '0 4px 12px rgba(var(--primary-rgb), 0.2)' : 'none'
                 }}
                 onClick={() => setRouterModel(model)}
               >

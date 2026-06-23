@@ -170,7 +170,7 @@ export default function BatchPage() {
                   {selectedBatch.isProfileGroup ? 'Voucher Profile' : 'Batch Generated Time'}
                 </span>
                 <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
-                  <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
+                  <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(var(--primary-rgb), 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
                     {selectedBatch.isProfileGroup ? selectedBatch.profile : formatBatchTime(selectedBatch.comment)}
                   </span>
                 </div>
@@ -518,15 +518,22 @@ export default function BatchPage() {
               <Calendar size={16} color="var(--primary)" />
             </div>
 
-            {/* 2. Title */}
-            <div style={{ minWidth: 0 }}>
+            {/* 2. Title & Voucher Count */}
+            <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
               <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
+              </span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#fff' }}>{batch.originalCount}</span> {batch.originalCount === 1 ? 'voucher' : 'vouchers'}
+                <span style={{ margin: '0 5px' }}>•</span>
+                <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#22c55e' }}>{batch.unusedCount || 0}</span> unused
+                <span style={{ margin: '0 5px' }}>•</span>
+                <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#f59e0b' }}>{batch.activeCount || 0}</span> active
               </span>
             </div>
 
             {/* 3. Profile Column */}
-            <div className="batch-profile-col" style={{ alignItems: 'center' }}>
+            <div className="batch-profile-col">
               {!batch.isProfileGroup && (
                 <span className="badge-profile" style={{ fontSize: '10px' }}>
                   {batch.printLabel || batch.profile}
@@ -534,18 +541,7 @@ export default function BatchPage() {
               )}
             </div>
 
-            {/* 4. Stats Column */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px', textAlign: 'right', minWidth: 0 }}>
-              <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--foreground)' }}>
-                {batch.originalCount} Vxs
-              </span>
-              <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                <span className="badge-unused">{batch.unusedCount || 0} Unused</span>
-                <span className="badge-active-voucher">{batch.activeCount || 0} Active</span>
-              </div>
-            </div>
-
-            {/* 5. Chevron */}
+            {/* 4. Chevron */}
             <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
               <ChevronRight size={16} color="var(--text-muted)" />
             </div>

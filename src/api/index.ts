@@ -5,10 +5,20 @@ export const setServerUrl = (url: string) => {
   SERVER_URL = url;
 };
 
+let firebaseIdToken: string | null = null;
+
+export const setFirebaseIdToken = (token: string | null) => {
+  firebaseIdToken = token;
+};
+
 export const getAuthHeadersClient = () => {
-  return {
+  const headers: Record<string, string> = {
     'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026'
   };
+  if (firebaseIdToken) {
+    headers['Authorization'] = `Bearer ${firebaseIdToken}`;
+  }
+  return headers;
 };
 
 const getSelectedRouterId = async () => {

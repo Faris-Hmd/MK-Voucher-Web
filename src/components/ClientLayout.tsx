@@ -3,21 +3,31 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 
-import { setServerUrl, fetchRouterProfilesAPI } from '@/api';
+import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
 import BottomNav from './BottomNav';
 import { ModalProvider } from '@/context/ModalContext';
+import { auth, db } from '@/lib/firebase';
+import { onIdTokenChanged, signOut } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
+import { CheckCircle2, LogOut } from 'lucide-react';
+import SignIn from './SignIn';
 
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [user, setUser] = useState<any>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
   const [isRouterConnected, setIsRouterConnected] = useState(false);
   const [activeRouter, setActiveRouter] = useState<RouterConfig | null>(null);
   const [savedRouters, setSavedRouters] = useState<RouterConfig[]>([]);
   const [wsStatuses, setWsStatuses] = useState<any[]>([]);
+  const [isApproved, setIsApproved] = useState<boolean | null>(null);
+  const [isApprovalLoading, setIsApprovalLoading] = useState(true);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -32,6 +42,69 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }, []);
 
   useEffect(() => {
+    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+      if (currentUser) {
+        try {
+          const token = await currentUser.getIdToken();
+          setFirebaseIdToken(token);
+          setUser(currentUser);
+        } catch (e) {
+          console.error("Error getting ID token", e);
+          setFirebaseIdToken(null);
+          setUser(null);
+        }
+      } else {
+        setFirebaseIdToken(null);
+        setUser(null);
+        setIsAutoConnecting(true);
+        setIsRouterConnected(false);
+        setActiveRouter(null);
+      }
+      setIsAuthLoading(false);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setIsApproved(null);
+      setIsApprovalLoading(false);
+      return;
+    }
+
+    setIsApprovalLoading(true);
+    
+    // Set up snapshot listener on user.email first
+    const emailRef = doc(db, 'users', user.email);
+    const unsubEmail = onSnapshot(emailRef, (docSnap) => {
+      if (docSnap.exists()) {
+        const data = docSnap.data();
+        setIsApproved(data.approved === true);
+        setIsApprovalLoading(false);
+      } else {
+        // Fallback: try UID doc
+        const uidRef = doc(db, 'users', user.uid);
+        const unsubUid = onSnapshot(uidRef, (uidSnap) => {
+          if (uidSnap.exists()) {
+            const data = uidSnap.data();
+            setIsApproved(data.approved === true);
+          } else {
+            // Default to false if not found
+            setIsApproved(false);
+          }
+          setIsApprovalLoading(false);
+        });
+        return () => unsubUid();
+      }
+    });
+
+    return () => {
+      unsubEmail();
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (!user || !isApproved) return;
     (async () => {
       const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io') : 'https://2a02-4780-7-43e7--1.sslip.io';
       setServerUrl(storedUrl);
@@ -62,7 +135,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 console.log(`Reconciling active router ID on startup: ${parsed.id} -> ${matchingProfile.id}`);
                 reconciled = { ...parsed, id: matchingProfile.id };
                 localStorage.setItem('@router_config', JSON.stringify(reconciled));
-              }
+               }
             }
             setActiveRouter(reconciled);
             setIsRouterConnected(true);
@@ -72,7 +145,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
       setIsAutoConnecting(false);
     })();
-  }, []);
+  }, [user, isApproved]);
 
   // useEffect(() => {
   //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -83,6 +156,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   // }, []);
 
   useEffect(() => {
+    if (!user || !isApproved) return;
+
     let ws: WebSocket;
     let reconnectTimeout: any;
 
@@ -94,6 +169,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       }
 
       ws = new WebSocket(wsUrl);
+      
+      ws.onopen = async () => {
+        try {
+          const token = await auth.currentUser?.getIdToken(true);
+          if (token) {
+            ws.send(JSON.stringify({ type: 'auth', token }));
+          }
+        } catch (e) {
+          console.error("Failed to send WebSocket auth token:", e);
+        }
+      };
+
       ws.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
@@ -112,7 +199,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       clearTimeout(reconnectTimeout);
       if (ws) ws.close();
     };
-  }, []);
+  }, [user, isApproved]);
 
   // Dynamic reconciliation effect when wsStatuses or activeRouter changes
   useEffect(() => {
@@ -204,38 +291,371 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     setIsRouterConnected(false);
   };
 
-  if (isAutoConnecting) {
+  if (isAuthLoading) {
     return (
       <ModalProvider>
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', backgroundColor: 'var(--background)', justifyContent: 'center', alignItems: 'center', gap: '15px', height: '100dvh' }}>
-          <p style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '700' }}>Loading your router configurations...</p>
+        <div style={{ 
+          flex: 1, 
+          display: 'flex', 
+          flexDirection: 'column', 
+          backgroundColor: 'var(--background)', 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          height: '100dvh',
+          padding: '20px'
+        }}>
+          <div 
+            className="animate-float"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '24px',
+              padding: '32px 40px',
+              borderRadius: '24px',
+              border: '1px solid var(--glass-border)',
+              background: 'var(--glass-bg)',
+              backdropFilter: 'blur(16px)',
+              boxShadow: 'var(--shadow-lg)',
+              maxWidth: '340px',
+              width: '100%',
+              textAlign: 'center'
+            }}
+          >
+            {/* Dual Concentric Spinner */}
+            <div style={{ position: 'relative', width: '56px', height: '56px' }}>
+              <div 
+                className="spinner"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '50%',
+                  border: '3px solid transparent',
+                  borderTopColor: 'var(--primary)',
+                  borderBottomColor: 'var(--primary)',
+                  opacity: 0.8
+                }} 
+              />
+              <div 
+                className="spinner"
+                style={{
+                  position: 'absolute',
+                  inset: '8px',
+                  borderRadius: '50%',
+                  border: '2px solid transparent',
+                  borderLeftColor: 'var(--accent)',
+                  borderRightColor: 'var(--accent)',
+                  animationDirection: 'reverse',
+                  animationDuration: '0.8s',
+                  opacity: 0.7
+                }} 
+              />
+            </div>
+
+            {/* Glowing Dot & Text */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <p className="animate-pulse" style={{ 
+                color: 'var(--foreground)', 
+                fontSize: '14px', 
+                fontWeight: '700', 
+                margin: 0,
+                letterSpacing: '0.3px'
+              }}>
+                Verifying session
+              </p>
+              <p style={{ 
+                color: 'var(--text-muted)', 
+                fontSize: '11px', 
+                fontWeight: '500', 
+                margin: 0,
+                letterSpacing: '0.1px'
+              }}>
+                Checking authentication state...
+              </p>
+            </div>
+          </div>
         </div>
       </ModalProvider>
     );
   }
 
-  if (!isRouterConnected) {
-    if (pathname === '/register-router') {
-      return (
-        <ModalProvider>
-          <main style={{ minHeight: '100dvh', backgroundColor: 'var(--background)', overflowY: 'auto' }}>
-            {children}
-          </main>
-        </ModalProvider>
-      );
-    }
-
+  if (!user) {
     return (
       <ModalProvider>
-        <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: 'var(--background)' }}>
-          <main style={{ flex: 1, overflowY: 'auto' }}>
-            <RouterSelection
-              savedRouters={savedRouters}
-              wsStatuses={wsStatuses}
-              onConnectRouter={connectRouter}
-              onUpdateSavedRouters={updateSavedRouters}
-            />
-          </main>
+        <SignIn />
+      </ModalProvider>
+    );
+  }
+
+  if (isApprovalLoading) {
+    return (
+      <ModalProvider>
+        <div style={{ 
+          flex: 1, 
+          display: 'flex', 
+          flexDirection: 'column', 
+          backgroundColor: 'var(--background)', 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          height: '100dvh',
+          padding: '20px'
+        }}>
+          <div 
+            className="animate-float"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '24px',
+              padding: '32px 40px',
+              borderRadius: '24px',
+              border: '1px solid var(--glass-border)',
+              background: 'var(--glass-bg)',
+              backdropFilter: 'blur(16px)',
+              boxShadow: 'var(--shadow-lg)',
+              maxWidth: '340px',
+              width: '100%',
+              textAlign: 'center'
+            }}
+          >
+            {/* Dual Concentric Spinner */}
+            <div style={{ position: 'relative', width: '56px', height: '56px' }}>
+              <div 
+                className="spinner"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '50%',
+                  border: '3px solid transparent',
+                  borderTopColor: 'var(--primary)',
+                  borderBottomColor: 'var(--primary)',
+                  opacity: 0.8
+                }} 
+              />
+              <div 
+                className="spinner"
+                style={{
+                  position: 'absolute',
+                  inset: '8px',
+                  borderRadius: '50%',
+                  border: '2px solid transparent',
+                  borderLeftColor: 'var(--accent)',
+                  borderRightColor: 'var(--accent)',
+                  animationDirection: 'reverse',
+                  animationDuration: '0.8s',
+                  opacity: 0.7
+                }} 
+              />
+            </div>
+
+            {/* Glowing Dot & Text */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <p className="animate-pulse" style={{ 
+                color: 'var(--foreground)', 
+                fontSize: '14px', 
+                fontWeight: '700', 
+                margin: 0,
+                letterSpacing: '0.3px'
+              }}>
+                Verifying permissions
+              </p>
+              <p style={{ 
+                color: 'var(--text-muted)', 
+                fontSize: '11px', 
+                fontWeight: '500', 
+                margin: 0,
+                letterSpacing: '0.1px'
+              }}>
+                Checking admin approval status...
+              </p>
+            </div>
+          </div>
+        </div>
+      </ModalProvider>
+    );
+  }
+
+  if (isApproved === false) {
+    return (
+      <ModalProvider>
+        <div style={{ 
+          flex: 1, 
+          display: 'flex', 
+          flexDirection: 'column', 
+          backgroundColor: 'var(--background)', 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          height: '100dvh',
+          padding: '20px'
+        }}>
+          <div 
+            className="animate-float"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '24px',
+              padding: '40px 32px',
+              borderRadius: '24px',
+              border: '1px solid var(--glass-border)',
+              background: 'var(--glass-bg)',
+              backdropFilter: 'blur(16px)',
+              boxShadow: 'var(--shadow-lg)',
+              maxWidth: '400px',
+              width: '100%',
+              textAlign: 'center'
+            }}
+          >
+            <div style={{
+              width: '64px',
+              height: '64px',
+              borderRadius: '50%',
+              backgroundColor: 'rgba(245, 158, 11, 0.1)',
+              border: '2px dashed var(--accent)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--accent)'
+            }} className="animate-pulse">
+              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <h2 style={{ 
+                color: 'var(--foreground)', 
+                fontSize: '20px', 
+                fontWeight: '800', 
+                margin: 0,
+                letterSpacing: '-0.3px'
+              }}>
+                Approval Pending
+              </h2>
+              <p style={{ 
+                color: 'var(--text-muted)', 
+                fontSize: '13px', 
+                lineHeight: '1.5',
+                margin: 0 
+              }}>
+                Your account <strong>{user.email}</strong> is registered but requires administrator approval before accessing the management tools.
+              </p>
+            </div>
+
+            <button
+              onClick={() => {
+                signOut(auth).then(() => {
+                  setIsApproved(null);
+                });
+              }}
+              className="btn-primary"
+              style={{
+                width: '100%',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                color: '#ef4444',
+                border: '1px solid rgba(239, 68, 68, 0.2)',
+                padding: '12px',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: '600',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                marginTop: '8px'
+              }}
+            >
+              <LogOut size={16} />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </ModalProvider>
+    );
+  }
+
+  if (isAutoConnecting) {
+    return (
+      <ModalProvider>
+        <div style={{ 
+          flex: 1, 
+          display: 'flex', 
+          flexDirection: 'column', 
+          backgroundColor: 'var(--background)', 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          height: '100dvh',
+          padding: '20px'
+        }}>
+          <div 
+            className="animate-float"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: '24px',
+              padding: '32px 40px',
+              borderRadius: '24px',
+              border: '1px solid var(--glass-border)',
+              background: 'var(--glass-bg)',
+              backdropFilter: 'blur(16px)',
+              boxShadow: 'var(--shadow-lg)',
+              maxWidth: '340px',
+              width: '100%',
+              textAlign: 'center'
+            }}
+          >
+            {/* Dual Concentric Spinner */}
+            <div style={{ position: 'relative', width: '56px', height: '56px' }}>
+              <div 
+                className="spinner"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '50%',
+                  border: '3px solid transparent',
+                  borderTopColor: 'var(--primary)',
+                  borderBottomColor: 'var(--primary)',
+                  opacity: 0.8
+                }} 
+              />
+              <div 
+                className="spinner"
+                style={{
+                  position: 'absolute',
+                  inset: '8px',
+                  borderRadius: '50%',
+                  border: '2px solid transparent',
+                  borderLeftColor: 'var(--accent)',
+                  borderRightColor: 'var(--accent)',
+                  animationDirection: 'reverse',
+                  animationDuration: '0.8s',
+                  opacity: 0.7
+                }} 
+              />
+            </div>
+
+            {/* Glowing Dot & Text */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <p className="animate-pulse" style={{ 
+                color: 'var(--foreground)', 
+                fontSize: '14px', 
+                fontWeight: '700', 
+                margin: 0,
+                letterSpacing: '0.3px'
+              }}>
+                Loading configurations
+              </p>
+              <p style={{ 
+                color: 'var(--text-muted)', 
+                fontSize: '11px', 
+                fontWeight: '500', 
+                margin: 0,
+                letterSpacing: '0.1px'
+              }}>
+                Establishing secure connection to VPS...
+              </p>
+            </div>
+          </div>
         </div>
       </ModalProvider>
     );
@@ -246,17 +666,141 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: 'var(--background)' }}>
         <Header
           activeRouter={activeRouter}
-          isConnected={isConnected}
-          resources={resources}
-          health={health}
+          isConnected={isRouterConnected ? isConnected : false}
+          resources={isRouterConnected ? resources : null}
+          health={isRouterConnected ? health : null}
           onDisconnect={disconnectRouter}
+          user={user}
+          onProfileClick={() => setShowProfileModal(true)}
         />
         <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div style={{ width: '100%', maxWidth: '1280px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-            {children}
+          <div style={{ width: '100%', maxWidth: '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div style={{ width: '100%', maxWidth: '720px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+              {!isRouterConnected && pathname !== '/register-router' ? (
+                <RouterSelection
+                  savedRouters={savedRouters}
+                  wsStatuses={wsStatuses}
+                  onConnectRouter={connectRouter}
+                  onUpdateSavedRouters={updateSavedRouters}
+                />
+              ) : (
+                children
+              )}
+            </div>
           </div>
         </main>
-        <BottomNav />
+        {isRouterConnected && <BottomNav />}
+
+        {showProfileModal && user && (
+          <div className="modal-overlay" onClick={() => setShowProfileModal(false)}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', position: 'relative' }}>
+              <button
+                onClick={() => setShowProfileModal(false)}
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  right: '16px',
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-muted)',
+                  fontSize: '20px',
+                  cursor: 'pointer',
+                  padding: '4px',
+                  lineHeight: 1
+                }}
+              >
+                &times;
+              </button>
+
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px' }}>
+                {/* Profile Avatar */}
+                <div style={{
+                  width: '80px',
+                  height: '80px',
+                  borderRadius: '50%',
+                  overflow: 'hidden',
+                  border: '3px solid var(--primary)',
+                  boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.2)',
+                  backgroundColor: 'var(--card-bg)'
+                }}>
+                  {user.photoURL ? (
+                    <img 
+                      src={user.photoURL} 
+                      alt="Profile" 
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '28px', fontWeight: 'bold' }}>
+                      {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                    </div>
+                  )}
+                </div>
+
+                {/* User Info */}
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--foreground)' }}>
+                    {user.displayName || 'Network Admin'}
+                  </h3>
+                  <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
+                    {user.email}
+                  </span>
+                </div>
+
+                {/* Approve Sign / Checkmark Badge */}
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '6px 12px',
+                  borderRadius: '20px',
+                  backgroundColor: 'rgba(34, 197, 94, 0.12)',
+                  border: '1px solid rgba(34, 197, 94, 0.2)'
+                }}>
+                  <CheckCircle2 size={14} color="#22c55e" />
+                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#22c55e' }}>
+                    Approved Admin
+                  </span>
+                </div>
+
+                <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--glass-border)', margin: '8px 0' }} />
+
+                {/* Sign Out Button */}
+                <button
+                  onClick={() => {
+                    if (confirm('Are you sure you want to sign out?')) {
+                      signOut(auth).then(() => {
+                        setShowProfileModal(false);
+                      });
+                    }
+                  }}
+                  className="btn-primary"
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                    color: '#ef4444',
+                    border: '1px solid rgba(239, 68, 68, 0.2)',
+                    padding: '10px',
+                    borderRadius: '10px',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px',
+                    transition: 'background-color 0.2s'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                >
+                  <LogOut size={16} />
+                  Sign Out
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </ModalProvider>
   );

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createVouchersAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, AlertCircle, Server, Clock, CheckCircle, Circle, Ticket, Key } from 'lucide-react';
+import { RefreshCcw, AlertCircle, Server, Clock, CheckCircle, Circle, Ticket, Key, ChevronDown, Database } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -16,6 +16,17 @@ export default function VouchersPage() {
   const [voucherLength, setVoucherLength] = useState('6');
   const [isGenerating, setIsGenerating] = useState(false);
   const [routerId, setRouterId] = useState<string>('');
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  const getProfileLimit = (p: Profile) => {
+    const comment = (p as any).comment || '';
+    if (comment.includes('LIMIT:')) {
+      const parts = comment.split('|');
+      const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
+      return limitPart ? `${limitPart.split(':')[1]} MB` : 'Data-Based';
+    }
+    return null;
+  };
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -83,6 +94,9 @@ export default function VouchersPage() {
     );
   };
 
+  const selectedProfileObj = profiles.find(p => p.name === selectedProfile);
+  const selectedLimit = selectedProfileObj ? getProfileLimit(selectedProfileObj) : null;
+
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading profiles..." />}
@@ -102,37 +116,112 @@ export default function VouchersPage() {
 
       <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '20px' }}>
         {/* Profile Dropdown */}
-        <div>
+        <div className="custom-select-container">
           <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
             Profile
           </label>
-          <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
-            <select
-              value={selectedProfile}
-              onChange={e => setSelectedProfile(e.target.value)}
-              disabled={profiles.length === 0}
-              style={{ flex: 1, fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', background: 'none', border: 'none', outline: 'none', cursor: 'pointer' }}
-            >
-              {profiles.length === 0 ? (
-                <option value="">No profiles found</option>
+          
+          <button
+            type="button"
+            className={`custom-select-trigger ${isDropdownOpen ? 'open' : ''}`}
+            onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+            disabled={profiles.length === 0}
+            style={{ opacity: profiles.length === 0 ? 0.6 : 1 }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              {selectedProfileObj ? (
+                selectedLimit ? (
+                  <Database size={16} color="var(--primary)" />
+                ) : (
+                  <Clock size={16} color="var(--accent)" />
+                )
               ) : (
-                profiles.map(p => (
-                  <option key={p.name} value={p.name} style={{ backgroundColor: 'var(--card-bg)', color: 'var(--foreground)' }}>
-                    {p.name} {(() => {
-                      const comment = (p as any).comment || '';
-                      if (comment.includes('LIMIT:')) {
-                        const parts = comment.split('|');
-                        const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
-                        return limitPart ? `(Limit: ${limitPart.split(':')[1]} MB)` : '(Data-Based)';
-                      }
-                      return '(Time-Based)';
-                    })()}
-                  </option>
-                ))
+                <AlertCircle size={16} color="var(--text-muted)" />
               )}
-            </select>
-          </div>
+              <span style={{ fontSize: '13px', fontWeight: '600' }}>
+                {selectedProfile || 'Select a profile'}
+              </span>
+            </div>
+            
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              {selectedProfileObj && (
+                selectedLimit ? (
+                  <span className="badge-data-limit">{selectedLimit}</span>
+                ) : (
+                  <span className="badge-time-limit">Time-Based</span>
+                )
+              )}
+              <ChevronDown
+                size={18}
+                style={{
+                  transform: isDropdownOpen ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.25s',
+                  color: 'var(--text-muted)',
+                }}
+              />
+            </div>
+          </button>
+
+          {isDropdownOpen && (
+            <>
+              {/* Invisible full-screen backdrop to handle click-outside */}
+              <div
+                style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  zIndex: 140,
+                  cursor: 'default',
+                }}
+                onClick={() => setIsDropdownOpen(false)}
+              />
+              
+              <div className="custom-select-options">
+                {profiles.length === 0 ? (
+                  <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                    No profiles found
+                  </div>
+                ) : (
+                  profiles.map(p => {
+                    const isSelected = p.name === selectedProfile;
+                    const limit = getProfileLimit(p);
+                    return (
+                      <button
+                        key={p.name}
+                        type="button"
+                        className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                        onClick={() => {
+                          setSelectedProfile(p.name);
+                          setIsDropdownOpen(false);
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          {limit ? (
+                            <Database size={14} color={isSelected ? 'var(--primary)' : 'var(--text-muted)'} />
+                          ) : (
+                            <Clock size={14} color={isSelected ? 'var(--accent)' : 'var(--text-muted)'} />
+                          )}
+                          <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>
+                            {p.name}
+                          </span>
+                        </div>
+                        
+                        {limit ? (
+                          <span className="badge-data-limit">{limit}</span>
+                        ) : (
+                          <span className="badge-time-limit">Time-Based</span>
+                        )}
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+            </>
+          )}
         </div>
+
 
         {/* Quantity & Length side-by-side */}
         <div style={{ display: 'flex', gap: '12px' }}>

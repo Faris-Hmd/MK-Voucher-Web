@@ -240,7 +240,7 @@ export default function SettingsPage() {
   };
 
   return (
-    <div style={{ padding: '24px 20px', maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div style={{ padding: '24px 20px', maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
         <h2 style={{ fontSize: '26px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Settings size={28} color="var(--primary)" /> Settings

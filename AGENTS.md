@@ -40,4 +40,5 @@
 
 ## Exclusions & Workflow Simplification
 * Do not create planning artifacts (`implementation_plan.md`), task checklists (`task.md`), or walkthrough artifacts (`walkthrough.md`) for this project. Proceed directly to execution and verification.
+* Do not run the browser subagent or use browser tools.
 

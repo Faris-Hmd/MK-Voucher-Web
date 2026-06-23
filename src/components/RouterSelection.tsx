@@ -156,7 +156,7 @@ export default function RouterSelection({
     } else {
       resolved = storedUrl.replace(/^https?:\/\//, '').split(':')[0].split('/')[0];
     }
-    
+
     // Check if private IP or localhost
     const isPrivate = (hostStr: string) => {
       const clean = hostStr.trim().toLowerCase();
@@ -305,70 +305,14 @@ export default function RouterSelection({
   };
 
   return (
-    <div className="app-container" style={{ padding: 0 }}>
-      {/* Brand App Bar / Header */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '16px 20px',
-        borderBottom: '1px solid var(--glass-border)',
-        backgroundColor: 'var(--background)'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div style={{
-            width: '36px',
-            height: '36px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}>
-            <Ticket size={20} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <span style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', letterSpacing: '-0.3px', lineHeight: 1.1 }}>
-              HotSpot
-            </span>
-            <span style={{ fontSize: '9px', fontWeight: '700', color: 'var(--primary)', letterSpacing: '0.8px', textTransform: 'uppercase', marginTop: '1.5px' }}>
-              Manager
-            </span>
-          </div>
-        </div>
-        {currentView === 'list' && (
-          <button
-            onClick={() => nextRouter.push('/register-router')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              backgroundColor: 'rgba(59, 130, 246, 0.1)',
-              border: '1.2px solid rgba(59, 130, 246, 0.3)',
-              borderRadius: '8px',
-              padding: '6px 12px',
-              gap: '6px',
-              cursor: 'pointer',
-              color: 'var(--primary)',
-              fontWeight: '700',
-              fontSize: '12px',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <Plus size={16} />
-            <span>Add Router</span>
-          </button>
-        )}
-      </div>
-
-      <div style={{ padding: '20px' }}>
+    <div className="app-container" style={{ padding: '24px 20px', maxWidth: '820px', margin: '0 auto', width: '100%' }}>
       {/* List View */}
       {currentView === 'list' && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
             <div>
               <h2 className="page-title">Active Gateways</h2>
-              <p className="page-subtitle">Manage local and cloud router configurations</p>
+              <p className="page-subtitle">Manage Cloud Routers</p>
             </div>
           </div>
 
@@ -378,9 +322,9 @@ export default function RouterSelection({
               <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>{zeroTouchStatus || 'Loading gateways...'}</p>
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <div className="router-grid">
               {savedRouters.length === 0 ? (
-                <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', border: '1px dashed var(--glass-border)', borderRadius: '16px' }}>
+                <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', border: '1px dashed var(--glass-border)', borderRadius: '16px', gridColumn: '1 / -1' }}>
                   <Server size={16} style={{ marginBottom: '12px', opacity: 0.5 }} />
                   <p style={{ fontSize: '15px', fontWeight: '600', margin: '0 0 4px' }}>No routers added yet</p>
                   <p style={{ fontSize: '12px', margin: 0 }}>Click the "Add Router" button to get started.</p>
@@ -400,7 +344,6 @@ export default function RouterSelection({
                         borderRadius: '12px',
                         border: '1.2px solid var(--glass-border)',
                         padding: '12px',
-                        marginBottom: '16px',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '10px',
@@ -806,20 +749,20 @@ export default function RouterSelection({
                     {model === 'other'
                       ? 'Other'
                       : model === 'hap-lite'
-                      ? 'hAP Lite'
-                      : model === 'hap-ac2'
-                      ? 'hAP ac²'
-                      : model === 'hap-ax2'
-                      ? 'hAP ax²'
-                      : model === 'hap-ax3'
-                      ? 'hAP ax³'
-                      : model === 'hap-ac3'
-                      ? 'hAP ac³'
-                      : model === 'hap-ax-lite'
-                      ? 'hAP ax lite'
-                      : model === 'chr'
-                      ? 'CHR'
-                      : model.toUpperCase()}
+                        ? 'hAP Lite'
+                        : model === 'hap-ac2'
+                          ? 'hAP ac²'
+                          : model === 'hap-ax2'
+                            ? 'hAP ax²'
+                            : model === 'hap-ax3'
+                              ? 'hAP ax³'
+                              : model === 'hap-ac3'
+                                ? 'hAP ac³'
+                                : model === 'hap-ax-lite'
+                                  ? 'hAP ax lite'
+                                  : model === 'chr'
+                                    ? 'CHR'
+                                    : model.toUpperCase()}
                   </button>
                 ))}
               </div>
@@ -871,8 +814,6 @@ export default function RouterSelection({
           </div>
         </div>
       )}
-
-      </div>
 
       {/* Script Copy Modal */}
       {showScriptModal && (

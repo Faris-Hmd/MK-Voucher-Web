@@ -2,9 +2,10 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Ticket, ArrowRightLeft, Cpu, Activity, Clock, Thermometer, Settings } from 'lucide-react';
+import { Ticket, ArrowRightLeft, Cpu, Activity, Clock, Thermometer, Plus, Settings, Router } from 'lucide-react';
 import { formatUptimeAPI } from '@/api';
 import { RouterConfig } from '@/store';
+import { User } from 'firebase/auth';
 
 interface HeaderProps {
   activeRouter: RouterConfig | null;
@@ -12,6 +13,8 @@ interface HeaderProps {
   resources: any;
   health: any;
   onDisconnect: () => void;
+  user: User | null;
+  onProfileClick: () => void;
 }
 
 const TAB_TITLES: Record<string, string> = {
@@ -31,7 +34,7 @@ const NAV_ITEMS = [
   { href: '/aps', label: 'Devices' },
 ];
 
-export default function Header({ activeRouter, isConnected, resources, health, onDisconnect }: HeaderProps) {
+export default function Header({ activeRouter, isConnected, resources, health, onDisconnect, user, onProfileClick }: HeaderProps) {
   const pathname = usePathname();
   const title = TAB_TITLES[pathname] || (pathname === '/' ? 'Vouchers' : 'App');
 
@@ -79,16 +82,30 @@ export default function Header({ activeRouter, isConnected, resources, health, o
   };
 
   return (
-    <header style={{ paddingBottom: '4px', borderBottom: '1px solid var(--glass-border)', backgroundColor: 'var(--background)', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+    <header style={{
+      position: 'sticky',
+      top: 0,
+      zIndex: 100,
+      paddingBottom: '4px',
+      borderBottom: '1px solid var(--glass-border)',
+      backgroundColor: 'var(--header-bg)',
+      backdropFilter: 'blur(20px)',
+      WebkitBackdropFilter: 'blur(20px)',
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'center',
+      width: '100%'
+    }}>
       <div style={{
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: '14px 20px 10px',
         width: '100%',
-        maxWidth: '1280px'
+        maxWidth: '1000px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center' }}>
+
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <div style={{
               width: '36px',
@@ -98,7 +115,7 @@ export default function Header({ activeRouter, isConnected, resources, health, o
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              boxShadow: '0 0 10px rgba(59, 130, 246, 0.3)'
+              boxShadow: '0 0 10px rgba(var(--primary-rgb), 0.3)'
             }}>
               <Ticket size={20} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
             </div>
@@ -113,146 +130,194 @@ export default function Header({ activeRouter, isConnected, resources, health, o
           </div>
 
           {/* Desktop Navigation Links */}
-          <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '20px', marginLeft: '30px' }}>
-            {NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.href || (pathname === '/' && item.href === '/vouchers');
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  style={{
-                    fontSize: '13px',
-                    fontWeight: isActive ? '700' : '500',
-                    color: isActive ? 'var(--primary)' : 'var(--text-muted)',
-                    position: 'relative',
-                    padding: '6px 0',
-                    transition: 'color 0.2s'
-                  }}
-                >
-                  {item.label}
-                  {isActive && (
-                    <div style={{
-                      position: 'absolute',
-                      bottom: '-2px',
-                      left: 0,
-                      right: 0,
-                      height: '2px',
-                      backgroundColor: 'var(--primary)',
-                      borderRadius: '2px'
-                    }} />
-                  )}
-                </Link>
-              );
-            })}
-          </div>
+          {activeRouter && (
+            <div className="desktop-nav" style={{ display: 'flex', alignItems: 'center', gap: '20px', marginLeft: '30px' }}>
+              {NAV_ITEMS.map((item) => {
+                const isActive = pathname === item.href || (pathname === '/' && item.href === '/vouchers');
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: isActive ? '700' : '500',
+                      color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                      position: 'relative',
+                      padding: '6px 0',
+                      transition: 'color 0.2s'
+                    }}
+                  >
+                    {item.label}
+                    {isActive && (
+                      <div style={{
+                        position: 'absolute',
+                        bottom: '-2px',
+                        left: 0,
+                        right: 0,
+                        height: '2px',
+                        backgroundColor: 'var(--primary)',
+                        borderRadius: '2px'
+                      }} />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            padding: '0 8px',
-            height: '28px',
-            borderRadius: '8px',
-            backgroundColor: 'var(--card-bg)',
-            border: '1px solid var(--glass-border)',
-            boxSizing: 'border-box'
-          }}>
-            <div style={{
-              width: '6px', height: '6px', borderRadius: '50%',
-              backgroundColor: isConnected ? '#22c55e' : '#ef4444'
-            }} />
-            <span style={{ fontSize: '11px', color: 'var(--foreground)', fontWeight: '600', maxWidth: '85px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              {activeRouter ? (activeRouter.name || activeRouter.ip) : 'Router'}
-            </span>
-          </div>
+          {!activeRouter && (
+            <Link
+              href="/register-router"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: 'rgba(var(--primary-rgb), 0.1)',
+                border: '1px solid rgba(var(--primary-rgb), 0.3)',
+                borderRadius: '8px',
+                padding: '0 12px',
+                height: '36px',
+                gap: '4px',
+                cursor: 'pointer',
+                color: 'var(--primary)',
+                fontWeight: '700',
+                fontSize: '12px',
+                textDecoration: 'none',
+                boxSizing: 'border-box'
+              }}
+            >
+              <Plus size={16} />
+              <span className="add-router-text-long">Add Router</span>
+              <span className="add-router-text-short">Add</span>
+            </Link>
+          )}
 
-          <Link
-            href="/settings"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '28px',
-              height: '28px',
-              borderRadius: '8px',
-              backgroundColor: pathname === '/settings' ? 'var(--primary)' : 'var(--card-bg)',
-              border: pathname === '/settings' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-              transition: 'background-color 0.2s',
-              cursor: 'pointer',
-              boxSizing: 'border-box'
-            }}
-            title="Settings"
-          >
-            <Settings size={14} color={pathname === '/settings' ? '#fff' : 'var(--foreground)'} />
-          </Link>
+          {activeRouter ? (
+            <button
+              onClick={onDisconnect}
+              className="header-action-btn"
+              title="Router Selection"
+            >
+              <Router size={16} color="var(--foreground)" />
+              <span className="header-btn-text" style={{ color: 'var(--foreground)' }}>Home</span>
+            </button>
+          ) : (
+            pathname === '/register-router' && (
+              <Link
+                href="/"
+                className="header-action-btn"
+                title="Router Selection"
+              >
+                <Router size={16} color="var(--foreground)" />
+                <span className="header-btn-text" style={{ color: 'var(--foreground)' }}>Home</span>
+              </Link>
+            )
+          )}
 
-          <button
-            onClick={onDisconnect}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-              padding: '0 8px',
-              height: '28px',
-              borderRadius: '8px',
-              backgroundColor: 'rgba(59, 130, 246, 0.15)',
-              border: '1px solid var(--primary)',
-              cursor: 'pointer',
-              boxSizing: 'border-box'
-            }}
-          >
-            <ArrowRightLeft size={12} color="var(--primary)" />
-            <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--primary)' }}>Switch</span>
-          </button>
+          {activeRouter && (
+            <Link
+              href="/settings"
+              className={`header-action-btn ${pathname === '/settings' ? 'header-action-btn-active' : ''}`}
+              title="Settings"
+            >
+              <Settings size={16} color={pathname === '/settings' ? '#fff' : 'var(--foreground)'} />
+              <span className="header-btn-text" style={{ color: pathname === '/settings' ? '#fff' : 'var(--foreground)' }}>Settings</span>
+            </Link>
+          )}
+
+          {user && (
+            <button
+              onClick={onProfileClick}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                width: '36px',
+                height: '36px',
+                borderRadius: '8px',
+                overflow: 'hidden',
+                border: '1.5px solid var(--primary)',
+                transition: 'border-color 0.2s',
+                cursor: 'pointer',
+                boxSizing: 'border-box',
+                padding: 0,
+                backgroundColor: 'var(--card-bg)',
+                flexShrink: 0
+              }}
+              title={user.displayName || 'Profile'}
+            >
+              {user.photoURL ? (
+                <img 
+                  src={user.photoURL} 
+                  alt="Profile" 
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <span style={{ fontSize: '13px', fontWeight: '800', color: 'var(--primary)' }}>
+                  {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
       {isConnected && resources && (
         <div style={{ padding: '2px 20px 10px', width: '100%', display: 'flex', justifyContent: 'center' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px', width: '100%', maxWidth: '1280px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <Cpu size={11} color="var(--text-muted)" />
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                RAM: <span style={{ color: 'var(--foreground)' }}>
-                  {Math.round((parseInt(resources['total-memory']) - parseInt(resources['free-memory'])) / (1024 * 1024))}/
-                  {Math.round(parseInt(resources['total-memory']) / (1024 * 1024))}MB
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', maxWidth: '1000px' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                <Cpu size={11} color="var(--text-muted)" />
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  RAM: <span style={{ color: 'var(--foreground)' }}>
+                    {Math.round((parseInt(resources['total-memory']) - parseInt(resources['free-memory'])) / (1024 * 1024))}/
+                    {Math.round(parseInt(resources['total-memory']) / (1024 * 1024))}MB
+                  </span>
                 </span>
-              </span>
+              </div>
+
+              {resources['cpu-load'] !== undefined && resources['cpu-load'] !== null && (
+                <>
+                  <span style={{ fontSize: '11px', color: 'var(--glass-border)' }}>|</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <Activity size={11} color="var(--text-muted)" />
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      CPU: <span style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</span>
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <span style={{ fontSize: '11px', color: 'var(--glass-border)' }}>|</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                <Clock size={11} color="var(--text-muted)" />
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  <span style={{ color: 'var(--foreground)' }}>{formatUptimeAPI(resources['uptime'])}</span>
+                </span>
+              </div>
+
+              {getTemperature() !== null && getTemperature() !== undefined && (
+                <>
+                  <span style={{ fontSize: '11px', color: 'var(--glass-border)' }}>|</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <Thermometer size={11} color="var(--text-muted)" />
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                      <span style={{ color: 'var(--foreground)' }}>{getTemperature()}°C</span>
+                    </span>
+                  </div>
+                </>
+              )}
             </div>
 
-            {resources['cpu-load'] !== undefined && resources['cpu-load'] !== null && (
-              <>
-                <span style={{ fontSize: '11px', color: 'var(--glass-border)' }}>|</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                  <Activity size={11} color="var(--text-muted)" />
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    CPU: <span style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</span>
-                  </span>
-                </div>
-              </>
-            )}
-
-            <span style={{ fontSize: '11px', color: 'var(--glass-border)' }}>|</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-              <Clock size={11} color="var(--text-muted)" />
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                <span style={{ color: 'var(--foreground)' }}>{formatUptimeAPI(resources['uptime'])}</span>
-              </span>
-            </div>
-
-            {getTemperature() !== null && getTemperature() !== undefined && (
-              <>
-                <span style={{ fontSize: '11px', color: 'var(--glass-border)' }}>|</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                  <Thermometer size={11} color="var(--text-muted)" />
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                    <span style={{ color: 'var(--foreground)' }}>{getTemperature()}°C</span>
-                  </span>
-                </div>
-              </>
+            {activeRouter && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                <span>Active Router:</span>
+                <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{activeRouter.name || activeRouter.ip}</span>
+                {activeRouter.model && <span style={{ opacity: 0.8 }}>({activeRouter.model})</span>}
+              </div>
             )}
           </div>
         </div>
