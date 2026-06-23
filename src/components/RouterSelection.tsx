@@ -373,25 +373,25 @@ export default function RouterSelection({
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                               {wsStatus ? (
                                 <div style={{
-                                  padding: '3px 8px',
+                                  padding: '2px 6px',
                                   borderRadius: '6px',
                                   backgroundColor: isOnline ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
                                   border: '1px solid ' + (isOnline ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'),
                                   display: 'flex',
                                   alignItems: 'center',
-                                  gap: '5px',
+                                  gap: '4px',
                                   color: isOnline ? '#22c55e' : '#ef4444',
-                                  fontSize: '10px',
+                                  fontSize: '9px',
                                   fontWeight: '700',
                                   textTransform: 'uppercase',
-                                  letterSpacing: '0.4px'
+                                  letterSpacing: '0.3px'
                                 }}>
                                   <div style={{
-                                    width: '7px',
-                                    height: '7px',
+                                    width: '6px',
+                                    height: '6px',
                                     borderRadius: '50%',
                                     backgroundColor: isOnline ? '#22c55e' : '#ef4444',
-                                    boxShadow: isOnline ? '0 0 6px #22c55e' : 'none',
+                                    boxShadow: isOnline ? '0 0 4px #22c55e' : 'none',
                                     animation: isOnline ? 'pulse 2s ease-in-out infinite' : 'none'
                                   }} />
                                   <span>{isOnline ? 'Online' : 'Offline'}</span>

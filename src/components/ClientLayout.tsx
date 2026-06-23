@@ -528,7 +528,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '-0.3px'
               }}>
-                Approval Pending
+                Access Denied
               </h2>
               <p style={{ 
                 color: 'var(--text-muted)', 
@@ -536,7 +536,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 lineHeight: '1.5',
                 margin: 0 
               }}>
-                Your account <strong>{user.email}</strong> is registered but requires administrator approval before accessing the management tools.
+                The account <strong style={{ color: 'var(--foreground)' }}>{user?.email}</strong> is not authorized to access this app.
+              </p>
+              <p style={{ 
+                color: 'var(--text-muted)', 
+                fontSize: '12px', 
+                lineHeight: '1.5',
+                margin: 0,
+                marginTop: '4px'
+              }}>
+                If you believe this is a mistake, please contact the administrator to request access approval.
               </p>
             </div>
 
