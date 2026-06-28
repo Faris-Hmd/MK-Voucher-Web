@@ -66,28 +66,28 @@ export default function RouterSelection({
     const modelLower = (router.model || '').toLowerCase();
 
     if (nameLower.includes('hap ax3') || nameLower.includes('hap-ax3') || nameLower.includes('hap_ax3') || modelLower.includes('hap-ax3') || modelLower.includes('hap ax3') || modelLower.includes('hap_ax3')) {
-      return '/hap-ax3.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/hap-ax3.png';
     }
     if (nameLower.includes('hap ac3') || nameLower.includes('hap-ac3') || nameLower.includes('hap_ac3') || modelLower.includes('hap-ac3') || modelLower.includes('hap ac3') || modelLower.includes('hap_ac3')) {
-      return '/hap-ac3.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/hap-ac3.png';
     }
     if (nameLower.includes('hap ax lite') || nameLower.includes('hap-ax-lite') || nameLower.includes('hap-ax-lite') || modelLower.includes('hap-ax-lite') || modelLower.includes('hap-ax-lite')) {
-      return '/hap-ax-lite.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/hap-ax-lite.png';
     }
     if (nameLower.includes('hap ax2') || nameLower.includes('hap-ax2') || nameLower.includes('hap_ax2') || modelLower.includes('hap-ax2') || modelLower.includes('hap ax2') || modelLower.includes('hap_ax2')) {
-      return '/hap-ax2.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/hap-ax2.png';
     }
     if (nameLower.includes('hap ac2') || nameLower.includes('hap-ac2') || nameLower.includes('hap_ac2') || modelLower.includes('hap-ac2') || modelLower.includes('hap ac2') || modelLower.includes('hap_ac2')) {
-      return '/hap-ac2.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/hap-ac2.png';
     }
     if (nameLower.includes('hap lite') || nameLower.includes('hap-lite') || nameLower.includes('hap_lite') || modelLower.includes('hap-lite') || modelLower.includes('hap lite') || modelLower.includes('hap_lite') || nameLower.includes('lite')) {
-      return '/hap-lite.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/hap-lite.png';
     }
     if (nameLower.includes('l009') || modelLower.includes('l009')) {
-      return '/l009.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/l009.png';
     }
     if (nameLower.includes('chr') || modelLower.includes('chr')) {
-      return '/chr.png';
+      return 'https://zekstvj1hdm1c6qt.public.blob.vercel-storage.com/chr.png';
     }
     return null;
   };
