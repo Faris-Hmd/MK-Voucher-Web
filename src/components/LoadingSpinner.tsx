@@ -30,7 +30,6 @@ export default function LoadingSpinner({ overlay = false, message = 'Fetching da
         left: '50%',
         transform: 'translateX(-50%)',
         backgroundColor: 'var(--card-bg)',
-        backdropFilter: 'blur(8px)',
         border: '1.2px solid var(--glass-border)',
         padding: '6px 14px',
         borderRadius: '20px',
