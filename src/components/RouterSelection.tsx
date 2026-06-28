@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
-import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, getAuthHeadersClient } from '@/api';
+import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, generateCloudScriptAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 
 import {
@@ -148,35 +148,6 @@ export default function RouterSelection({
     );
   };
 
-  const getVpsIp = () => {
-    const storedUrl = localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io';
-    let resolved = '';
-    if (storedUrl.startsWith('/')) {
-      resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
-    } else {
-      resolved = storedUrl.replace(/^https?:\/\//, '').split(':')[0].split('/')[0];
-    }
-
-    // Check if private IP or localhost
-    const isPrivate = (hostStr: string) => {
-      const clean = hostStr.trim().toLowerCase();
-      if (clean === 'localhost' || clean === '127.0.0.1') return true;
-      if (clean.startsWith('192.168.')) return true;
-      if (clean.startsWith('10.')) return true;
-      const parts = clean.split('.');
-      if (parts.length === 4 && parts[0] === '172') {
-        const second = parseInt(parts[1], 10);
-        if (!isNaN(second) && second >= 16 && second <= 31) return true;
-      }
-      return false;
-    };
-
-    if (isPrivate(resolved) || resolved.includes('sslip.io') || resolved.includes('2a02-4780-7-43e7')) {
-      return '187.127.234.201';
-    }
-    return resolved;
-  };
-
   // Update Cloud Profile
   const handleUpdateRouter = async () => {
     if (!editingRouterId) return;
@@ -206,37 +177,6 @@ export default function RouterSelection({
     }
   };
 
-  // Generate Cloud VPN Script (Server-side)
-  const generateCloudScript = async (): Promise<{ script: string; router: any } | null> => {
-    const routerId = editingRouterId || `cloud_${Date.now()}`;
-    const serverUrl = localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io';
-    const vpsPublicIp = getVpsIp();
-
-    const targetUrl = `${serverUrl}/api/routers/generate-script`;
-    const res = await fetch(targetUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...getAuthHeadersClient(),
-      },
-      body: JSON.stringify({
-        id: routerId,
-        name: deviceName || 'New Router',
-        model: routerModel,
-        wifiName: wifiName,
-        user: user,
-        pass: pass,
-        vpsPublicIp: vpsPublicIp,
-      }),
-    });
-
-    if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      throw new Error(errData.error || 'Failed to communicate with script generator.');
-    }
-
-    return await res.json();
-  };
 
   // Auto-Provision via REST
   const handleAutoProvisionVPN = async () => {
@@ -280,7 +220,15 @@ export default function RouterSelection({
   const handleGenerateScriptModal = async () => {
     setIsLoading(true);
     try {
-      const data = await generateCloudScript();
+      const routerId = editingRouterId || `cloud_${Date.now()}`;
+      const data = await generateCloudScriptAPI({
+        id: routerId,
+        name: deviceName || 'New Router',
+        model: routerModel,
+        wifiName: wifiName,
+        user: user,
+        pass: pass,
+      });
       if (data) {
         setGeneratedScript(data.script);
         setShowScriptModal(true);
@@ -314,6 +262,30 @@ export default function RouterSelection({
               <h2 className="page-title">Active Gateways</h2>
               <p className="page-subtitle">Manage Cloud Routers</p>
             </div>
+            <button
+              onClick={() => nextRouter.push('/register-router')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                backgroundColor: 'var(--primary)',
+                color: '#fff',
+                border: 'none',
+                borderRadius: '8px',
+                padding: '8px 14px',
+                fontSize: '12.5px',
+                fontWeight: '700',
+                cursor: 'pointer',
+                transition: 'opacity 0.2s',
+                height: '36px',
+                boxSizing: 'border-box'
+              }}
+              onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
+              onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+            >
+              <Plus size={16} />
+              <span>Add Router</span>
+            </button>
           </div>
 
           {isLoading ? (
@@ -549,92 +521,80 @@ export default function RouterSelection({
                         </div>
                       </div>
 
-                      {/* Telemetry Stats Grid (only when online) - Extremely Compact Row */}
+                      {/* Telemetry Stats Grid (only when online) - Clean and Minimal */}
                       {isOnline && wsStatus && (
                         <div style={{
-                          display: 'flex',
-                          flexDirection: 'row',
-                          alignItems: 'center',
-                          gap: '5px',
-                          paddingTop: '6px',
-                          borderTop: '1px solid var(--glass-border)'
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(4, 1fr)',
+                          gap: '6px',
+                          paddingTop: '10px',
+                          borderTop: '1px solid var(--glass-border)',
+                          marginTop: '4px'
                         }}>
                           {/* Active Users */}
                           <div style={{
-                            flex: 1,
                             display: 'flex',
-                            flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '3px',
-                            backgroundColor: 'var(--input-bg)',
-                            padding: '4px',
-                            borderRadius: '5px',
-                            border: '1px solid var(--glass-border)',
+                            gap: '4px',
+                            fontSize: '9.5px',
+                            color: 'var(--text-muted)'
                           }}>
-                            <Users size={10} color="var(--text-muted)" />
-                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
-                              {wsStatus.activeUsers || 0} <span style={{ color: 'var(--text-muted)', fontWeight: '400', fontSize: '8px' }}>online</span>
+                            <Users size={12} color="var(--primary)" />
+                            <span>
+                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>{wsStatus.activeUsers || 0}</strong> online
                             </span>
                           </div>
 
                           {/* CPU Load */}
                           <div style={{
-                            flex: 1,
                             display: 'flex',
-                            flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '3px',
-                            backgroundColor: 'var(--input-bg)',
-                            padding: '4px',
-                            borderRadius: '5px',
-                            border: '1px solid var(--glass-border)',
+                            gap: '4px',
+                            fontSize: '9.5px',
+                            color: 'var(--text-muted)'
                           }}>
-                            <Activity size={10} color="var(--text-muted)" />
-                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
-                              {wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : 'N/A'} <span style={{ color: 'var(--text-muted)', fontWeight: '400', fontSize: '8px' }}>CPU</span>
+                            <Activity size={12} color="var(--primary)" />
+                            <span>
+                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>{wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : 'N/A'}</strong> CPU
                             </span>
                           </div>
 
                           {/* RAM Usage */}
                           <div style={{
-                            flex: 1,
                             display: 'flex',
-                            flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '3px',
-                            backgroundColor: 'var(--input-bg)',
-                            padding: '4px',
-                            borderRadius: '5px',
-                            border: '1px solid var(--glass-border)',
+                            gap: '4px',
+                            fontSize: '9.5px',
+                            color: 'var(--text-muted)',
+                            minWidth: 0
                           }}>
-                            <Cpu size={10} color="var(--text-muted)" />
-                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
-                              {wsStatus.totalMemory && wsStatus.freeMemory ? (
-                                `${Math.round((wsStatus.totalMemory - wsStatus.freeMemory) / (1024 * 1024))}/${Math.round(wsStatus.totalMemory / (1024 * 1024))}MB`
-                              ) : (
-                                'N/A'
-                              )}
+                            <Cpu size={12} color="var(--primary)" />
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
+                                {wsStatus.totalMemory && wsStatus.freeMemory ? (
+                                  `${Math.round((wsStatus.totalMemory - wsStatus.freeMemory) / (1024 * 1024))}M`
+                                ) : (
+                                  'N/A'
+                                )}
+                              </strong>
                             </span>
                           </div>
 
                           {/* Uptime */}
                           <div style={{
-                            flex: 1,
                             display: 'flex',
-                            flexDirection: 'row',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            gap: '3px',
-                            backgroundColor: 'var(--input-bg)',
-                            padding: '4px',
-                            borderRadius: '5px',
-                            border: '1px solid var(--glass-border)',
+                            gap: '4px',
+                            fontSize: '9.5px',
+                            color: 'var(--text-muted)',
+                            minWidth: 0
                           }}>
-                            <Clock size={10} color="var(--text-muted)" />
-                            <span style={{ fontSize: '9px', color: 'var(--foreground)', fontWeight: '700', whiteSpace: 'nowrap' }}>
+                            <Clock size={12} color="var(--primary)" />
+                            <span style={{ fontFamily: 'monospace', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: 'var(--foreground)' }}>
                               {formatUptimeAPI(wsStatus.uptime)}
                             </span>
                           </div>

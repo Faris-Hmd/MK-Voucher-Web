@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle } from 'lucide-react';
+import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle, ChevronDown } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -18,6 +18,9 @@ export default function ProfilesPage() {
   const [days, setDays] = useState('0');
   const [hours, setHours] = useState('1');
   const [minutes, setMinutes] = useState('0');
+  const [isDaysDropdownOpen, setIsDaysDropdownOpen] = useState(false);
+  const [isHoursDropdownOpen, setIsHoursDropdownOpen] = useState(false);
+  const [isMinutesDropdownOpen, setIsMinutesDropdownOpen] = useState(false);
   const [dataLimit, setDataLimit] = useState('');
   const [printLabel, setPrintLabel] = useState('');
 
@@ -146,9 +149,27 @@ export default function ProfilesPage() {
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           PROFILES ({profiles.length})
         </h2>
-        <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px' }}>
-          {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            onClick={() => setShowInlineCreate(true)}
+            style={{ 
+              display: 'flex', 
+              alignItems: 'center', 
+              gap: '4px',
+              padding: '6px 12px', 
+              borderRadius: '8px', 
+              backgroundColor: 'var(--primary)',
+              border: 'none',
+              cursor: 'pointer'
+            }}
+          >
+            <Plus size={14} color="#fff" />
+            <span style={{ fontSize: '11px', fontWeight: '700', color: '#fff' }}>Add Profile</span>
+          </button>
+          <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+            {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
+          </button>
+        </div>
       </div>
 
       {profiles.length === 0 && !isLoading && !showInlineCreate && (
@@ -232,88 +253,457 @@ export default function ProfilesPage() {
         })}
       </div>
 
-      {showInlineCreate ? (
-        <div style={{ borderRadius: '16px', borderWidth: '1.5px', borderStyle: 'solid', padding: '14px', marginTop: '8px', backgroundColor: 'var(--card-bg)', borderColor: 'var(--glass-border)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>New Voucher Profile</span>
-            <button onClick={() => setShowInlineCreate(false)} style={{ padding: '2px' }}>
-              <X size={18} color="var(--text-muted)" />
-            </button>
-          </div>
+      {showInlineCreate && (
+        <div style={{ 
+          position: 'fixed', 
+          top: 0, 
+          left: 0, 
+          right: 0, 
+          bottom: 0, 
+          backgroundColor: 'rgba(0, 0, 0, 0.65)', 
+          backdropFilter: 'blur(8px)',
+          display: 'flex', 
+          justifyContent: 'center', 
+          alignItems: 'center', 
+          padding: '16px', 
+          zIndex: 1000 
+        }}>
+          <div style={{ 
+            width: '100%', 
+            maxWidth: '380px', 
+            backgroundColor: 'var(--background)',
+            borderRadius: '16px',
+            border: '1px solid var(--glass-border)',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3)',
+            overflow: 'visible'
+          }}>
+            <div style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '16px 20px',
+              borderBottom: '1px solid var(--glass-border)',
+              backgroundColor: 'var(--card-bg)',
+              borderTopLeftRadius: '15px',
+              borderTopRightRadius: '15px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Server size={18} color="var(--primary)" />
+                <h3 style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', margin: 0 }}>
+                  Create Voucher Profile
+                </h3>
+              </div>
+              <button 
+                onClick={() => setShowInlineCreate(false)}
+                style={{ 
+                  background: 'none', 
+                  border: 'none', 
+                  cursor: 'pointer',
+                  display: 'flex',
+                  padding: '4px',
+                  borderRadius: '50%',
+                  backgroundColor: 'var(--secondary)'
+                }}
+              >
+                <X size={14} color="var(--text-muted)" />
+              </button>
+            </div>
 
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '14px' }}>
-            <button
-              onClick={() => setLimitType('time')}
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 0', borderRadius: '8px', borderWidth: '1.5px', borderStyle: 'solid', backgroundColor: limitType === 'time' ? 'rgba(59, 130, 246, 0.08)' : 'var(--secondary)', borderColor: limitType === 'time' ? 'var(--primary)' : 'var(--glass-border)' }}
-            >
-              <Clock size={14} color={limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)'} />
-              <span style={{ fontSize: '12px', fontWeight: '600', color: limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)' }}>Time-Based</span>
-            </button>
-            <button
-              onClick={() => setLimitType('data')}
-              style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '8px 0', borderRadius: '8px', borderWidth: '1.5px', borderStyle: 'solid', backgroundColor: limitType === 'data' ? 'rgba(59, 130, 246, 0.08)' : 'var(--secondary)', borderColor: limitType === 'data' ? 'var(--primary)' : 'var(--glass-border)' }}
-            >
-              <Server size={14} color={limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)'} />
-              <span style={{ fontSize: '12px', fontWeight: '600', color: limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)' }}>Data-Based</span>
-            </button>
-          </div>
+            <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => setLimitType('time')}
+                  style={{ 
+                    flex: 1, 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    gap: '6px', 
+                    padding: '8px 0', 
+                    borderRadius: '8px', 
+                    border: '1px solid var(--glass-border)', 
+                    backgroundColor: limitType === 'time' ? 'rgba(59, 130, 246, 0.08)' : 'var(--secondary)', 
+                    borderColor: limitType === 'time' ? 'var(--primary)' : 'var(--glass-border)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Clock size={14} color={limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)'} />
+                  <span style={{ fontSize: '12px', fontWeight: '700', color: limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)' }}>Time-Based</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLimitType('data')}
+                  style={{ 
+                    flex: 1, 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center', 
+                    gap: '6px', 
+                    padding: '8px 0', 
+                    borderRadius: '8px', 
+                    border: '1px solid var(--glass-border)', 
+                    backgroundColor: limitType === 'data' ? 'rgba(59, 130, 246, 0.08)' : 'var(--secondary)', 
+                    borderColor: limitType === 'data' ? 'var(--primary)' : 'var(--glass-border)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Server size={14} color={limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)'} />
+                  <span style={{ fontSize: '12px', fontWeight: '700', color: limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)' }}>Data-Based</span>
+                </button>
+              </div>
 
-          <div style={{ marginBottom: '12px' }}>
-            <label className="label">Profile Name</label>
-            <input className="input-field" placeholder="e.g. 2 Hours" value={newProfileName} onChange={e => setNewProfileName(e.target.value)} />
-          </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Profile Name</label>
+                <input 
+                  placeholder="e.g. 2 Hours" 
+                  value={newProfileName} 
+                  onChange={e => setNewProfileName(e.target.value)} 
+                  style={{
+                    height: '38px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--card-bg)',
+                    border: '1px solid var(--glass-border)',
+                    padding: '0 12px',
+                    fontSize: '13px',
+                    color: 'var(--foreground)',
+                    outline: 'none'
+                  }}
+                />
+              </div>
 
-          <div style={{ marginBottom: '12px' }}>
-            <label className="label">Print Label (printed on voucher)</label>
-            <input className="input-field" placeholder="e.g. 2 Hours Voucher" value={printLabel} onChange={e => setPrintLabel(e.target.value)} />
-          </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Print Label (printed on voucher)</label>
+                <input 
+                  placeholder="e.g. 2 Hours Voucher" 
+                  value={printLabel} 
+                  onChange={e => setPrintLabel(e.target.value)} 
+                  style={{
+                    height: '38px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--card-bg)',
+                    border: '1px solid var(--glass-border)',
+                    padding: '0 12px',
+                    fontSize: '13px',
+                    color: 'var(--foreground)',
+                    outline: 'none'
+                  }}
+                />
+              </div>
 
-          {limitType === 'time' ? (
-            <div style={{ marginBottom: '16px' }}>
-              <label className="label">Validity Duration</label>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                  <select className="input-field" value={days} onChange={e => setDays(e.target.value)} style={{ padding: '8px', height: '40px' }}>
-                    {['0', '1', '7', '30', '45', '60', '90'].map(d => <option key={d} value={d}>{d}</option>)}
-                  </select>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: '500' }}>Days</span>
+              {limitType === 'time' ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Validity Duration</label>
+                  <div style={{ display: 'flex', gap: '10px' }}>
+                    {/* Days Custom Dropdown */}
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', position: 'relative' }}>
+                      <button
+                        type="button"
+                        className={`custom-select-trigger ${isDaysDropdownOpen ? 'open' : ''}`}
+                        onClick={() => {
+                          setIsDaysDropdownOpen(!isDaysDropdownOpen);
+                          setIsHoursDropdownOpen(false);
+                          setIsMinutesDropdownOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          height: '38px',
+                          borderRadius: '8px',
+                          backgroundColor: 'var(--card-bg)',
+                          border: '1px solid var(--glass-border)',
+                          padding: '0 10px',
+                          fontSize: '13px',
+                          color: 'var(--foreground)',
+                          outline: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between'
+                        }}
+                      >
+                        <span style={{ fontWeight: '600' }}>{days}</span>
+                        <ChevronDown size={14} style={{ transform: isDaysDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
+                      </button>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Days</span>
+
+                      {isDaysDropdownOpen && (
+                        <>
+                          <div
+                            style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
+                            onClick={() => setIsDaysDropdownOpen(false)}
+                          />
+                          <div
+                            className="custom-select-options"
+                            style={{
+                              position: 'absolute',
+                              bottom: 'calc(100% + 4px)',
+                              left: 0,
+                              right: 0,
+                              zIndex: 1200,
+                              maxHeight: '150px',
+                              overflowY: 'auto'
+                            }}
+                          >
+                            {['0', '1', '7', '30', '45', '60', '90'].map(d => {
+                              const isSelected = d === days;
+                              return (
+                                <button
+                                  key={d}
+                                  type="button"
+                                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                                  onClick={() => {
+                                    setDays(d);
+                                    setIsDaysDropdownOpen(false);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    padding: '8px 10px',
+                                    border: 'none',
+                                    background: 'none',
+                                    cursor: 'pointer',
+                                    fontSize: '13px',
+                                    fontWeight: '600'
+                                  }}
+                                >
+                                  {d}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Hours Custom Dropdown */}
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', position: 'relative' }}>
+                      <button
+                        type="button"
+                        className={`custom-select-trigger ${isHoursDropdownOpen ? 'open' : ''}`}
+                        onClick={() => {
+                          setIsHoursDropdownOpen(!isHoursDropdownOpen);
+                          setIsDaysDropdownOpen(false);
+                          setIsMinutesDropdownOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          height: '38px',
+                          borderRadius: '8px',
+                          backgroundColor: 'var(--card-bg)',
+                          border: '1px solid var(--glass-border)',
+                          padding: '0 10px',
+                          fontSize: '13px',
+                          color: 'var(--foreground)',
+                          outline: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between'
+                        }}
+                      >
+                        <span style={{ fontWeight: '600' }}>{hours}</span>
+                        <ChevronDown size={14} style={{ transform: isHoursDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
+                      </button>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Hours</span>
+
+                      {isHoursDropdownOpen && (
+                        <>
+                          <div
+                            style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
+                            onClick={() => setIsHoursDropdownOpen(false)}
+                          />
+                          <div
+                            className="custom-select-options"
+                            style={{
+                              position: 'absolute',
+                              bottom: 'calc(100% + 4px)',
+                              left: 0,
+                              right: 0,
+                              zIndex: 1200,
+                              maxHeight: '150px',
+                              overflowY: 'auto'
+                            }}
+                          >
+                            {Array.from({ length: 25 }, (_, i) => String(i)).map(h => {
+                              const isSelected = h === hours;
+                              return (
+                                <button
+                                  key={h}
+                                  type="button"
+                                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                                  onClick={() => {
+                                    setHours(h);
+                                    setIsHoursDropdownOpen(false);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    padding: '8px 10px',
+                                    border: 'none',
+                                    background: 'none',
+                                    cursor: 'pointer',
+                                    fontSize: '13px',
+                                    fontWeight: '600'
+                                  }}
+                                >
+                                  {h}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Minutes Custom Dropdown */}
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', position: 'relative' }}>
+                      <button
+                        type="button"
+                        className={`custom-select-trigger ${isMinutesDropdownOpen ? 'open' : ''}`}
+                        onClick={() => {
+                          setIsMinutesDropdownOpen(!isMinutesDropdownOpen);
+                          setIsDaysDropdownOpen(false);
+                          setIsHoursDropdownOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          height: '38px',
+                          borderRadius: '8px',
+                          backgroundColor: 'var(--card-bg)',
+                          border: '1px solid var(--glass-border)',
+                          padding: '0 10px',
+                          fontSize: '13px',
+                          color: 'var(--foreground)',
+                          outline: 'none',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between'
+                        }}
+                      >
+                        <span style={{ fontWeight: '600' }}>{minutes}</span>
+                        <ChevronDown size={14} style={{ transform: isMinutesDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
+                      </button>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Minutes</span>
+
+                      {isMinutesDropdownOpen && (
+                        <>
+                          <div
+                            style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
+                            onClick={() => setIsMinutesDropdownOpen(false)}
+                          />
+                          <div
+                            className="custom-select-options"
+                            style={{
+                              position: 'absolute',
+                              bottom: 'calc(100% + 4px)',
+                              left: 0,
+                              right: 0,
+                              zIndex: 1200,
+                              maxHeight: '150px',
+                              overflowY: 'auto'
+                            }}
+                          >
+                            {['0', '10', '20', '30', '40', '50'].map(m => {
+                              const isSelected = m === minutes;
+                              return (
+                                <button
+                                  key={m}
+                                  type="button"
+                                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                                  onClick={() => {
+                                    setMinutes(m);
+                                    setIsMinutesDropdownOpen(false);
+                                  }}
+                                  style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    justifyContent: 'center',
+                                    padding: '8px 10px',
+                                    border: 'none',
+                                    background: 'none',
+                                    cursor: 'pointer',
+                                    fontSize: '13px',
+                                    fontWeight: '600'
+                                  }}
+                                >
+                                  {m}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
                 </div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                  <select className="input-field" value={hours} onChange={e => setHours(e.target.value)} style={{ padding: '8px', height: '40px' }}>
-                    {Array.from({ length: 25 }, (_, i) => String(i)).map(h => <option key={h} value={h}>{h}</option>)}
-                  </select>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: '500' }}>Hours</span>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Data Limit (MB)</label>
+                  <input 
+                    type="number" 
+                    placeholder="e.g. 1024" 
+                    value={dataLimit} 
+                    onChange={e => setDataLimit(e.target.value)} 
+                    style={{
+                      height: '38px',
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--card-bg)',
+                      border: '1px solid var(--glass-border)',
+                      padding: '0 12px',
+                      fontSize: '13px',
+                      color: 'var(--foreground)',
+                      outline: 'none'
+                    }}
+                  />
                 </div>
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                  <select className="input-field" value={minutes} onChange={e => setMinutes(e.target.value)} style={{ padding: '8px', height: '40px' }}>
-                    {['0', '10', '20', '30', '40', '50'].map(m => <option key={m} value={m}>{m}</option>)}
-                  </select>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', fontWeight: '500' }}>Minutes</span>
-                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '10px', marginTop: '6px' }}>
+                <button 
+                  type="button"
+                  style={{
+                    flex: 1,
+                    height: '38px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--glass-border)',
+                    backgroundColor: 'var(--card-bg)',
+                    color: 'var(--foreground)',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    cursor: 'pointer'
+                  }} 
+                  onClick={() => setShowInlineCreate(false)}
+                >
+                  Cancel
+                </button>
+                <button 
+                  type="button"
+                  style={{
+                    flex: 1,
+                    height: '38px',
+                    borderRadius: '8px',
+                    border: 'none',
+                    backgroundColor: 'var(--primary)',
+                    color: '#fff',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }} 
+                  onClick={handleCreate} 
+                  disabled={isCreating}
+                >
+                  {isCreating ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : 'Save Profile'}
+                </button>
               </div>
             </div>
-          ) : (
-            <div style={{ marginBottom: '16px' }}>
-              <label className="label">Data Limit (MB)</label>
-              <input className="input-field" type="number" placeholder="e.g. 1024" value={dataLimit} onChange={e => setDataLimit(e.target.value)} />
-            </div>
-          )}
-
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setShowInlineCreate(false)}>Cancel</button>
-            <button className="btn-primary" style={{ flex: 1 }} onClick={handleCreate} disabled={isCreating}>
-              {isCreating ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : 'Save Profile'}
-            </button>
           </div>
         </div>
-      ) : (
-        <button
-          onClick={() => setShowInlineCreate(true)}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', padding: '12px 0', borderRadius: '14px', borderWidth: '1.5px', borderStyle: 'dashed', borderColor: 'var(--glass-border)', backgroundColor: 'rgba(36, 36, 36, 0.4)', marginTop: '8px', width: '100%' }}
-        >
-          <Plus size={16} color="var(--primary)" />
-          <span style={{ color: 'var(--primary)', fontSize: '13px', fontWeight: '600' }}>Create Profile</span>
-        </button>
       )}
 
       {editModal && (

@@ -9,7 +9,7 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "MK-Voucher-Web",
+  title: "MIKMAN",
   description: "Router Management App",
   manifest: "/manifest.json",
 };

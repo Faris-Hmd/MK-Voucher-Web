@@ -5,6 +5,8 @@ export interface RouterConfig {
   user: string;
   pass: string;
   wifiName?: string;
+  supportName?: string;
+  supportPhone?: string;
   vpnIp?: string;
   useVpn?: boolean;
   isCloudManaged?: boolean;

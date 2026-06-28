@@ -2,17 +2,18 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
+import Link from 'next/link';
 
 import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
-import BottomNav from './BottomNav';
+import Sidebar from './Sidebar';
 import { ModalProvider } from '@/context/ModalContext';
 import { auth, db } from '@/lib/firebase';
 import { onIdTokenChanged, signOut } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
-import { CheckCircle2, LogOut } from 'lucide-react';
+import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import SignIn from './SignIn';
 
 
@@ -28,18 +29,56 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isApprovalLoading, setIsApprovalLoading] = useState(true);
   const [showProfileModal, setShowProfileModal] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [mobileTelemetryExpanded, setMobileTelemetryExpanded] = useState(true);
+
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.removeItem('@saved_routers');
-      const storedTheme = localStorage.getItem('@theme');
-      if (storedTheme === 'light') {
+      const storedTheme = localStorage.getItem('@theme') as 'dark' | 'light';
+      if (storedTheme) {
+        setTheme(storedTheme);
+        if (storedTheme === 'light') {
+          document.documentElement.setAttribute('data-theme', 'light');
+        } else {
+          document.documentElement.removeAttribute('data-theme');
+        }
+      }
+      const storedMobileTelemetry = localStorage.getItem('@mobile_telemetry_expanded');
+      if (storedMobileTelemetry !== null) {
+        setMobileTelemetryExpanded(storedMobileTelemetry === 'true');
+      }
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark';
+    setTheme(newTheme);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('@theme', newTheme);
+      if (newTheme === 'light') {
         document.documentElement.setAttribute('data-theme', 'light');
       } else {
         document.documentElement.removeAttribute('data-theme');
       }
     }
-  }, []);
+  };
+
+  const toggleMobileTelemetry = () => {
+    const nextState = !mobileTelemetryExpanded;
+    setMobileTelemetryExpanded(nextState);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('@mobile_telemetry_expanded', String(nextState));
+    }
+  };
 
   useEffect(() => {
     const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
@@ -302,64 +341,87 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           justifyContent: 'center', 
           alignItems: 'center', 
           height: '100dvh',
-          padding: '20px'
+          padding: '20px',
+          boxSizing: 'border-box'
         }}>
           <div 
-            className="animate-float"
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               gap: '24px',
-              padding: '32px 40px',
+              padding: '40px',
               borderRadius: '24px',
               border: '1px solid var(--glass-border)',
               background: 'var(--glass-bg)',
               backdropFilter: 'blur(16px)',
               boxShadow: 'var(--shadow-lg)',
-              maxWidth: '340px',
+              maxWidth: '360px',
               width: '100%',
-              textAlign: 'center'
+              textAlign: 'center',
+              boxSizing: 'border-box'
             }}
           >
-            {/* Dual Concentric Spinner */}
-            <div style={{ position: 'relative', width: '56px', height: '56px' }}>
+            {/* App Logo & Branding */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'var(--primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 0 20px rgba(var(--primary-rgb), 0.4)'
+              }}>
+                <Ticket size={28} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <h1 style={{ fontSize: '20px', fontWeight: '850', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.6px' }}>
+                  MIKMAN
+                </h1>
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', margin: 0 }}>
+                  Cloud Hotspot Manager
+                </p>
+              </div>
+            </div>
+
+            {/* Premium Progress / Loading Bar */}
+            <div style={{ 
+              width: '100%', 
+              height: '4px', 
+              backgroundColor: 'var(--secondary)', 
+              borderRadius: '2px', 
+              overflow: 'hidden',
+              position: 'relative'
+            }}>
+              <style>{`
+                @keyframes loading-bar-animation {
+                  0% { left: -50%; }
+                  50% { left: 100%; }
+                  100% { left: -50%; }
+                }
+              `}</style>
               <div 
-                className="spinner"
                 style={{
                   position: 'absolute',
-                  inset: 0,
-                  borderRadius: '50%',
-                  border: '3px solid transparent',
-                  borderTopColor: 'var(--primary)',
-                  borderBottomColor: 'var(--primary)',
-                  opacity: 0.8
-                }} 
-              />
-              <div 
-                className="spinner"
-                style={{
-                  position: 'absolute',
-                  inset: '8px',
-                  borderRadius: '50%',
-                  border: '2px solid transparent',
-                  borderLeftColor: 'var(--accent)',
-                  borderRightColor: 'var(--accent)',
-                  animationDirection: 'reverse',
-                  animationDuration: '0.8s',
-                  opacity: 0.7
-                }} 
+                  height: '100%',
+                  width: '50%',
+                  backgroundColor: 'var(--primary)',
+                  borderRadius: '2px',
+                  animation: 'loading-bar-animation 1.5s infinite ease-in-out'
+                }}
               />
             </div>
 
             {/* Glowing Dot & Text */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <p className="animate-pulse" style={{ 
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <p style={{ 
                 color: 'var(--foreground)', 
-                fontSize: '14px', 
+                fontSize: '13.5px', 
                 fontWeight: '700', 
                 margin: 0,
-                letterSpacing: '0.3px'
+                letterSpacing: '0.1px'
               }}>
                 Verifying session
               </p>
@@ -398,64 +460,87 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           justifyContent: 'center', 
           alignItems: 'center', 
           height: '100dvh',
-          padding: '20px'
+          padding: '20px',
+          boxSizing: 'border-box'
         }}>
           <div 
-            className="animate-float"
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               gap: '24px',
-              padding: '32px 40px',
+              padding: '40px',
               borderRadius: '24px',
               border: '1px solid var(--glass-border)',
               background: 'var(--glass-bg)',
               backdropFilter: 'blur(16px)',
               boxShadow: 'var(--shadow-lg)',
-              maxWidth: '340px',
+              maxWidth: '360px',
               width: '100%',
-              textAlign: 'center'
+              textAlign: 'center',
+              boxSizing: 'border-box'
             }}
           >
-            {/* Dual Concentric Spinner */}
-            <div style={{ position: 'relative', width: '56px', height: '56px' }}>
+            {/* App Logo & Branding */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'var(--primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 0 20px rgba(var(--primary-rgb), 0.4)'
+              }}>
+                <Ticket size={28} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <h1 style={{ fontSize: '20px', fontWeight: '850', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.6px' }}>
+                  MIKMAN
+                </h1>
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', margin: 0 }}>
+                  Cloud Hotspot Manager
+                </p>
+              </div>
+            </div>
+
+            {/* Premium Progress / Loading Bar */}
+            <div style={{ 
+              width: '100%', 
+              height: '4px', 
+              backgroundColor: 'var(--secondary)', 
+              borderRadius: '2px', 
+              overflow: 'hidden',
+              position: 'relative'
+            }}>
+              <style>{`
+                @keyframes loading-bar-animation {
+                  0% { left: -50%; }
+                  50% { left: 100%; }
+                  100% { left: -50%; }
+                }
+              `}</style>
               <div 
-                className="spinner"
                 style={{
                   position: 'absolute',
-                  inset: 0,
-                  borderRadius: '50%',
-                  border: '3px solid transparent',
-                  borderTopColor: 'var(--primary)',
-                  borderBottomColor: 'var(--primary)',
-                  opacity: 0.8
-                }} 
-              />
-              <div 
-                className="spinner"
-                style={{
-                  position: 'absolute',
-                  inset: '8px',
-                  borderRadius: '50%',
-                  border: '2px solid transparent',
-                  borderLeftColor: 'var(--accent)',
-                  borderRightColor: 'var(--accent)',
-                  animationDirection: 'reverse',
-                  animationDuration: '0.8s',
-                  opacity: 0.7
-                }} 
+                  height: '100%',
+                  width: '50%',
+                  backgroundColor: 'var(--primary)',
+                  borderRadius: '2px',
+                  animation: 'loading-bar-animation 1.5s infinite ease-in-out'
+                }}
               />
             </div>
 
             {/* Glowing Dot & Text */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <p className="animate-pulse" style={{ 
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <p style={{ 
                 color: 'var(--foreground)', 
-                fontSize: '14px', 
+                fontSize: '13.5px', 
                 fontWeight: '700', 
                 margin: 0,
-                letterSpacing: '0.3px'
+                letterSpacing: '0.1px'
               }}>
                 Verifying permissions
               </p>
@@ -551,7 +636,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
               <a
-                href={`https://wa.me/249966626693?text=${encodeURIComponent(`Hello, I'm requesting access approval for my account:\nEmail: ${user?.email}\n\nPlease approve my account to access the MK-Voucher management app.`)}`}
+                href={`https://wa.me/249966626693?text=${encodeURIComponent(`Hello, I'm requesting access approval for my account:\nEmail: ${user?.email}\n\nPlease approve my account to access the MIKMAN management app.`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
@@ -620,64 +705,87 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           justifyContent: 'center', 
           alignItems: 'center', 
           height: '100dvh',
-          padding: '20px'
+          padding: '20px',
+          boxSizing: 'border-box'
         }}>
           <div 
-            className="animate-float"
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               gap: '24px',
-              padding: '32px 40px',
+              padding: '40px',
               borderRadius: '24px',
               border: '1px solid var(--glass-border)',
               background: 'var(--glass-bg)',
               backdropFilter: 'blur(16px)',
               boxShadow: 'var(--shadow-lg)',
-              maxWidth: '340px',
+              maxWidth: '360px',
               width: '100%',
-              textAlign: 'center'
+              textAlign: 'center',
+              boxSizing: 'border-box'
             }}
           >
-            {/* Dual Concentric Spinner */}
-            <div style={{ position: 'relative', width: '56px', height: '56px' }}>
+            {/* App Logo & Branding */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <div style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
+                backgroundColor: 'var(--primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 0 20px rgba(var(--primary-rgb), 0.4)'
+              }}>
+                <Ticket size={28} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <h1 style={{ fontSize: '20px', fontWeight: '850', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.6px' }}>
+                  MIKMAN
+                </h1>
+                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', margin: 0 }}>
+                  Cloud Hotspot Manager
+                </p>
+              </div>
+            </div>
+
+            {/* Premium Progress / Loading Bar */}
+            <div style={{ 
+              width: '100%', 
+              height: '4px', 
+              backgroundColor: 'var(--secondary)', 
+              borderRadius: '2px', 
+              overflow: 'hidden',
+              position: 'relative'
+            }}>
+              <style>{`
+                @keyframes loading-bar-animation {
+                  0% { left: -50%; }
+                  50% { left: 100%; }
+                  100% { left: -50%; }
+                }
+              `}</style>
               <div 
-                className="spinner"
                 style={{
                   position: 'absolute',
-                  inset: 0,
-                  borderRadius: '50%',
-                  border: '3px solid transparent',
-                  borderTopColor: 'var(--primary)',
-                  borderBottomColor: 'var(--primary)',
-                  opacity: 0.8
-                }} 
-              />
-              <div 
-                className="spinner"
-                style={{
-                  position: 'absolute',
-                  inset: '8px',
-                  borderRadius: '50%',
-                  border: '2px solid transparent',
-                  borderLeftColor: 'var(--accent)',
-                  borderRightColor: 'var(--accent)',
-                  animationDirection: 'reverse',
-                  animationDuration: '0.8s',
-                  opacity: 0.7
-                }} 
+                  height: '100%',
+                  width: '50%',
+                  backgroundColor: 'var(--primary)',
+                  borderRadius: '2px',
+                  animation: 'loading-bar-animation 1.5s infinite ease-in-out'
+                }}
               />
             </div>
 
             {/* Glowing Dot & Text */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <p className="animate-pulse" style={{ 
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <p style={{ 
                 color: 'var(--foreground)', 
-                fontSize: '14px', 
+                fontSize: '13.5px', 
                 fontWeight: '700', 
                 margin: 0,
-                letterSpacing: '0.3px'
+                letterSpacing: '0.1px'
               }}>
                 Loading configurations
               </p>
@@ -699,33 +807,108 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <ModalProvider>
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100dvh', backgroundColor: 'var(--background)' }}>
-        <Header
+      <div style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
+        <Sidebar 
           activeRouter={activeRouter}
-          isConnected={isRouterConnected ? isConnected : false}
+          savedRouters={savedRouters}
+          isConnected={isConnected}
+          onConnectRouter={(router) => connectRouter(router, router.useVpn !== false)}
+          theme={theme}
+          toggleTheme={toggleTheme}
+          isRouterConnected={isRouterConnected}
+          onDisconnect={disconnectRouter}
           resources={isRouterConnected ? resources : null}
           health={isRouterConnected ? health : null}
-          onDisconnect={disconnectRouter}
           user={user}
-          onProfileClick={() => setShowProfileModal(true)}
+          onSignOutRequest={() => setShowLogoutConfirm(true)}
         />
-        <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div style={{ width: '100%', maxWidth: '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ width: '100%', maxWidth: '720px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-              {!isRouterConnected && pathname !== '/register-router' ? (
-                <RouterSelection
-                  savedRouters={savedRouters}
-                  wsStatuses={wsStatuses}
-                  onConnectRouter={connectRouter}
-                  onUpdateSavedRouters={updateSavedRouters}
-                />
-              ) : (
-                children
-              )}
+        
+        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', position: 'relative' }}>
+          <Header
+            activeRouter={activeRouter}
+            isConnected={isRouterConnected ? isConnected : false}
+            resources={isRouterConnected ? resources : null}
+            health={isRouterConnected ? health : null}
+            onDisconnect={disconnectRouter}
+            user={user}
+            onProfileClick={() => setShowProfileModal(true)}
+            onMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            isMobileMenuOpen={isMobileMenuOpen}
+          />
+          
+          <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div style={{ width: '100%', maxWidth: '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{ width: '100%', maxWidth: '720px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+                {!isRouterConnected && pathname !== '/register-router' ? (
+                  <RouterSelection
+                    savedRouters={savedRouters}
+                    wsStatuses={wsStatuses}
+                    onConnectRouter={connectRouter}
+                    onUpdateSavedRouters={updateSavedRouters}
+                  />
+                ) : (
+                  children
+                )}
+              </div>
+            </div>
+          </main>
+        </div>
+
+        {isMobileMenuOpen && (
+          <div 
+            className="mobile-nav modal-overlay" 
+            style={{ 
+              position: 'fixed', 
+              top: 0, 
+              left: 0, 
+              width: '100vw', 
+              height: '100vh', 
+              backgroundColor: 'rgba(0, 0, 0, 0.4)', 
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)',
+              zIndex: 1000,
+              display: 'flex',
+              justifyContent: 'flex-start',
+              alignItems: 'stretch'
+            }}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            <div 
+              style={{
+                width: '280px',
+                height: '100%',
+                backgroundColor: 'var(--card-bg)',
+                borderRight: '1px solid var(--glass-border)',
+                padding: '0',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                boxShadow: '0 0 20px rgba(0, 0, 0, 0.3)'
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <Sidebar 
+                activeRouter={activeRouter}
+                savedRouters={savedRouters}
+                isConnected={isConnected}
+                onConnectRouter={(router) => connectRouter(router, router.useVpn !== false)}
+                theme={theme}
+                toggleTheme={toggleTheme}
+                isRouterConnected={isRouterConnected}
+                onDisconnect={disconnectRouter}
+                resources={isRouterConnected ? resources : null}
+                health={isRouterConnected ? health : null}
+                user={user}
+                isMobile={true}
+                onClose={() => setIsMobileMenuOpen(false)}
+                onSignOutRequest={() => {
+                  setIsMobileMenuOpen(false);
+                  setShowLogoutConfirm(true);
+                }}
+              />
             </div>
           </div>
-        </main>
-        {isRouterConnected && <BottomNav />}
+        )}
 
         {showProfileModal && user && (
           <div className="modal-overlay" onClick={() => setShowProfileModal(false)}>
@@ -804,11 +987,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 {/* Sign Out Button */}
                 <button
                   onClick={() => {
-                    if (confirm('Are you sure you want to sign out?')) {
-                      signOut(auth).then(() => {
-                        setShowProfileModal(false);
-                      });
-                    }
+                    setShowProfileModal(false);
+                    setShowLogoutConfirm(true);
                   }}
                   className="btn-primary"
                   style={{
@@ -833,6 +1013,120 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                   <LogOut size={16} />
                   Sign Out
                 </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Custom Logout Confirmation Modal */}
+        {showLogoutConfirm && (
+          <div className="modal-overlay" onClick={() => setShowLogoutConfirm(false)}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', maxWidth: '380px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px' }}>
+                <div style={{
+                  width: '56px',
+                  height: '56px',
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#ef4444'
+                }}>
+                  <LogOut size={28} />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--foreground)', margin: '0 0 8px 0' }}>
+                    Sign Out
+                  </h2>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5' }}>
+                    Are you sure you want to sign out of your MIKMAN account?
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '8px' }}>
+                  <button
+                    onClick={() => setShowLogoutConfirm(false)}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'transparent',
+                      border: '1px solid var(--glass-border)',
+                      color: 'var(--foreground)',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      transition: 'background-color 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={async () => {
+                      setShowLogoutConfirm(false);
+                      setIsLoggingOut(true);
+                      try {
+                        await signOut(auth);
+                      } catch (e) {
+                        console.error(e);
+                      } finally {
+                        setIsLoggingOut(false);
+                      }
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: '8px',
+                      backgroundColor: '#ef4444',
+                      border: 'none',
+                      color: '#fff',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      transition: 'opacity 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
+                    onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Blocking Loading Overlay */}
+        {isLoggingOut && (
+          <div className="modal-overlay" style={{ zIndex: 2000, pointerEvents: 'all' }}>
+            <div 
+              style={{ 
+                display: 'flex', 
+                flexDirection: 'column', 
+                alignItems: 'center', 
+                gap: '16px',
+                padding: '32px',
+                borderRadius: '16px',
+                background: 'var(--glass-bg)',
+                border: '1px solid var(--glass-border)',
+                backdropFilter: 'blur(16px)',
+                boxShadow: 'var(--shadow-lg)'
+              }}
+            >
+              <div 
+                className="spinner" 
+                style={{ 
+                  width: '40px', 
+                  height: '40px', 
+                  border: '3px solid var(--secondary)', 
+                  borderTop: '3px solid var(--primary)', 
+                  borderRadius: '50%'
+                }} 
+              />
+              <div style={{ color: 'var(--foreground)', fontWeight: '700', fontSize: '15px', letterSpacing: '0.5px' }}>
+                Signing out...
               </div>
             </div>
           </div>

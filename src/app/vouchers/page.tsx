@@ -17,6 +17,7 @@ export default function VouchersPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [routerId, setRouterId] = useState<string>('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isLengthDropdownOpen, setIsLengthDropdownOpen] = useState(false);
 
   const getProfileLimit = (p: Profile) => {
     const comment = (p as any).comment || '';
@@ -238,22 +239,105 @@ export default function VouchersPage() {
               />
             </div>
           </div>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, position: 'relative' }}>
             <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               Length
             </label>
-            <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
-              <select
-                value={voucherLength}
-                onChange={e => setVoucherLength(e.target.value)}
-                style={{ flex: 1, fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', background: 'none', border: 'none', outline: 'none', cursor: 'pointer' }}
-              >
-                <option value="5" style={{ backgroundColor: 'var(--card-bg)', color: 'var(--foreground)' }}>5 digits</option>
-                <option value="6" style={{ backgroundColor: 'var(--card-bg)', color: 'var(--foreground)' }}>6 digits</option>
-                <option value="7" style={{ backgroundColor: 'var(--card-bg)', color: 'var(--foreground)' }}>7 digits</option>
-                <option value="8" style={{ backgroundColor: 'var(--card-bg)', color: 'var(--foreground)' }}>8 digits</option>
-              </select>
-            </div>
+            <button
+              type="button"
+              className={`custom-select-trigger ${isLengthDropdownOpen ? 'open' : ''}`}
+              onClick={() => setIsLengthDropdownOpen(!isLengthDropdownOpen)}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                borderWidth: '1.5px',
+                borderStyle: 'solid',
+                borderColor: 'var(--glass-border)',
+                borderRadius: '12px',
+                backgroundColor: 'var(--input-bg)',
+                padding: '0 12px',
+                height: '42px',
+                cursor: 'pointer'
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Key size={14} color="var(--primary)" />
+                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>
+                  {voucherLength} digits
+                </span>
+              </div>
+              <ChevronDown
+                size={16}
+                style={{
+                  transform: isLengthDropdownOpen ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.25s',
+                  color: 'var(--text-muted)',
+                }}
+              />
+            </button>
+
+            {isLengthDropdownOpen && (
+              <>
+                <div
+                  style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    zIndex: 140,
+                    cursor: 'default',
+                  }}
+                  onClick={() => setIsLengthDropdownOpen(false)}
+                />
+                
+                <div 
+                  className="custom-select-options"
+                  style={{
+                    position: 'absolute',
+                    top: 'calc(100% + 4px)',
+                    left: 0,
+                    right: 0,
+                    zIndex: 150,
+                    maxHeight: '200px',
+                    overflowY: 'auto'
+                  }}
+                >
+                  {[5, 6, 7, 8].map(len => {
+                    const isSelected = String(len) === voucherLength;
+                    return (
+                      <button
+                        key={len}
+                        type="button"
+                        className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                        onClick={() => {
+                          setVoucherLength(String(len));
+                          setIsLengthDropdownOpen(false);
+                        }}
+                        style={{
+                          width: '100%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '10px 12px',
+                          border: 'none',
+                          background: 'none',
+                          cursor: 'pointer',
+                          textAlign: 'left'
+                        }}
+                      >
+                        <Key size={12} color={isSelected ? 'var(--primary)' : 'var(--text-muted)'} />
+                        <span style={{ fontSize: '13px', fontWeight: '600', color: isSelected ? 'var(--primary)' : 'var(--foreground)' }}>
+                          {len} digits
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

@@ -29,7 +29,7 @@ export default function LoadingSpinner({ overlay = false, message = 'Fetching da
         top: '12px',
         left: '50%',
         transform: 'translateX(-50%)',
-        backgroundColor: 'rgba(15, 23, 42, 0.85)',
+        backgroundColor: 'var(--card-bg)',
         backdropFilter: 'blur(8px)',
         border: '1.2px solid var(--glass-border)',
         padding: '6px 14px',
@@ -38,7 +38,7 @@ export default function LoadingSpinner({ overlay = false, message = 'Fetching da
         alignItems: 'center',
         gap: '8px',
         zIndex: 1000,
-        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
         pointerEvents: 'none' /* Allows touches and clicks to pass through on mobile */
       }}>
         <div 

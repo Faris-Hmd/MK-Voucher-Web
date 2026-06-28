@@ -87,7 +87,15 @@ export default function BatchPage() {
   };
 
   const handlePrintGroup = () => {
+    if (!selectedBatch) return;
+    const originalTitle = document.title;
+    const count = selectedBatch.unusedCount || 0;
+    const label = selectedBatch.printLabel || selectedBatch.profile || '';
+    document.title = `${wifiName} - ${label} - ${count} Vouchers`;
     window.print();
+    setTimeout(() => {
+      document.title = originalTitle;
+    }, 500);
   };
 
   const getVoucherName = (u: any): string => {
@@ -225,7 +233,15 @@ export default function BatchPage() {
             .no-print, header, nav, footer, button, input {
               display: none !important;
             }
-            html, body, main, #root, #__next, div:not(.print-container):not(.a4-page):not(.print-voucher):not(.voucher-wifi):not(.voucher-code):not(.voucher-profile) {
+            html, body {
+              width: 210mm !important;
+              height: 297mm !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              background: #fff !important;
+              overflow: visible !important;
+            }
+            main, #root, #__next, div:not(.print-container):not(.a4-page):not(.print-voucher):not(.voucher-wifi):not(.voucher-code):not(.voucher-profile) {
               height: auto !important;
               min-height: 0 !important;
               overflow: visible !important;
@@ -235,13 +251,22 @@ export default function BatchPage() {
               background: transparent !important;
               box-shadow: none !important;
               border: none !important;
+              display: block !important;
+              width: auto !important;
+              max-width: none !important;
+              min-width: 0 !important;
+              flex: none !important;
+              transform: none !important;
             }
             .print-container { 
               display: block !important; 
               width: 210mm !important; 
-              margin: 0 auto !important;
+              margin: 0 !important;
               padding: 0 !important;
               background: transparent !important;
+              position: absolute !important;
+              left: 0 !important;
+              top: 0 !important;
             }
             .a4-page {
               width: 210mm !important;
@@ -249,19 +274,19 @@ export default function BatchPage() {
               page-break-after: always !important;
               break-after: page !important;
               display: grid !important;
-              grid-template-columns: repeat(6, 1fr) !important;
-              grid-template-rows: repeat(12, 1fr) !important;
-              row-gap: 1.5mm !important;
-              column-gap: 1mm !important;
-              padding: 6mm 4mm !important;
+              grid-template-columns: repeat(7, 1fr) !important;
+              grid-template-rows: repeat(14, 1fr) !important;
+              row-gap: 1.3mm !important;
+              column-gap: 1.4mm !important;
+              padding: 5.5mm 5mm !important;
               box-sizing: border-box !important;
               background: white !important;
               overflow: hidden !important;
             }
             .print-voucher { 
-              border: 1.2px solid #777 !important; 
-              border-radius: 6px !important;
-              padding: 0 !important; 
+              border: 1px solid #555 !important; 
+              border-radius: 5px !important;
+              padding: 2px !important; 
               text-align: center !important; 
               background-color: #fff !important;
               color: #000 !important;
@@ -275,51 +300,56 @@ export default function BatchPage() {
               box-sizing: border-box !important;
             }
             .voucher-wifi {
-              font-size: 10.5px !important;
+              font-size: 9px !important;
               font-weight: 700 !important;
               color: #000 !important;
-              line-height: 1.4 !important;
+              line-height: 1.2 !important;
               font-family: system-ui, -apple-system, sans-serif !important;
               white-space: nowrap !important;
               overflow: hidden !important;
               text-overflow: ellipsis !important;
               width: 100% !important;
-              margin-bottom: 1px !important;
+              margin-bottom: 3px !important;
               display: flex !important;
               align-items: center !important;
               justify-content: center !important;
-              gap: 3px !important;
+              gap: 2px !important;
+              direction: rtl !important;
             }
             .voucher-wifi-icon {
-              width: 10px !important;
-              height: 10px !important;
+              width: 8.5px !important;
+              height: 8.5px !important;
               stroke: #000 !important;
             }
             .voucher-code {
-              font-size: 18px !important;
+              font-size: 14px !important;
               font-weight: 800 !important;
-              letter-spacing: 0.2px !important;
+              letter-spacing: 0.1px !important;
               color: #000 !important;
-              line-height: 1.4 !important;
+              line-height: 1.2 !important;
               font-family: monospace !important;
-              padding: 1px 2px !important;
+              padding: 0 !important;
+              direction: ltr !important;
+              margin-top: 3px !important;
+              margin-bottom: 3px !important;
             }
             .voucher-profile {
-              font-size: 10.5px !important;
+              font-size: 9px !important;
               color: #000 !important;
               font-weight: 600 !important;
-              line-height: 1.4 !important;
+              line-height: 1.2 !important;
               font-family: system-ui, -apple-system, sans-serif !important;
               white-space: nowrap !important;
               overflow: hidden !important;
               text-overflow: ellipsis !important;
               width: 100% !important;
-              margin-top: 1px !important;
+              margin-top: 3px !important;
+              direction: rtl !important;
             }
           }
         `}} />
         <div className="print-container" style={{ display: 'none' }}>
-          {chunkArray(selectedBatch.unusedVouchers, 72).map((pageVouchers: any[], pageIdx: number) => (
+          {chunkArray(selectedBatch.unusedVouchers, 98).map((pageVouchers: any[], pageIdx: number) => (
             <div key={pageIdx} className="a4-page">
               {pageVouchers.map((u: any) => {
                 const name = getVoucherName(u);
@@ -328,8 +358,8 @@ export default function BatchPage() {
                     <div className="voucher-wifi">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        width="10"
-                        height="10"
+                        width="8.5"
+                        height="8.5"
                         viewBox="0 0 24 24"
                         fill="none"
                         stroke="currentColor"
@@ -478,7 +508,7 @@ export default function BatchPage() {
             borderRadius: '8px',
             border: '1px solid ' + (groupBy === 'comment' ? 'var(--primary)' : 'var(--glass-border)'),
             backgroundColor: groupBy === 'comment' ? 'var(--primary)' : 'var(--secondary)',
-            color: '#fff',
+            color: groupBy === 'comment' ? '#fff' : 'var(--text-muted)',
             fontSize: '12px',
             fontWeight: '700',
             cursor: 'pointer',
@@ -494,7 +524,7 @@ export default function BatchPage() {
             borderRadius: '8px',
             border: '1px solid ' + (groupBy === 'profile' ? 'var(--primary)' : 'var(--glass-border)'),
             backgroundColor: groupBy === 'profile' ? 'var(--primary)' : 'var(--secondary)',
-            color: '#fff',
+            color: groupBy === 'profile' ? '#fff' : 'var(--text-muted)',
             fontSize: '12px',
             fontWeight: '700',
             cursor: 'pointer',
@@ -513,23 +543,35 @@ export default function BatchPage() {
             style={{ cursor: 'pointer' }}
             onClick={() => setSelectedBatch(batch)}
           >
-            {/* 1. Icon */}
-            <div style={{ width: '32px', height: '32px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Calendar size={16} color="var(--primary)" />
+            {/* 1. Voucher Count Badge in Icon Place */}
+            <div style={{ 
+              width: '32px', 
+              height: '32px', 
+              borderRadius: '8px', 
+              backgroundColor: 'rgba(var(--primary-rgb), 0.1)', 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              flexShrink: 0 
+            }}>
+              <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--primary)', fontFamily: 'monospace' }}>
+                {batch.originalCount}
+              </span>
             </div>
 
-            {/* 2. Title & Voucher Count */}
-            <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '2px' }}>
+            {/* 2. Title & Badges */}
+            <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
               <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
               </span>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#fff' }}>{batch.originalCount}</span> {batch.originalCount === 1 ? 'voucher' : 'vouchers'}
-                <span style={{ margin: '0 5px' }}>•</span>
-                <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#22c55e' }}>{batch.unusedCount || 0}</span> unused
-                <span style={{ margin: '0 5px' }}>•</span>
-                <span style={{ fontFamily: 'monospace', fontWeight: '700', color: '#f59e0b' }}>{batch.activeCount || 0}</span> active
-              </span>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <span className="badge-unused" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
+                  {batch.unusedCount || 0} unused
+                </span>
+                <span className="badge-active-voucher" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
+                  {batch.activeCount || 0} active
+                </span>
+              </div>
             </div>
 
             {/* 3. Profile Column */}

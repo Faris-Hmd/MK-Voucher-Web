@@ -3,13 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import { fetchIpBindingsAPI, addIpBindingAPI, removeIpBindingAPI, fetchNetworkClientsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Plus, Trash2, Wifi, Network, Laptop, Check, X, ShieldCheck, Info, Lock, Unlock, Link } from 'lucide-react';
+import { RefreshCcw, Search, Plus, Trash2, Wifi, X, ShieldCheck, Info } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
 export default function AccessPointsPage() {
   const { showAlert, showConfirm } = useModal();
-  const [activeTab, setActiveTab] = useState<'configured' | 'scan' | 'bindings'>('configured');
+  const [addMethod, setAddMethod] = useState<'manual' | 'binding' | 'scan'>('manual');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
 
@@ -23,6 +23,12 @@ export default function AccessPointsPage() {
   const [convertingBindingId, setConvertingBindingId] = useState<string | null>(null);
   const [routerId, setRouterId] = useState<string>('');
   const [isMobile, setIsMobile] = useState(false);
+
+  // Custom Dropdown States
+  const [bindingSearch, setBindingSearch] = useState('');
+  const [scanSearch, setScanSearch] = useState('');
+  const [isBindingDropdownOpen, setIsBindingDropdownOpen] = useState(false);
+  const [isScanDropdownOpen, setIsScanDropdownOpen] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -42,6 +48,11 @@ export default function AccessPointsPage() {
     setApModel('TP-Link EAP 225');
     setCustomModel('');
     setConvertingBindingId(null);
+    setAddMethod('manual');
+    setBindingSearch('');
+    setScanSearch('');
+    setIsBindingDropdownOpen(false);
+    setIsScanDropdownOpen(false);
   };
 
   const { data: apsData, error, mutate, isValidating } = useSWR(
@@ -107,6 +118,27 @@ export default function AccessPointsPage() {
   const bindings = apsData?.bindings || [];
   const allBindings = apsData?.allBindings || [];
   const networkClients = apsData?.networkClients || [];
+
+  const availableBindingsForSelection = allBindings.filter((b: any) => {
+    const comment = b.comment || '';
+    return !(comment.startsWith('AP:') || 
+      comment.toLowerCase().includes('ap bypassed') ||
+      comment.toLowerCase().includes('tp-link ap') ||
+      comment.toLowerCase().includes('ruijie ap') ||
+      comment.toLowerCase().includes('grandstream ap'));
+  });
+
+  const filteredAvailableBindings = availableBindingsForSelection.filter((b: any) => 
+    (b.comment || '').toLowerCase().includes(bindingSearch.toLowerCase()) ||
+    (b['mac-address'] || '').toLowerCase().includes(bindingSearch.toLowerCase()) ||
+    (b.address || '').toLowerCase().includes(bindingSearch.toLowerCase())
+  );
+
+  const filteredDropdownClients = networkClients.filter((c: any) => 
+    (c.name || '').toLowerCase().includes(scanSearch.toLowerCase()) ||
+    (c.mac || c.macAddress || '').toLowerCase().includes(scanSearch.toLowerCase()) ||
+    (c.ip || c.ipAddress || '').toLowerCase().includes(scanSearch.toLowerCase())
+  );
   const isLoading = !apsData && !error;
 
   const handleAddAP = async (e: React.FormEvent) => {
@@ -172,14 +204,8 @@ export default function AccessPointsPage() {
     );
   };
 
-  const triggerAddFromClient = (client: any) => {
-    setConvertingBindingId(null);
-    setApMac(client.mac || client.macAddress || '');
-    const clientIp = client.ip || client.ipAddress || '';
-    setApIp(clientIp === 'N/A' ? '' : clientIp);
-    
-    // Attempt to parse vendor or name to choose AP Model
-    const nameLower = (client.name || '').toLowerCase();
+  const detectModelFromName = (name: string) => {
+    const nameLower = (name || '').toLowerCase();
     let detectedModel = 'TP-Link EAP 225';
     let detectedCustom = '';
 
@@ -203,9 +229,9 @@ export default function AccessPointsPage() {
       detectedModel = 'Grandstream AP';
     } else if (nameLower.includes('tplink') || nameLower.includes('tp-link')) {
       detectedModel = 'TP-Link AP (Other)';
-    } else if (client.name && client.name !== 'DHCP Client' && client.name !== 'Active Client' && client.name !== 'Offline Client') {
+    } else if (name && name !== 'DHCP Client' && name !== 'Active Client' && name !== 'Offline Client') {
       detectedModel = 'Other / Custom AP';
-      detectedCustom = client.name;
+      detectedCustom = name;
     } else {
       detectedModel = 'Other / Custom AP';
       detectedCustom = 'Custom AP';
@@ -213,8 +239,6 @@ export default function AccessPointsPage() {
 
     setApModel(detectedModel);
     setCustomModel(detectedCustom);
-    setApComment(client.name || '');
-    setIsModalOpen(true);
   };
 
 
@@ -321,50 +345,13 @@ export default function AccessPointsPage() {
         </div>
       </div>
 
-      {/* Tabs Controller */}
-      <div className="device-tabs-container">
-        <button 
-          onClick={() => setActiveTab('configured')}
-          className="device-tab-btn"
-          style={{
-            backgroundColor: activeTab === 'configured' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
-            border: activeTab === 'configured' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-            color: activeTab === 'configured' ? 'var(--primary)' : 'var(--text-muted)'
-          }}
-        >
-          {isMobile ? `APs (${bindings.length})` : `Config AP (${bindings.length})`}
-        </button>
-        <button 
-          onClick={() => setActiveTab('bindings')}
-          className="device-tab-btn"
-          style={{
-            backgroundColor: activeTab === 'bindings' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
-            border: activeTab === 'bindings' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-            color: activeTab === 'bindings' ? 'var(--primary)' : 'var(--text-muted)'
-          }}
-        >
-          {isMobile ? `IP Bind (${allBindings.length})` : `IP Binding (${allBindings.length})`}
-        </button>
-        <button 
-          onClick={() => setActiveTab('scan')}
-          className="device-tab-btn"
-          style={{
-            backgroundColor: activeTab === 'scan' ? 'rgba(59, 130, 246, 0.15)' : 'var(--card-bg)',
-            border: activeTab === 'scan' ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
-            color: activeTab === 'scan' ? 'var(--primary)' : 'var(--text-muted)'
-          }}
-        >
-          {isMobile ? `Scan (${networkClients.length})` : `Scan Clients (${networkClients.length})`}
-        </button>
-      </div>
-
       {/* Search Input */}
       <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '10px', borderWidth: '1.2px', borderStyle: 'solid', borderColor: 'var(--glass-border)', padding: '0 10px', height: '38px', marginBottom: '16px' }}>
         <Search size={16} color="var(--text-muted)" style={{ marginRight: '6px' }} />
         <input 
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder={activeTab === 'configured' ? "Search bypassed APs..." : "Search online clients to bypass..."}
+          placeholder="Search bypassed APs..."
           style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none' }}
         />
         {searchQuery.length > 0 && (
@@ -374,288 +361,105 @@ export default function AccessPointsPage() {
         )}
       </div>
 
-      {/* Configured APs Tab View */}
-      {activeTab === 'configured' && (
-        filteredBindings.length === 0 ? (
-          <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
-            <Wifi size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
-            <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
-              {searchQuery ? 'No matching Access Points' : 'No bypassed Access Points configured'}
-            </p>
-            {!searchQuery && (
-              <button 
-                onClick={() => setIsModalOpen(true)}
-                style={{ 
-                  marginTop: '12px',
-                  padding: '6px 12px',
-                  borderRadius: '6px',
-                  backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                  border: '1px solid var(--primary)',
-                  fontSize: '11px',
-                  fontWeight: '700',
-                  color: 'var(--primary)',
-                  cursor: 'pointer'
-                }}
-              >
-                Configure First AP
-              </button>
-            )}
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {filteredBindings.map((ap) => (
-              <div
-                key={ap['.id']}
-                className={`list-item-card ap-card-grid ${!ap.isOnline ? 'offline' : ''}`}
-                style={{ cursor: 'pointer' }}
-                onClick={() => setSelectedAp(ap)}
-              >
-                {/* 1. Icon */}
-                <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
-                  <Wifi size={18} color="var(--primary)" style={{ opacity: 0.9 }} />
-                  <div style={{ 
-                    position: 'absolute', 
-                    bottom: '-2px', 
-                    left: '-2px', 
-                    width: '10px', 
-                    height: '10px', 
-                    borderRadius: '50%', 
-                    backgroundColor: ap.isOnline ? '#22c55e' : 'var(--text-muted)',
-                    border: '1.5px solid var(--card-bg)' 
-                  }} />
-                </div>
-
-                {/* 2. Title & Brand */}
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {(() => {
-                        const comment = ap.comment || '';
-                        if (comment.startsWith('AP:')) {
-                          const apDetails = comment.substring(3).trim();
-                          const parts = apDetails.split(' - ');
-                          return parts[1] || parts[0] || 'Access Point';
-                        }
-                        return comment || 'AP Bypassed';
-                      })()}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
-                    {(ap['mac-address'] || ap.mac || '').toUpperCase()}
-                  </div>
-                </div>
-
-                {/* 4. Action */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
-                  {getApBrandBadge(ap.comment || '', ap.comment || '')}
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSelectedAp(ap);
-                    }}
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                      color: 'var(--text-muted)',
-                      border: '1px solid var(--glass-border)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      transition: 'all 0.2s ease'
-                    }}
-                    title="View AP Details"
-                  >
-                    <Info size={15} />
-                  </button>
-                </div>
+      {/* Configured APs View */}
+      {filteredBindings.length === 0 ? (
+        <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
+          <Wifi size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
+          <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
+            {searchQuery ? 'No matching Access Points' : 'No bypassed Access Points configured'}
+          </p>
+          {!searchQuery && (
+            <button 
+              onClick={() => setIsModalOpen(true)}
+              style={{ 
+                marginTop: '12px',
+                padding: '6px 12px',
+                borderRadius: '6px',
+                backgroundColor: 'rgba(59, 130, 246, 0.15)',
+                border: '1px solid var(--primary)',
+                fontSize: '11px',
+                fontWeight: '700',
+                color: 'var(--primary)',
+                cursor: 'pointer'
+              }}
+            >
+              Configure First AP
+            </button>
+          )}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          {filteredBindings.map((ap) => (
+            <div
+              key={ap['.id']}
+              className={`list-item-card ap-card-grid ${!ap.isOnline ? 'offline' : ''}`}
+              style={{ cursor: 'pointer' }}
+              onClick={() => setSelectedAp(ap)}
+            >
+              {/* 1. Icon */}
+              <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
+                <Wifi size={18} color="var(--primary)" style={{ opacity: 0.9 }} />
+                <div style={{ 
+                  position: 'absolute', 
+                  bottom: '-2px', 
+                  left: '-2px', 
+                  width: '10px', 
+                  height: '10px', 
+                  borderRadius: '50%', 
+                  backgroundColor: ap.isOnline ? '#22c55e' : 'var(--text-muted)',
+                  border: '1.5px solid var(--card-bg)' 
+                }} />
               </div>
-            ))}
-          </div>
-        )
-      )}
 
-      {/* IP Bindings Tab View */}
-      {activeTab === 'bindings' && (
-        filteredAllBindings.length === 0 ? (
-          <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
-            <ShieldCheck size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
-            <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
-              {searchQuery ? 'No matching IP bindings' : 'No IP bindings configured'}
-            </p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {filteredAllBindings.map((binding) => {
-              const type = binding.type || 'regular';
-              const mac = binding['mac-address'] || '';
-              const ip = binding.address || 'Dynamic';
-              const comment = binding.comment || '';
-
-              const getBindingIcon = () => {
-                if (type === 'blocked') {
-                  return <Lock size={18} color="#ef4444" />;
-                }
-                if (type === 'bypassed') {
-                  return <Unlock size={18} color="#22c55e" />;
-                }
-                return <Link size={18} color="var(--primary)" />;
-              };
-
-              const getTypeBadge = () => {
-                if (type === 'bypassed') {
-                  return null;
-                }
-                let color = 'var(--primary)';
-                let bgColor = 'rgba(59, 130, 246, 0.1)';
-                if (type === 'blocked') {
-                  color = '#ef4444';
-                  bgColor = 'rgba(239, 68, 68, 0.1)';
-                }
-                return (
-                  <span style={{ 
-                    fontSize: '9px', 
-                    fontWeight: '700', 
-                    padding: '2px 6px', 
-                    borderRadius: '4px', 
-                    backgroundColor: bgColor, 
-                    color: color,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.5px'
-                  }}>
-                    {type}
+              {/* 2. Title & Brand */}
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {(() => {
+                      const comment = ap.comment || '';
+                      if (comment.startsWith('AP:')) {
+                        const apDetails = comment.substring(3).trim();
+                        const parts = apDetails.split(' - ');
+                        return parts[1] || parts[0] || 'Access Point';
+                      }
+                      return comment || 'AP Bypassed';
+                    })()}
                   </span>
-                );
-              };
-
-              return (
-                <div
-                  key={binding['.id']}
-                  className={`list-item-card scan-client-card-grid ${!binding.isOnline ? 'offline' : ''}`}
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => setSelectedAp(binding)}
-                >
-                  {/* 1. Icon */}
-                  <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
-                    {getBindingIcon()}
-                    <div style={{ 
-                      position: 'absolute', 
-                      bottom: '-2px', 
-                      left: '-2px', 
-                      width: '10px', 
-                      height: '10px', 
-                      borderRadius: '50%', 
-                      backgroundColor: binding.isOnline ? '#22c55e' : 'var(--text-muted)',
-                      border: '1.5px solid var(--card-bg)' 
-                    }} />
-                  </div>
-
-                  {/* 2. Details */}
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginBottom: '2px' }}>
-                      <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {comment || 'Unnamed Device'}
-                      </span>
-                      {getTypeBadge()}
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                      {mac.toUpperCase()}
-                    </div>
-                  </div>
-
-                  {/* 4. Action */}
-                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
-                    {getApBrandBadge(comment || '', comment || '')}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedAp(binding);
-                      }}
-                      style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '8px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                        color: 'var(--text-muted)',
-                        border: '1px solid var(--glass-border)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        transition: 'all 0.2s ease'
-                      }}
-                      title="View Binding Details"
-                    >
-                      <Info size={15} />
-                    </button>
-                  </div>
                 </div>
-              );
-            })}
-          </div>
-        )
-      )}
-
-      {/* Network Scan Tab View */}
-      {activeTab === 'scan' && (
-        filteredClients.length === 0 ? (
-          <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
-            <Network size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
-            <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
-              {searchQuery ? 'No matching clients detected' : 'No network clients found to bypass'}
-            </p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            {filteredClients.map((client: any) => (
-              <div
-                key={client.id}
-                className="list-item-card scan-client-card-grid"
-                style={{ cursor: 'pointer' }}
-              >
-                {/* 1. Icon */}
-                <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  <Laptop size={18} color="var(--text-muted)" />
-                </div>
-
-                {/* 2. Client Name & Brand */}
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {client.name || 'DHCP Client'}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
-                    {(client.mac || client.macAddress || '').toUpperCase()}
-                  </div>
-                </div>
-
-                {/* 4. Action Button */}
-                <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }}>
-                  {getApBrandBadge('', client.name || '')}
-                  <button
-                    onClick={() => triggerAddFromClient(client)}
-                    style={{
-                      padding: '6px 10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'rgba(59, 130, 246, 0.15)',
-                      border: '1px solid var(--primary)',
-                      cursor: 'pointer',
-                      fontSize: '11px',
-                      fontWeight: '700',
-                      color: 'var(--primary)',
-                      whiteSpace: 'nowrap'
-                    }}
-                  >
-                    Bypass AP
-                  </button>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
+                  {(ap['mac-address'] || ap.mac || '').toUpperCase()}
                 </div>
               </div>
-            ))}
-          </div>
-        )
+
+              {/* 4. Action */}
+              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+                {getApBrandBadge(ap.comment || '', ap.comment || '')}
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSelectedAp(ap);
+                  }}
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '8px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                    color: 'var(--text-muted)',
+                    border: '1px solid var(--glass-border)',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    transition: 'all 0.2s ease'
+                  }}
+                  title="View AP Details"
+                >
+                  <Info size={15} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* Add AP Modal */}
@@ -713,7 +517,344 @@ export default function AccessPointsPage() {
               </button>
             </div>
 
+            {/* Adding Method Segmented Selector */}
+            <div style={{
+              display: 'flex',
+              padding: '4px',
+              backgroundColor: 'var(--secondary)',
+              borderRadius: '8px',
+              margin: '16px 20px 0',
+              border: '1px solid var(--glass-border)'
+            }}>
+              {(['manual', 'binding', 'scan'] as const).map((method) => (
+                <button
+                  key={method}
+                  type="button"
+                  onClick={() => {
+                    setAddMethod(method);
+                    setApMac('');
+                    setApIp('');
+                    setApComment('');
+                    setConvertingBindingId(null);
+                  }}
+                  style={{
+                    flex: 1,
+                    padding: '6px 0',
+                    borderRadius: '6px',
+                    border: 'none',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    cursor: 'pointer',
+                    backgroundColor: addMethod === method ? 'var(--card-bg)' : 'transparent',
+                    color: addMethod === method ? 'var(--primary)' : 'var(--text-muted)',
+                    boxShadow: addMethod === method ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  {method === 'manual' ? 'Manual' : method === 'binding' ? 'IP Binding' : 'Scan Client'}
+                </button>
+              ))}
+            </div>
+
             <form onSubmit={handleAddAP} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              {/* Conditional dropdowns based on method */}
+              {addMethod === 'binding' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
+                    Select IP Binding
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    {/* Dropdown Toggle Button */}
+                    <button
+                      type="button"
+                      onClick={() => setIsBindingDropdownOpen(!isBindingDropdownOpen)}
+                      style={{
+                        width: '100%',
+                        height: '38px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--card-bg)',
+                        border: '1px solid var(--glass-border)',
+                        padding: '0 12px',
+                        fontSize: '13px',
+                        color: 'var(--foreground)',
+                        textAlign: 'left',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                        outline: 'none'
+                      }}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '90%' }}>
+                        {convertingBindingId ? (
+                          (() => {
+                            const selected = allBindings.find((x: any) => x['.id'] === convertingBindingId);
+                            return selected ? (
+                              `${selected.comment || 'Unnamed'} (${selected.address || 'Dynamic'})`
+                            ) : '-- Choose IP Binding --';
+                          })()
+                        ) : '-- Choose IP Binding --'}
+                      </span>
+                      <span style={{ fontSize: '10px', opacity: 0.7 }}>▼</span>
+                    </button>
+
+                    {/* Dropdown Options Popup */}
+                    {isBindingDropdownOpen && (
+                      <>
+                        {/* Invisible overlay to close dropdown on click outside */}
+                        <div 
+                          onClick={() => {
+                            setIsBindingDropdownOpen(false);
+                            setBindingSearch('');
+                          }} 
+                          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 }} 
+                        />
+                        
+                        <div style={{
+                          position: 'absolute',
+                          top: '42px',
+                          left: 0,
+                          right: 0,
+                          backgroundColor: 'var(--background)',
+                          border: '1px solid var(--glass-border)',
+                          borderRadius: '8px',
+                          boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)',
+                          zIndex: 1001,
+                          maxHeight: '220px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          overflow: 'hidden'
+                        }}>
+                          {/* Dropdown search input */}
+                          <div style={{ padding: '6px', borderBottom: '1px solid var(--glass-border)', backgroundColor: 'var(--card-bg)', display: 'flex', alignItems: 'center' }}>
+                            <input
+                              value={bindingSearch}
+                              onChange={(e) => setBindingSearch(e.target.value)}
+                              placeholder="Search bindings..."
+                              style={{
+                                width: '100%',
+                                height: '28px',
+                                borderRadius: '6px',
+                                backgroundColor: 'var(--background)',
+                                border: '1px solid var(--glass-border)',
+                                padding: '0 8px',
+                                fontSize: '11px',
+                                color: 'var(--foreground)',
+                                outline: 'none'
+                              }}
+                            />
+                          </div>
+
+                          {/* Scrollable list */}
+                          <div style={{ overflowY: 'auto', flex: 1 }} className="custom-scroll">
+                            {filteredAvailableBindings.length === 0 ? (
+                              <div style={{ padding: '12px', fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                                No bindings found
+                              </div>
+                            ) : (
+                              filteredAvailableBindings.map((b: any) => (
+                                <div
+                                  key={b['.id']}
+                                  onClick={() => {
+                                    setApMac(b['mac-address'] || '');
+                                    setApIp(b.address || '');
+                                    setApComment(b.comment || '');
+                                    setConvertingBindingId(b['.id']);
+                                    detectModelFromName(b.comment || '');
+                                    setIsBindingDropdownOpen(false);
+                                    setBindingSearch('');
+                                  }}
+                                  style={{
+                                    padding: '8px 12px',
+                                    borderBottom: '1px solid var(--glass-border)',
+                                    cursor: 'pointer',
+                                    backgroundColor: convertingBindingId === b['.id'] ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: '2px'
+                                  }}
+                                  className="dropdown-item-hover"
+                                >
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span style={{ fontSize: '12px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '75%' }}>
+                                      {b.comment || 'Unnamed Device'}
+                                    </span>
+                                    <span style={{ 
+                                      fontSize: '8px', 
+                                      fontWeight: '700', 
+                                      padding: '1px 4px', 
+                                      borderRadius: '3px', 
+                                      backgroundColor: b.type === 'blocked' ? 'rgba(239, 68, 68, 0.15)' : b.type === 'bypassed' ? 'rgba(34, 197, 94, 0.15)' : 'rgba(59, 130, 246, 0.15)',
+                                      color: b.type === 'blocked' ? '#ef4444' : b.type === 'bypassed' ? '#4ade80' : '#60a5fa',
+                                      textTransform: 'uppercase'
+                                    }}>
+                                      {b.type || 'regular'}
+                                    </span>
+                                  </div>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                                    <span>{b.address || 'Dynamic'}</span>
+                                    <span>{(b['mac-address'] || '').toUpperCase()}</span>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {addMethod === 'scan' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
+                    Select Scan Client
+                  </label>
+                  <div style={{ position: 'relative' }}>
+                    {/* Dropdown Toggle Button */}
+                    <button
+                      type="button"
+                      onClick={() => setIsScanDropdownOpen(!isScanDropdownOpen)}
+                      style={{
+                        width: '100%',
+                        height: '38px',
+                        borderRadius: '8px',
+                        backgroundColor: 'var(--card-bg)',
+                        border: '1px solid var(--glass-border)',
+                        padding: '0 12px',
+                        fontSize: '13px',
+                        color: 'var(--foreground)',
+                        textAlign: 'left',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        cursor: 'pointer',
+                        outline: 'none'
+                      }}
+                    >
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '90%' }}>
+                        {apMac && !convertingBindingId ? (
+                          (() => {
+                            const selected = networkClients.find((x: any) => (x.mac || x.macAddress || '').toLowerCase() === apMac.toLowerCase());
+                            return selected ? (
+                              `${selected.name || 'Unnamed'} (${selected.ip || selected.ipAddress || 'Dynamic'})`
+                            ) : `-- Choose Scan Client --`;
+                          })()
+                        ) : '-- Choose Scan Client --'}
+                      </span>
+                      <span style={{ fontSize: '10px', opacity: 0.7 }}>▼</span>
+                    </button>
+
+                    {/* Dropdown Options Popup */}
+                    {isScanDropdownOpen && (
+                      <>
+                        {/* Invisible overlay to close dropdown on click outside */}
+                        <div 
+                          onClick={() => {
+                            setIsScanDropdownOpen(false);
+                            setScanSearch('');
+                          }} 
+                          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1000 }} 
+                        />
+                        
+                        <div style={{
+                          position: 'absolute',
+                          top: '42px',
+                          left: 0,
+                          right: 0,
+                          backgroundColor: 'var(--background)',
+                          border: '1px solid var(--glass-border)',
+                          borderRadius: '8px',
+                          boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.3)',
+                          zIndex: 1001,
+                          maxHeight: '220px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          overflow: 'hidden'
+                        }}>
+                          {/* Dropdown search input */}
+                          <div style={{ padding: '6px', borderBottom: '1px solid var(--glass-border)', backgroundColor: 'var(--card-bg)', display: 'flex', alignItems: 'center' }}>
+                            <input
+                              value={scanSearch}
+                              onChange={(e) => setScanSearch(e.target.value)}
+                              placeholder="Search scan clients..."
+                              style={{
+                                width: '100%',
+                                height: '28px',
+                                borderRadius: '6px',
+                                backgroundColor: 'var(--background)',
+                                border: '1px solid var(--glass-border)',
+                                padding: '0 8px',
+                                fontSize: '11px',
+                                color: 'var(--foreground)',
+                                outline: 'none'
+                              }}
+                            />
+                          </div>
+
+                          {/* Scrollable list */}
+                          <div style={{ overflowY: 'auto', flex: 1 }} className="custom-scroll">
+                            {filteredDropdownClients.length === 0 ? (
+                              <div style={{ padding: '12px', fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
+                                No clients found
+                              </div>
+                            ) : (
+                              filteredDropdownClients.map((c: any) => {
+                                const mac = c.mac || c.macAddress || '';
+                                const ip = c.ip || c.ipAddress || '';
+                                const isSelected = apMac.toLowerCase() === mac.toLowerCase() && !convertingBindingId;
+                                
+                                return (
+                                  <div
+                                    key={c.id}
+                                    onClick={() => {
+                                      setApMac(mac);
+                                      setApIp(ip === 'N/A' ? '' : ip);
+                                      setApComment(c.name || '');
+                                      setConvertingBindingId(null);
+                                      detectModelFromName(c.name || '');
+                                      setIsScanDropdownOpen(false);
+                                      setScanSearch('');
+                                    }}
+                                    style={{
+                                      padding: '8px 12px',
+                                      borderBottom: '1px solid var(--glass-border)',
+                                      cursor: 'pointer',
+                                      backgroundColor: isSelected ? 'rgba(59, 130, 246, 0.1)' : 'transparent',
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: '2px'
+                                    }}
+                                    className="dropdown-item-hover"
+                                  >
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                      <span style={{ fontSize: '12px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '80%' }}>
+                                        {c.name || 'Unnamed Client'}
+                                      </span>
+                                      <span style={{ 
+                                        width: '6px', 
+                                        height: '6px', 
+                                        borderRadius: '50%', 
+                                        backgroundColor: c.isOnline ? '#22c55e' : 'var(--text-muted)' 
+                                      }} />
+                                    </div>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                                      <span>{ip}</span>
+                                      <span>{mac.toUpperCase()}</span>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )}
+                          </div>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
                   MAC Address *

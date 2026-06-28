@@ -243,7 +243,7 @@ export const provisionRestOfConfigAPI = async (routerId: string, wifiName?: stri
   });
 };
 
-export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string }): Promise<{ success: boolean; message: string }> => {
+export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string; supportName?: string; supportPhone?: string }): Promise<{ success: boolean; message: string }> => {
   return apiCall(`/routers/${id}`, {
     method: 'PUT',
     body: data
@@ -278,4 +278,22 @@ export const removeIpBindingAPI = async (id: string): Promise<{ success: boolean
 
 export const fetchMyClientInfoAPI = async (): Promise<{ mac: string; ip: string; hostName?: string }> => {
   return apiCall('/my-client-info', { requireRouterId: true, cache: 'no-store' });
+};
+
+interface GenerateScriptParams {
+  id: string;
+  name: string;
+  model: string;
+  wifiName: string;
+  user: string;
+  pass: string;
+  supportName?: string;
+  supportPhone?: string;
+}
+
+export const generateCloudScriptAPI = async (params: GenerateScriptParams): Promise<{ script: string; router: any }> => {
+  return apiCall('/routers/generate-script', {
+    method: 'POST',
+    body: params
+  });
 };

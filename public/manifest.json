@@ -1,6 +1,6 @@
 {
-  "name": "MK-Voucher-Web",
-  "short_name": "MK-Voucher",
+  "name": "MIKMAN",
+  "short_name": "MIKMAN",
   "description": "MikroTik Hotspot Voucher Management System",
   "start_url": "/",
   "display": "standalone",

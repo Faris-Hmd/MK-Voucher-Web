@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Cpu, ShieldCheck, AlertTriangle, Copy, Check, Terminal } from 'lucide-react';
-import { setServerUrl, fetchRouterProfilesAPI, getAuthHeadersClient } from '@/api';
+import { generateCloudScriptAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 
 
@@ -17,40 +17,14 @@ export default function RegisterRouterPage() {
   const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
   const [user, setUser] = useState('admin');
   const [pass, setPass] = useState('');
+  const [supportName, setSupportName] = useState('');
+  const [supportPhone, setSupportPhone] = useState('');
 
   // Script display state
   const [generatedScript, setGeneratedScript] = useState('');
   const [showScriptModal, setShowScriptModal] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const getVpsIp = () => {
-    const storedUrl = typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null;
-    const url = storedUrl || 'https://2a02-4780-7-43e7--1.sslip.io';
-    let resolved = '';
-    if (url.startsWith('/')) {
-      resolved = typeof window !== 'undefined' ? window.location.hostname : '187.127.234.201';
-    } else {
-      resolved = url.replace(/^https?:\/\//, '').split(':')[0].split('/')[0];
-    }
-    
-    const isPrivate = (hostStr: string) => {
-      const clean = hostStr.trim().toLowerCase();
-      if (clean === 'localhost' || clean === '127.0.0.1') return true;
-      if (clean.startsWith('192.168.')) return true;
-      if (clean.startsWith('10.')) return true;
-      const parts = clean.split('.');
-      if (parts.length === 4 && parts[0] === '172') {
-        const second = parseInt(parts[1], 10);
-        if (!isNaN(second) && second >= 16 && second <= 31) return true;
-      }
-      return false;
-    };
-
-    if (isPrivate(resolved) || resolved.includes('sslip.io') || resolved.includes('2a02-4780-7-43e7')) {
-      return '187.127.234.201';
-    }
-    return resolved;
-  };
 
   const handleGenerateScript = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,33 +36,17 @@ export default function RegisterRouterPage() {
     setIsLoading(true);
     try {
       const routerId = `cloud_${Date.now()}`;
-      const serverUrl = (typeof window !== 'undefined' ? localStorage.getItem('@server_url') : null) || 'https://2a02-4780-7-43e7--1.sslip.io';
-      const vpsPublicIp = getVpsIp();
 
-      const targetUrl = `${serverUrl}/api/routers/generate-script`;
-      const res = await fetch(targetUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...getAuthHeadersClient(),
-        },
-        body: JSON.stringify({
-          id: routerId,
-          name: deviceName,
-          model: routerModel,
-          wifiName: wifiName || 'Mikrotik WIFI',
-          user: user,
-          pass: pass,
-          vpsPublicIp: vpsPublicIp,
-        }),
+      const data = await generateCloudScriptAPI({
+        id: routerId,
+        name: deviceName,
+        model: routerModel,
+        wifiName: wifiName || 'Mikrotik WIFI',
+        user: user,
+        pass: pass,
+        supportName: supportName || '',
+        supportPhone: supportPhone || '',
       });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Failed to communicate with script generator.');
-      }
-
-      const data = await res.json();
       if (data && data.script) {
         setGeneratedScript(data.script);
         setShowScriptModal(true);
@@ -198,6 +156,31 @@ export default function RegisterRouterPage() {
             onChange={e => setWifiName(e.target.value)}
             style={{ width: '100%' }}
           />
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div>
+            <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Support Contact Name</label>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="e.g. Faris Hamad"
+              value={supportName}
+              onChange={e => setSupportName(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
+          <div>
+            <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Support Phone Number</label>
+            <input
+              type="text"
+              className="input-field"
+              placeholder="e.g. +249906677515"
+              value={supportPhone}
+              onChange={e => setSupportPhone(e.target.value)}
+              style={{ width: '100%' }}
+            />
+          </div>
         </div>
 
         <div>

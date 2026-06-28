@@ -34,9 +34,10 @@ export default function SettingsPage() {
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
   const [wifiNameInput, setWifiNameInput] = useState('');
   const [wifiNameEdit, setWifiNameEdit] = useState('');
-  const [isSavingWifiName, setIsSavingWifiName] = useState(false);
   const [deviceNameEdit, setDeviceNameEdit] = useState('');
-  const [isSavingDeviceName, setIsSavingDeviceName] = useState(false);
+  const [supportNameEdit, setSupportNameEdit] = useState('');
+  const [supportPhoneEdit, setSupportPhoneEdit] = useState('');
+  const [isSavingGatewayDetails, setIsSavingGatewayDetails] = useState(false);
   const [provisionOptions, setProvisionOptions] = useState<string[]>([
     'bridge_dhcp',
     'hotspot_server',
@@ -67,6 +68,12 @@ export default function SettingsPage() {
           }
           if (parsed && parsed.name) {
             setDeviceNameEdit(parsed.name);
+          }
+          if (parsed && parsed.supportName) {
+            setSupportNameEdit(parsed.supportName);
+          }
+          if (parsed && parsed.supportPhone) {
+            setSupportPhoneEdit(parsed.supportPhone);
           }
         } catch (e) {}
       }
@@ -112,47 +119,8 @@ export default function SettingsPage() {
     });
   };
 
-  // Save Wi-Fi Name (SSID) to backend
-  const handleSaveWifiName = async () => {
-    if (!activeRouter) {
-      showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
-      return;
-    }
-    if (!activeRouter.id) {
-      showAlert('Invalid Router', 'Could not identify active router ID.', 'error');
-      return;
-    }
-    if (!wifiNameEdit.trim()) {
-      showAlert('Invalid SSID', 'Wi-Fi name cannot be empty.', 'warning');
-      return;
-    }
-
-    setIsSavingWifiName(true);
-    try {
-      const res = await updateRouterProfileAPI(activeRouter.id, { wifiName: wifiNameEdit });
-      if (res.success) {
-        showAlert('Wi-Fi Name Saved', 'SSID updated successfully in the server profile. Note that to apply this change to the router hardware, you should run the provision tool.', 'success');
-        
-        // Update local activeRouter state and local storage config
-        const updatedRouter = { ...activeRouter, wifiName: wifiNameEdit };
-        setActiveRouter(updatedRouter);
-        localStorage.setItem('@router_config', JSON.stringify(updatedRouter));
-        
-        // Also sync the provisioning modal input
-        setWifiNameInput(wifiNameEdit);
-      } else {
-        showAlert('Failed to Save', res.message || 'Server error', 'error');
-      }
-    } catch (e: any) {
-      console.error(e);
-      showAlert('Save Failed', e.message || 'Network communication failure', 'error');
-    } finally {
-      setIsSavingWifiName(false);
-    }
-  };
-
-  // Save Device Name to backend
-  const handleSaveDeviceName = async () => {
+  // Save all Connected Gateway Details to backend in a single call
+  const handleSaveGatewayDetails = async () => {
     if (!activeRouter) {
       showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
       return;
@@ -165,17 +133,35 @@ export default function SettingsPage() {
       showAlert('Invalid Name', 'Device name cannot be empty.', 'warning');
       return;
     }
+    if (!wifiNameEdit.trim()) {
+      showAlert('Invalid SSID', 'Wi-Fi name cannot be empty.', 'warning');
+      return;
+    }
 
-    setIsSavingDeviceName(true);
+    setIsSavingGatewayDetails(true);
     try {
-      const res = await updateRouterProfileAPI(activeRouter.id, { name: deviceNameEdit });
+      const res = await updateRouterProfileAPI(activeRouter.id, {
+        name: deviceNameEdit,
+        wifiName: wifiNameEdit,
+        supportName: supportNameEdit,
+        supportPhone: supportPhoneEdit
+      });
       if (res.success) {
-        showAlert('Device Name Saved', 'Device name updated successfully in the server profile.', 'success');
+        showAlert('Details Saved', 'Gateway details updated successfully in the server profile. Note that to apply Wi-Fi and support changes to the router hardware, you should run the provision tool.', 'success');
         
         // Update local activeRouter state and local storage config
-        const updatedRouter = { ...activeRouter, name: deviceNameEdit };
+        const updatedRouter = { 
+          ...activeRouter, 
+          name: deviceNameEdit,
+          wifiName: wifiNameEdit,
+          supportName: supportNameEdit,
+          supportPhone: supportPhoneEdit
+        };
         setActiveRouter(updatedRouter);
         localStorage.setItem('@router_config', JSON.stringify(updatedRouter));
+        
+        // Also sync the provisioning modal input
+        setWifiNameInput(wifiNameEdit);
       } else {
         showAlert('Failed to Save', res.message || 'Server error', 'error');
       }
@@ -183,7 +169,7 @@ export default function SettingsPage() {
       console.error(e);
       showAlert('Save Failed', e.message || 'Network communication failure', 'error');
     } finally {
-      setIsSavingDeviceName(false);
+      setIsSavingGatewayDetails(false);
     }
   };
 
@@ -239,13 +225,21 @@ export default function SettingsPage() {
     }
   };
 
+  const hasChanges = 
+    activeRouter && (
+      deviceNameEdit !== (activeRouter.name || '') ||
+      wifiNameEdit !== (activeRouter.wifiName || '') ||
+      supportNameEdit !== (activeRouter.supportName || '') ||
+      supportPhoneEdit !== (activeRouter.supportPhone || '')
+    );
+
   return (
     <div style={{ padding: '24px 20px', maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
         <h2 style={{ fontSize: '26px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Settings size={28} color="var(--primary)" /> Settings
+          <Settings size={28} color="var(--primary)" /> Provision
         </h2>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Configure application preferences, theme preferences, and local provisioning</p>
+        <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Configure gateway profile, support contact parameters, and cloud provisioning</p>
       </div>
 
       {/* On-Demand Provisioning Card (Rocket trigger) */}
@@ -320,149 +314,129 @@ export default function SettingsPage() {
         )}
       </div>
 
-      {/* Theme Preferences Card */}
-      <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          {theme === 'dark' ? <Moon size={18} color="var(--primary)" /> : <Sun size={18} color="var(--primary)" />} 
-          Theme Preferences
-        </h3>
-        <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>Choose light or dark visual presentation</p>
-        
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginTop: '4px' }}>
-          <button
-            style={{
-              padding: '10px',
-              borderRadius: '8px',
-              border: '1px solid var(--glass-border)',
-              backgroundColor: theme === 'dark' ? 'var(--primary)' : 'var(--secondary)',
-              color: '#fff',
-              fontSize: '13px',
-              fontWeight: '600',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              cursor: 'pointer'
-            }}
-            onClick={() => toggleTheme('dark')}
-          >
-            <Moon size={14} /> Dark
-          </button>
-          <button
-            style={{
-              padding: '10px',
-              borderRadius: '8px',
-              border: '1px solid var(--glass-border)',
-              backgroundColor: theme === 'light' ? 'var(--primary)' : 'var(--secondary)',
-              color: theme === 'light' ? '#fff' : 'var(--foreground)',
-              fontSize: '13px',
-              fontWeight: '600',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              cursor: 'pointer'
-            }}
-            onClick={() => toggleTheme('light')}
-          >
-            <Sun size={14} /> Light
-          </button>
-        </div>
-      </div>
 
+
+      {/* Router profile details card */}
       {/* Router profile details card */}
       {activeRouter && (
         <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Server size={18} color="var(--primary)" /> Connected Gateway Details
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '8px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
             {/* Device Name Field */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Device Name</span>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input 
-                  type="text"
-                  placeholder="Enter Device Name"
-                  value={deviceNameEdit}
-                  onChange={(e) => setDeviceNameEdit(e.target.value)}
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.15))',
-                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                    color: 'var(--foreground, #fff)',
-                    fontSize: '13px',
-                    outline: 'none',
-                    width: '100%',
-                    maxWidth: '300px',
-                  }}
-                />
-                <button
-                  onClick={handleSaveDeviceName}
-                  disabled={isSavingDeviceName || deviceNameEdit === (activeRouter.name || '')}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: deviceNameEdit === (activeRouter.name || '') ? 'rgba(255, 255, 255, 0.05)' : 'var(--primary)',
-                    color: deviceNameEdit === (activeRouter.name || '') ? 'var(--text-muted)' : '#fff',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    cursor: deviceNameEdit === (activeRouter.name || '') ? 'default' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    height: '38px',
-                  }}
-                >
-                  {isSavingDeviceName ? 'Saving...' : 'Save'}
-                </button>
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Device Name</span>
+              <input 
+                type="text"
+                placeholder="Enter Device Name"
+                value={deviceNameEdit}
+                onChange={(e) => setDeviceNameEdit(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
             </div>
 
             {/* Wi-Fi SSID Field */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Wi-Fi Name (SSID)</span>
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                <input 
-                  type="text"
-                  placeholder="Enter Wi-Fi SSID"
-                  value={wifiNameEdit}
-                  onChange={(e) => setWifiNameEdit(e.target.value)}
-                  style={{
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.15))',
-                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                    color: 'var(--foreground, #fff)',
-                    fontSize: '13px',
-                    outline: 'none',
-                    width: '100%',
-                    maxWidth: '300px',
-                  }}
-                />
-                <button
-                  onClick={handleSaveWifiName}
-                  disabled={isSavingWifiName || wifiNameEdit === (activeRouter.wifiName || '')}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: wifiNameEdit === (activeRouter.wifiName || '') ? 'rgba(255, 255, 255, 0.05)' : 'var(--primary)',
-                    color: wifiNameEdit === (activeRouter.wifiName || '') ? 'var(--text-muted)' : '#fff',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    cursor: wifiNameEdit === (activeRouter.wifiName || '') ? 'default' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    height: '38px',
-                  }}
-                >
-                  {isSavingWifiName ? 'Saving...' : 'Save'}
-                </button>
-              </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Wi-Fi Name (SSID)</span>
+              <input 
+                type="text"
+                placeholder="Enter Wi-Fi SSID"
+                value={wifiNameEdit}
+                onChange={(e) => setWifiNameEdit(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            {/* Support Name Field */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Support Contact Name</span>
+              <input 
+                type="text"
+                placeholder="e.g. Faris Hamad"
+                value={supportNameEdit}
+                onChange={(e) => setSupportNameEdit(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            {/* Support Phone Field */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Support Phone Number</span>
+              <input 
+                type="text"
+                placeholder="e.g. +249906677515"
+                value={supportPhoneEdit}
+                onChange={(e) => setSupportPhoneEdit(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+
+            {/* Unified Save Button */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+              <button
+                onClick={handleSaveGatewayDetails}
+                disabled={!hasChanges || isSavingGatewayDetails}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: (!hasChanges || isSavingGatewayDetails) ? 'var(--secondary)' : 'var(--primary)',
+                  color: (!hasChanges || isSavingGatewayDetails) ? 'var(--text-muted)' : '#fff',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: (!hasChanges || isSavingGatewayDetails) ? 'default' : 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  height: '38px',
+                  borderStyle: 'solid',
+                  borderWidth: (!hasChanges || isSavingGatewayDetails) ? '1px' : '0px',
+                  borderColor: 'var(--glass-border)'
+                }}
+              >
+                {isSavingGatewayDetails ? 'Saving...' : 'Save Changes'}
+              </button>
             </div>
           </div>
         </div>
