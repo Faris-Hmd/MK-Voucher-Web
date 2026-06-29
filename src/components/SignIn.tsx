@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { LogIn } from 'lucide-react';
+import { Ticket } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
 import { signInWithPopup } from 'firebase/auth';
 
@@ -100,7 +100,7 @@ export default function SignIn({ onSuccess }: SignInProps) {
           marginBottom: '24px',
           boxShadow: '0 8px 16px -4px rgba(var(--primary-rgb), 0.3)'
         }}>
-          <LogIn size={32} color="#fff" />
+          <Ticket size={32} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
         </div>
 
         {/* Title */}
@@ -111,7 +111,7 @@ export default function SignIn({ onSuccess }: SignInProps) {
           margin: '0 0 8px',
           letterSpacing: '-0.5px'
         }}>
-          MK Manager
+          MIKMAN
         </h1>
         
         {/* Subtitle */}

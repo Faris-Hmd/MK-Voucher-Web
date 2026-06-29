@@ -396,246 +396,237 @@ export default function ProfilesPage() {
                   <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Validity Duration</label>
                   <div style={{ display: 'flex', gap: '10px' }}>
                     {/* Days Custom Dropdown */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', position: 'relative' }}>
-                      <button
-                        type="button"
-                        className={`custom-select-trigger ${isDaysDropdownOpen ? 'open' : ''}`}
-                        onClick={() => {
-                          setIsDaysDropdownOpen(!isDaysDropdownOpen);
-                          setIsHoursDropdownOpen(false);
-                          setIsMinutesDropdownOpen(false);
-                        }}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          borderRadius: '8px',
-                          backgroundColor: 'var(--card-bg)',
-                          border: '1px solid var(--glass-border)',
-                          padding: '0 10px',
-                          fontSize: '13px',
-                          color: 'var(--foreground)',
-                          outline: 'none',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <span style={{ fontWeight: '600' }}>{days}</span>
-                        <ChevronDown size={14} style={{ transform: isDaysDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
-                      </button>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Days</span>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ position: 'relative', width: '100%' }}>
+                        <button
+                          type="button"
+                          className={`custom-select-trigger ${isDaysDropdownOpen ? 'open' : ''}`}
+                          onClick={() => {
+                            setIsDaysDropdownOpen(!isDaysDropdownOpen);
+                            setIsHoursDropdownOpen(false);
+                            setIsMinutesDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--card-bg)',
+                            border: '1px solid var(--glass-border)',
+                            padding: '0 10px',
+                            fontSize: '13px',
+                            color: 'var(--foreground)',
+                            outline: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <span style={{ fontWeight: '600' }}>{days}</span>
+                          <ChevronDown size={14} style={{ transform: isDaysDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
+                        </button>
 
-                      {isDaysDropdownOpen && (
-                        <>
-                          <div
-                            style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
-                            onClick={() => setIsDaysDropdownOpen(false)}
-                          />
-                          <div
-                            className="custom-select-options"
-                            style={{
-                              position: 'absolute',
-                              bottom: 'calc(100% + 4px)',
-                              left: 0,
-                              right: 0,
-                              zIndex: 1200,
-                              maxHeight: '150px',
-                              overflowY: 'auto'
-                            }}
-                          >
-                            {['0', '1', '7', '30', '45', '60', '90'].map(d => {
-                              const isSelected = d === days;
-                              return (
-                                <button
-                                  key={d}
-                                  type="button"
-                                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
-                                  onClick={() => {
-                                    setDays(d);
-                                    setIsDaysDropdownOpen(false);
-                                  }}
-                                  style={{
-                                    width: '100%',
-                                    display: 'flex',
-                                    justifyContent: 'center',
-                                    padding: '8px 10px',
-                                    border: 'none',
-                                    background: 'none',
-                                    cursor: 'pointer',
-                                    fontSize: '13px',
-                                    fontWeight: '600'
-                                  }}
-                                >
-                                  {d}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
+                        {isDaysDropdownOpen && (
+                          <>
+                            <div
+                              style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
+                              onClick={() => setIsDaysDropdownOpen(false)}
+                            />
+                            <div
+                              className="custom-select-options"
+                              style={{
+                                zIndex: 1200,
+                                maxHeight: '150px'
+                              }}
+                            >
+                              {['0', '1', '7', '30', '45', '60', '90'].map(d => {
+                                const isSelected = d === days;
+                                return (
+                                  <button
+                                    key={d}
+                                    type="button"
+                                    className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                                    onClick={() => {
+                                      setDays(d);
+                                      setIsDaysDropdownOpen(false);
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      display: 'flex',
+                                      justifyContent: 'center',
+                                      padding: '8px 10px',
+                                      border: 'none',
+                                      background: 'none',
+                                      cursor: 'pointer',
+                                      fontSize: '13px',
+                                      fontWeight: '600'
+                                    }}
+                                  >
+                                    {d}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Days</span>
                     </div>
 
                     {/* Hours Custom Dropdown */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', position: 'relative' }}>
-                      <button
-                        type="button"
-                        className={`custom-select-trigger ${isHoursDropdownOpen ? 'open' : ''}`}
-                        onClick={() => {
-                          setIsHoursDropdownOpen(!isHoursDropdownOpen);
-                          setIsDaysDropdownOpen(false);
-                          setIsMinutesDropdownOpen(false);
-                        }}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          borderRadius: '8px',
-                          backgroundColor: 'var(--card-bg)',
-                          border: '1px solid var(--glass-border)',
-                          padding: '0 10px',
-                          fontSize: '13px',
-                          color: 'var(--foreground)',
-                          outline: 'none',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <span style={{ fontWeight: '600' }}>{hours}</span>
-                        <ChevronDown size={14} style={{ transform: isHoursDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
-                      </button>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Hours</span>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ position: 'relative', width: '100%' }}>
+                        <button
+                          type="button"
+                          className={`custom-select-trigger ${isHoursDropdownOpen ? 'open' : ''}`}
+                          onClick={() => {
+                            setIsHoursDropdownOpen(!isHoursDropdownOpen);
+                            setIsDaysDropdownOpen(false);
+                            setIsMinutesDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--card-bg)',
+                            border: '1px solid var(--glass-border)',
+                            padding: '0 10px',
+                            fontSize: '13px',
+                            color: 'var(--foreground)',
+                            outline: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <span style={{ fontWeight: '600' }}>{hours}</span>
+                          <ChevronDown size={14} style={{ transform: isHoursDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
+                        </button>
 
-                      {isHoursDropdownOpen && (
-                        <>
-                          <div
-                            style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
-                            onClick={() => setIsHoursDropdownOpen(false)}
-                          />
-                          <div
-                            className="custom-select-options"
-                            style={{
-                              position: 'absolute',
-                              bottom: 'calc(100% + 4px)',
-                              left: 0,
-                              right: 0,
-                              zIndex: 1200,
-                              maxHeight: '150px',
-                              overflowY: 'auto'
-                            }}
-                          >
-                            {Array.from({ length: 25 }, (_, i) => String(i)).map(h => {
-                              const isSelected = h === hours;
-                              return (
-                                <button
-                                  key={h}
-                                  type="button"
-                                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
-                                  onClick={() => {
-                                    setHours(h);
-                                    setIsHoursDropdownOpen(false);
-                                  }}
-                                  style={{
-                                    width: '100%',
-                                    display: 'flex',
-                                    justifyContent: 'center',
-                                    padding: '8px 10px',
-                                    border: 'none',
-                                    background: 'none',
-                                    cursor: 'pointer',
-                                    fontSize: '13px',
-                                    fontWeight: '600'
-                                  }}
-                                >
-                                  {h}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
+                        {isHoursDropdownOpen && (
+                          <>
+                            <div
+                              style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
+                              onClick={() => setIsHoursDropdownOpen(false)}
+                            />
+                            <div
+                              className="custom-select-options"
+                              style={{
+                                zIndex: 1200,
+                                maxHeight: '150px'
+                              }}
+                            >
+                              {Array.from({ length: 25 }, (_, i) => String(i)).map(h => {
+                                const isSelected = h === hours;
+                                return (
+                                  <button
+                                    key={h}
+                                    type="button"
+                                    className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                                    onClick={() => {
+                                      setHours(h);
+                                      setIsHoursDropdownOpen(false);
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      display: 'flex',
+                                      justifyContent: 'center',
+                                      padding: '8px 10px',
+                                      border: 'none',
+                                      background: 'none',
+                                      cursor: 'pointer',
+                                      fontSize: '13px',
+                                      fontWeight: '600'
+                                    }}
+                                  >
+                                    {h}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Hours</span>
                     </div>
 
                     {/* Minutes Custom Dropdown */}
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px', position: 'relative' }}>
-                      <button
-                        type="button"
-                        className={`custom-select-trigger ${isMinutesDropdownOpen ? 'open' : ''}`}
-                        onClick={() => {
-                          setIsMinutesDropdownOpen(!isMinutesDropdownOpen);
-                          setIsDaysDropdownOpen(false);
-                          setIsHoursDropdownOpen(false);
-                        }}
-                        style={{
-                          width: '100%',
-                          height: '38px',
-                          borderRadius: '8px',
-                          backgroundColor: 'var(--card-bg)',
-                          border: '1px solid var(--glass-border)',
-                          padding: '0 10px',
-                          fontSize: '13px',
-                          color: 'var(--foreground)',
-                          outline: 'none',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between'
-                        }}
-                      >
-                        <span style={{ fontWeight: '600' }}>{minutes}</span>
-                        <ChevronDown size={14} style={{ transform: isMinutesDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
-                      </button>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Minutes</span>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                      <div style={{ position: 'relative', width: '100%' }}>
+                        <button
+                          type="button"
+                          className={`custom-select-trigger ${isMinutesDropdownOpen ? 'open' : ''}`}
+                          onClick={() => {
+                            setIsMinutesDropdownOpen(!isMinutesDropdownOpen);
+                            setIsDaysDropdownOpen(false);
+                            setIsHoursDropdownOpen(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            height: '38px',
+                            borderRadius: '8px',
+                            backgroundColor: 'var(--card-bg)',
+                            border: '1px solid var(--glass-border)',
+                            padding: '0 10px',
+                            fontSize: '13px',
+                            color: 'var(--foreground)',
+                            outline: 'none',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between'
+                          }}
+                        >
+                          <span style={{ fontWeight: '600' }}>{minutes}</span>
+                          <ChevronDown size={14} style={{ transform: isMinutesDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', color: 'var(--text-muted)' }} />
+                        </button>
 
-                      {isMinutesDropdownOpen && (
-                        <>
-                          <div
-                            style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
-                            onClick={() => setIsMinutesDropdownOpen(false)}
-                          />
-                          <div
-                            className="custom-select-options"
-                            style={{
-                              position: 'absolute',
-                              bottom: 'calc(100% + 4px)',
-                              left: 0,
-                              right: 0,
-                              zIndex: 1200,
-                              maxHeight: '150px',
-                              overflowY: 'auto'
-                            }}
-                          >
-                            {['0', '10', '20', '30', '40', '50'].map(m => {
-                              const isSelected = m === minutes;
-                              return (
-                                <button
-                                  key={m}
-                                  type="button"
-                                  className={`custom-select-option ${isSelected ? 'selected' : ''}`}
-                                  onClick={() => {
-                                    setMinutes(m);
-                                    setIsMinutesDropdownOpen(false);
-                                  }}
-                                  style={{
-                                    width: '100%',
-                                    display: 'flex',
-                                    justifyContent: 'center',
-                                    padding: '8px 10px',
-                                    border: 'none',
-                                    background: 'none',
-                                    cursor: 'pointer',
-                                    fontSize: '13px',
-                                    fontWeight: '600'
-                                  }}
-                                >
-                                  {m}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
+                        {isMinutesDropdownOpen && (
+                          <>
+                            <div
+                              style={{ position: 'fixed', inset: 0, zIndex: 1100 }}
+                              onClick={() => setIsMinutesDropdownOpen(false)}
+                            />
+                            <div
+                              className="custom-select-options"
+                              style={{
+                                zIndex: 1200,
+                                maxHeight: '150px'
+                              }}
+                            >
+                              {['0', '10', '20', '30', '40', '50'].map(m => {
+                                const isSelected = m === minutes;
+                                return (
+                                  <button
+                                    key={m}
+                                    type="button"
+                                    className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                                    onClick={() => {
+                                      setMinutes(m);
+                                      setIsMinutesDropdownOpen(false);
+                                    }}
+                                    style={{
+                                      width: '100%',
+                                      display: 'flex',
+                                      justifyContent: 'center',
+                                      padding: '8px 10px',
+                                      border: 'none',
+                                      background: 'none',
+                                      cursor: 'pointer',
+                                      fontSize: '13px',
+                                      fontWeight: '600'
+                                    }}
+                                  >
+                                    {m}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Minutes</span>
                     </div>
                   </div>
                 </div>

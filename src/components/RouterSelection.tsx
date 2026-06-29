@@ -5,11 +5,12 @@ import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
 import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, generateCloudScriptAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
+import { auth } from '@/lib/firebase';
 
 import {
   Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
   ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
-  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw
+  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings
 } from 'lucide-react';
 
 interface RouterSelectionProps {
@@ -118,6 +119,20 @@ export default function RouterSelection({
     }
   };
 
+  const handleGoToSettings = async (router: RouterConfig, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setConnectingRouterId(router.id || null);
+    setIsLoading(true);
+    const success = await onConnectRouter(router, router.useVpn !== false);
+    setIsLoading(false);
+    setConnectingRouterId(null);
+    if (success) {
+      nextRouter.push('/settings');
+    } else {
+      showAlert('Connection Failed', 'Failed to connect to router. Check your network or credentials.', 'error');
+    }
+  };
+
   const handleOpenAdd = () => {
     setEditingRouterId(null);
     setDeviceName('');
@@ -126,7 +141,7 @@ export default function RouterSelection({
     setRouterModel('hap-ax2');
     setUser('admin');
     setPass('');
-    setOwnersList('');
+    setOwnersList(auth.currentUser?.email || '');
     setCurrentView('add');
   };
 
@@ -207,6 +222,11 @@ export default function RouterSelection({
     setZeroTouchStatus('Step 1/2: Submitting router configuration to VPS...');
     try {
       const routerId = editingRouterId || `cloud_${Date.now()}`;
+      const ownersArray = ownersList
+        .split(',')
+        .map(e => e.trim())
+        .filter(Boolean);
+
       const routerData = {
         id: routerId,
         name: deviceName || 'New Router',
@@ -215,6 +235,7 @@ export default function RouterSelection({
         password: pass,
         model: routerModel,
         wifiName: wifiName,
+        owners: ownersArray,
       };
 
       setZeroTouchStatus('Step 2/2: Registering and configuring WireGuard on router...');
@@ -239,6 +260,11 @@ export default function RouterSelection({
     setIsLoading(true);
     try {
       const routerId = editingRouterId || `cloud_${Date.now()}`;
+      const ownersArray = ownersList
+        .split(',')
+        .map(e => e.trim())
+        .filter(Boolean);
+
       const data = await generateCloudScriptAPI({
         id: routerId,
         name: deviceName || 'New Router',
@@ -246,6 +272,7 @@ export default function RouterSelection({
         wifiName: wifiName,
         user: user,
         pass: pass,
+        owners: ownersArray,
       });
       if (data) {
         setGeneratedScript(data.script);
@@ -515,7 +542,7 @@ export default function RouterSelection({
                                 flexDirection: 'column'
                               }}>
                                 <button
-                                  onClick={(e) => { setActiveDropdownId(null); handleOpenEdit(router, e); }}
+                                  onClick={(e) => { setActiveDropdownId(null); handleGoToSettings(router, e); }}
                                   style={{
                                     display: 'flex',
                                     alignItems: 'center',
@@ -534,8 +561,8 @@ export default function RouterSelection({
                                     width: '100%'
                                   }}
                                 >
-                                  <Edit3 size={14} color="var(--foreground)" />
-                                  <span>Edit</span>
+                                  <Settings size={14} color="var(--foreground)" />
+                                  <span>Settings</span>
                                 </button>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setActiveDropdownId(null); handleDeleteRouter(router.id!, e); }}
@@ -676,6 +703,11 @@ export default function RouterSelection({
                 placeholder="e.g. Living Room AP"
                 value={deviceName}
                 onChange={e => setDeviceName(e.target.value)}
+                disabled={currentView === 'edit'}
+                style={{
+                  opacity: currentView === 'edit' ? 0.6 : 1,
+                  cursor: currentView === 'edit' ? 'not-allowed' : 'text'
+                }}
               />
             </div>
 
@@ -689,6 +721,11 @@ export default function RouterSelection({
                     placeholder="e.g. 192.168.88.1"
                     value={ip}
                     onChange={e => setIp(e.target.value)}
+                    disabled={currentView === 'edit'}
+                    style={{
+                      opacity: currentView === 'edit' ? 0.6 : 1,
+                      cursor: currentView === 'edit' ? 'not-allowed' : 'text'
+                    }}
                   />
                 </div>
                 <div>
@@ -699,6 +736,11 @@ export default function RouterSelection({
                     placeholder="e.g. Mikrotik WIFI"
                     value={wifiName}
                     onChange={e => setWifiName(e.target.value)}
+                    disabled={currentView === 'edit'}
+                    style={{
+                      opacity: currentView === 'edit' ? 0.6 : 1,
+                      cursor: currentView === 'edit' ? 'not-allowed' : 'text'
+                    }}
                   />
                 </div>
               </div>
@@ -711,6 +753,11 @@ export default function RouterSelection({
                   placeholder="e.g. Mikrotik WIFI"
                   value={wifiName}
                   onChange={e => setWifiName(e.target.value)}
+                  disabled={currentView === 'edit'}
+                  style={{
+                    opacity: currentView === 'edit' ? 0.6 : 1,
+                    cursor: currentView === 'edit' ? 'not-allowed' : 'text'
+                  }}
                 />
               </div>
             )}
@@ -731,8 +778,15 @@ export default function RouterSelection({
                       fontSize: '11px',
                       fontWeight: '600',
                       textAlign: 'center',
+                      cursor: currentView === 'edit' ? 'not-allowed' : 'pointer',
+                      opacity: currentView === 'edit' && routerModel !== model ? 0.5 : 1
                     }}
-                    onClick={() => setRouterModel(model)}
+                    onClick={() => {
+                      if (currentView !== 'edit') {
+                        setRouterModel(model);
+                      }
+                    }}
+                    disabled={currentView === 'edit'}
                   >
                     {model === 'other'
                       ? 'Other'
@@ -786,7 +840,12 @@ export default function RouterSelection({
                 placeholder="e.g. owner1@example.com, owner2@example.com"
                 value={ownersList}
                 onChange={e => setOwnersList(e.target.value)}
-                style={{ width: '100%' }}
+                disabled={currentView === 'edit'}
+                style={{
+                  width: '100%',
+                  opacity: currentView === 'edit' ? 0.6 : 1,
+                  cursor: currentView === 'edit' ? 'not-allowed' : 'text'
+                }}
               />
             </div>
 

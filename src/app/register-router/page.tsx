@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, Cpu, ShieldCheck, AlertTriangle, Copy, Check, Terminal } from 'lucide-react';
 import { generateCloudScriptAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
+import { auth } from '@/lib/firebase';
 
 
 export default function RegisterRouterPage() {
@@ -19,6 +20,13 @@ export default function RegisterRouterPage() {
   const [pass, setPass] = useState('');
   const [supportName, setSupportName] = useState('');
   const [supportPhone, setSupportPhone] = useState('');
+  const [ownersList, setOwnersList] = useState('');
+
+  useEffect(() => {
+    if (auth.currentUser?.email && !ownersList) {
+      setOwnersList(auth.currentUser.email);
+    }
+  }, [auth.currentUser?.email]);
 
   // Script display state
   const [generatedScript, setGeneratedScript] = useState('');
@@ -36,6 +44,10 @@ export default function RegisterRouterPage() {
     setIsLoading(true);
     try {
       const routerId = `cloud_${Date.now()}`;
+      const ownersArray = ownersList
+        .split(',')
+        .map(e => e.trim())
+        .filter(Boolean);
 
       const data = await generateCloudScriptAPI({
         id: routerId,
@@ -46,6 +58,7 @@ export default function RegisterRouterPage() {
         pass: pass,
         supportName: supportName || '',
         supportPhone: supportPhone || '',
+        owners: ownersArray,
       });
       if (data && data.script) {
         setGeneratedScript(data.script);
@@ -225,6 +238,18 @@ export default function RegisterRouterPage() {
               </button>
             ))}
           </div>
+        </div>
+
+        <div>
+          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Authorized Owners (comma-separated emails)</label>
+          <input
+            type="text"
+            className="input-field"
+            placeholder="e.g. owner1@example.com, owner2@example.com"
+            value={ownersList}
+            onChange={e => setOwnersList(e.target.value)}
+            style={{ width: '100%' }}
+          />
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

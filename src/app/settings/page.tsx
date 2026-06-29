@@ -5,7 +5,8 @@ import { provisionRestOfConfigAPI, updateRouterProfileAPI } from '@/api';
 import { 
   Rocket, Moon, Sun, Server, Globe, 
   Settings, Check, AlertTriangle, ShieldCheck, X,
-  Wifi, Shield, Folder, Network, ArrowLeft
+  Wifi, Shield, Folder, Network, ArrowLeft, ChevronDown,
+  Key, Users, Phone
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -37,6 +38,11 @@ export default function SettingsPage() {
   const [deviceNameEdit, setDeviceNameEdit] = useState('');
   const [supportNameEdit, setSupportNameEdit] = useState('');
   const [supportPhoneEdit, setSupportPhoneEdit] = useState('');
+  const [routerModelEdit, setRouterModelEdit] = useState<'hap-ax2' | 'hap-ax3' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
+  const [ownersEdit, setOwnersEdit] = useState<string[]>([]);
+  const [userEdit, setUserEdit] = useState('');
+  const [passEdit, setPassEdit] = useState('');
+  const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isSavingGatewayDetails, setIsSavingGatewayDetails] = useState(false);
   const [provisionOptions, setProvisionOptions] = useState<string[]>([
     'bridge_dhcp',
@@ -74,6 +80,28 @@ export default function SettingsPage() {
           }
           if (parsed && parsed.supportPhone) {
             setSupportPhoneEdit(parsed.supportPhone);
+          }
+          if (parsed && parsed.model) {
+            setRouterModelEdit(parsed.model);
+          } else {
+            setRouterModelEdit('other');
+          }
+          if (parsed && parsed.owners) {
+            setOwnersEdit(parsed.owners);
+          } else if (parsed && parsed.owner) {
+            setOwnersEdit([parsed.owner]);
+          } else {
+            setOwnersEdit([]);
+          }
+          if (parsed && parsed.user) {
+            setUserEdit(parsed.user);
+          } else {
+            setUserEdit('admin');
+          }
+          if (parsed && parsed.pass) {
+            setPassEdit(parsed.pass);
+          } else {
+            setPassEdit('');
           }
         } catch (e) {}
       }
@@ -140,11 +168,16 @@ export default function SettingsPage() {
 
     setIsSavingGatewayDetails(true);
     try {
+      const parsedOwners = ownersEdit.map(e => e.trim()).filter(Boolean);
       const res = await updateRouterProfileAPI(activeRouter.id, {
         name: deviceNameEdit,
         wifiName: wifiNameEdit,
         supportName: supportNameEdit,
-        supportPhone: supportPhoneEdit
+        supportPhone: supportPhoneEdit,
+        model: routerModelEdit,
+        owners: parsedOwners,
+        user: userEdit.trim(),
+        pass: passEdit,
       });
       if (res.success) {
         showAlert('Details Saved', 'Gateway details updated successfully in the server profile. Note that to apply Wi-Fi and support changes to the router hardware, you should run the provision tool.', 'success');
@@ -155,7 +188,11 @@ export default function SettingsPage() {
           name: deviceNameEdit,
           wifiName: wifiNameEdit,
           supportName: supportNameEdit,
-          supportPhone: supportPhoneEdit
+          supportPhone: supportPhoneEdit,
+          model: routerModelEdit,
+          owners: parsedOwners,
+          user: userEdit.trim(),
+          pass: passEdit,
         };
         setActiveRouter(updatedRouter);
         localStorage.setItem('@router_config', JSON.stringify(updatedRouter));
@@ -225,12 +262,21 @@ export default function SettingsPage() {
     }
   };
 
+  const activeOwners = activeRouter?.owners || (activeRouter?.owner ? [activeRouter.owner] : []);
+  const normalizedActiveOwners = activeOwners.map((e: string) => e.trim()).filter(Boolean).sort();
+  const normalizedCurrentOwners = ownersEdit.map((e: string) => e.trim()).filter(Boolean).sort();
+  const ownersChanged = JSON.stringify(normalizedActiveOwners) !== JSON.stringify(normalizedCurrentOwners);
+
   const hasChanges = 
     activeRouter && (
       deviceNameEdit !== (activeRouter.name || '') ||
       wifiNameEdit !== (activeRouter.wifiName || '') ||
       supportNameEdit !== (activeRouter.supportName || '') ||
-      supportPhoneEdit !== (activeRouter.supportPhone || '')
+      supportPhoneEdit !== (activeRouter.supportPhone || '') ||
+      routerModelEdit !== (activeRouter.model || 'other') ||
+      userEdit !== (activeRouter.user || 'admin') ||
+      passEdit !== (activeRouter.pass || '') ||
+      ownersChanged
     );
 
   if (showProvisionScreen) {
@@ -738,12 +784,11 @@ export default function SettingsPage() {
   }
 
   return (
-    <div style={{ padding: '24px 20px', maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div>
-        <h2 style={{ fontSize: '26px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Settings size={28} color="var(--primary)" /> Settings
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+        <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
+          System Settings
         </h2>
-        <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Configure gateway profile, support contact parameters, and cloud provisioning</p>
       </div>
 
       {/* On-Demand Provisioning Card (Rocket trigger) */}
@@ -772,10 +817,10 @@ export default function SettingsPage() {
             <Rocket size={24} className={isProvisioning ? "spinner" : ""} />
           </div>
           <div style={{ flex: 1 }}>
-            <h3 style={{ margin: '0 0 4px', fontSize: '17px', fontWeight: '700', color: 'var(--foreground)' }}>
+            <h3 style={{ margin: '0 0 4px', fontSize: '15px', fontWeight: '700', color: 'var(--foreground)' }}>
               On-Demand Cloud Setup
             </h3>
-            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+            <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
               Instantly provision your active MikroTik router with captive portal setups, custom user profiles, rate limit queues, and routing parameters via remote REST execution.
             </p>
           </div>
@@ -790,13 +835,14 @@ export default function SettingsPage() {
               className="btn-primary"
               style={{ 
                 backgroundColor: 'var(--accent)', 
-                padding: '10px 20px', 
+                padding: '8px 16px', 
                 borderRadius: '8px',
-                fontSize: '13px',
+                fontSize: '12px',
                 fontWeight: '600',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px'
+                gap: '8px',
+                height: '36px'
               }}
               disabled={isProvisioning || !activeRouter.isCloudManaged}
               onClick={handleTriggerProvisioning}
@@ -818,16 +864,14 @@ export default function SettingsPage() {
         )}
       </div>
 
-
-
-      {/* Router profile details card */}
-      {/* Router profile details card */}
+      {/* Section 1: Device & Wireless Setup Card */}
       {activeRouter && (
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Server size={18} color="var(--primary)" /> Connected Gateway Details
+            <Wifi size={18} color="var(--primary)" /> Device & Wireless Setup
           </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginTop: '8px' }}>
+          
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
             {/* Device Name Field */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Device Name</span>
@@ -871,8 +915,264 @@ export default function SettingsPage() {
                 }}
               />
             </div>
+          </div>
 
-            {/* Support Name Field */}
+          {/* Hardware Model */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Hardware Model</span>
+            <div className="custom-select-container" style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className={`custom-select-trigger ${isModelDropdownOpen ? 'open' : ''}`}
+                onClick={() => setIsModelDropdownOpen(!isModelDropdownOpen)}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: '100%',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  cursor: 'pointer',
+                  height: '40px'
+                }}
+              >
+                <span style={{ fontSize: '13px', fontWeight: '600' }}>
+                  {routerModelEdit === 'other'
+                    ? 'Other'
+                    : routerModelEdit === 'hap-lite'
+                      ? 'hAP Lite'
+                      : routerModelEdit === 'hap-ac2'
+                        ? 'hAP ac²'
+                        : routerModelEdit === 'hap-ax2'
+                          ? 'hAP ax²'
+                          : routerModelEdit === 'hap-ax3'
+                            ? 'hAP ax³'
+                            : routerModelEdit === 'hap-ac3'
+                              ? 'hAP ac³'
+                              : routerModelEdit === 'hap-ax-lite'
+                                ? 'hAP ax lite'
+                                : routerModelEdit === 'chr'
+                                  ? 'CHR'
+                                  : routerModelEdit.toUpperCase()}
+                </span>
+                <ChevronDown
+                  size={16}
+                  style={{
+                    transform: isModelDropdownOpen ? 'rotate(180deg)' : 'none',
+                    transition: 'transform 0.25s',
+                    color: 'var(--text-muted)',
+                  }}
+                />
+              </button>
+
+              {isModelDropdownOpen && (
+                <>
+                  <div
+                    style={{
+                      position: 'fixed',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      zIndex: 140,
+                      cursor: 'default',
+                    }}
+                    onClick={() => setIsModelDropdownOpen(false)}
+                  />
+                  <div className="custom-select-options" style={{ top: 'calc(100% + 4px)', borderRadius: '8px', zIndex: 150, width: '100%', boxSizing: 'border-box' }}>
+                    {(['hap-ax2', 'hap-ax3', 'l009', 'hap-lite', 'hap-ac2', 'hap-ac3', 'hap-ax-lite', 'chr', 'other'] as const).map(model => {
+                      const isSelected = routerModelEdit === model;
+                      return (
+                        <button
+                          key={model}
+                          type="button"
+                          className={`custom-select-option ${isSelected ? 'selected' : ''}`}
+                          onClick={() => {
+                            setRouterModelEdit(model);
+                            setIsModelDropdownOpen(false);
+                          }}
+                          style={{
+                            padding: '8px 10px',
+                            fontSize: '12px',
+                            borderRadius: '6px',
+                            textAlign: 'left',
+                            width: '100%',
+                            backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
+                            color: isSelected ? '#fff' : 'var(--foreground)',
+                            border: 'none',
+                            cursor: 'pointer',
+                            display: 'block'
+                          }}
+                        >
+                          {model === 'other'
+                            ? 'Other'
+                            : model === 'hap-lite'
+                              ? 'hAP Lite'
+                              : model === 'hap-ac2'
+                                ? 'hAP ac²'
+                                : model === 'hap-ax2'
+                                  ? 'hAP ax²'
+                                  : model === 'hap-ax3'
+                                    ? 'hAP ax³'
+                                    : model === 'hap-ac3'
+                                      ? 'hAP ac³'
+                                      : model === 'hap-ax-lite'
+                                        ? 'hAP ax lite'
+                                        : model === 'chr'
+                                          ? 'CHR'
+                                          : model.toUpperCase()}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Section 2: Security & Access Control Card */}
+      {activeRouter && (
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Shield size={18} color="var(--primary)" /> Security & Access Control
+          </h3>
+
+          {/* Admin Credentials */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Admin Username</span>
+              <input 
+                type="text"
+                placeholder="admin"
+                value={userEdit}
+                onChange={(e) => setUserEdit(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Admin Password</span>
+              <input 
+                type="password"
+                placeholder="Enter Admin Password"
+                value={passEdit}
+                onChange={(e) => setPassEdit(e.target.value)}
+                style={{
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  outline: 'none',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Authorized Owners Field */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
+              <Users size={15} color="var(--primary)" />
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Authorized Owners</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {ownersEdit.map((owner, index) => (
+                <div key={index} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input 
+                    type="email"
+                    placeholder="e.g. owner@example.com"
+                    value={owner}
+                    onChange={(e) => {
+                      const newOwners = [...ownersEdit];
+                      newOwners[index] = e.target.value;
+                      setOwnersEdit(newOwners);
+                    }}
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid var(--glass-border)',
+                      backgroundColor: 'var(--secondary)',
+                      color: 'var(--foreground)',
+                      fontSize: '13px',
+                      outline: 'none',
+                      flex: 1,
+                      boxSizing: 'border-box'
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newOwners = ownersEdit.filter((_, idx) => idx !== index);
+                      setOwnersEdit(newOwners);
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: '#ef4444',
+                      cursor: 'pointer',
+                      padding: '8px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: '6px',
+                      backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                      height: '38px',
+                      width: '38px',
+                      boxSizing: 'border-box'
+                    }}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              ))}
+              
+              <button
+                type="button"
+                onClick={() => setOwnersEdit([...ownersEdit, ''])}
+                className="btn-secondary"
+                style={{
+                  padding: '8px 12px',
+                  fontSize: '12px',
+                  borderRadius: '8px',
+                  width: 'fit-content',
+                  alignSelf: 'flex-start',
+                  marginTop: '2px',
+                  height: 'auto'
+                }}
+              >
+                + Add Owner Email
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Section 3: Support Parameters Card */}
+      {activeRouter && (
+        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Phone size={18} color="var(--primary)" /> Support Contact Parameters
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
+            {/* Support Contact Name */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Support Contact Name</span>
               <input 
@@ -894,7 +1194,7 @@ export default function SettingsPage() {
               />
             </div>
 
-            {/* Support Phone Field */}
+            {/* Support Phone Number */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Support Phone Number</span>
               <input 
@@ -915,111 +1215,119 @@ export default function SettingsPage() {
                 }}
               />
             </div>
+          </div>
+        </div>
+      )}
 
-            {/* Action Buttons */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', width: '100%', gap: '12px', flexWrap: 'wrap' }}>
+      {/* Actions Panel */}
+      {activeRouter && (
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', width: '100%', gap: '12px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => {
+              showConfirm(
+                'Reset to Defaults?',
+                'This will reset SSID, Support Name, and Phone to system-default values. You will need to save changes to commit them.',
+                () => {
+                  setWifiNameEdit('Abdo-Wifi');
+                  setSupportNameEdit('فارس حمد');
+                  setSupportPhoneEdit('+249966626693');
+                }
+              );
+            }}
+            disabled={isSavingGatewayDetails}
+            style={{
+              padding: '8px 14px',
+              borderRadius: '8px',
+              backgroundColor: 'transparent',
+              border: '1px solid var(--glass-border)',
+              color: 'var(--text-muted)',
+              fontSize: '12px',
+              fontWeight: '600',
+              cursor: 'pointer',
+              height: '38px',
+              transition: 'all 0.2s',
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+              e.currentTarget.style.color = '#ef4444';
+              e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.04)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.borderColor = 'var(--glass-border)';
+              e.currentTarget.style.color = 'var(--text-muted)';
+              e.currentTarget.style.backgroundColor = 'transparent';
+            }}
+          >
+            Reset to Defaults
+          </button>
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            {hasChanges && (
               <button
                 type="button"
                 onClick={() => {
-                  showConfirm(
-                    'Reset to Defaults?',
-                    'This will reset SSID, Support Name, and Phone to system-default values. You will need to save changes to commit them.',
-                    () => {
-                      setWifiNameEdit('Abdo-Wifi');
-                      setSupportNameEdit('فارس حمد');
-                      setSupportPhoneEdit('+249966626693');
-                    }
-                  );
+                  setDeviceNameEdit(activeRouter?.name || '');
+                  setWifiNameEdit(activeRouter?.wifiName || '');
+                  setSupportNameEdit(activeRouter?.supportName || '');
+                  setSupportPhoneEdit(activeRouter?.supportPhone || '');
+                  setRouterModelEdit(activeRouter?.model || 'other');
+                  setUserEdit(activeRouter?.user || 'admin');
+                  setPassEdit(activeRouter?.pass || '');
+                  const activeOwners = activeRouter?.owners || (activeRouter?.owner ? [activeRouter.owner] : []);
+                  setOwnersEdit(activeOwners);
                 }}
                 disabled={isSavingGatewayDetails}
                 style={{
-                  padding: '8px 14px',
+                  padding: '8px 16px',
                   borderRadius: '8px',
                   backgroundColor: 'transparent',
                   border: '1px solid var(--glass-border)',
                   color: 'var(--text-muted)',
-                  fontSize: '12px',
+                  fontSize: '13px',
                   fontWeight: '600',
                   cursor: 'pointer',
                   height: '38px',
-                  transition: 'all 0.2s',
+                  transition: 'all 0.2s'
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)';
-                  e.currentTarget.style.color = '#ef4444';
-                  e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.04)';
+                  e.currentTarget.style.backgroundColor = 'var(--secondary)';
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'var(--glass-border)';
-                  e.currentTarget.style.color = 'var(--text-muted)';
                   e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
-                Reset to Defaults
+                Discard
               </button>
+            )}
 
-              <div style={{ display: 'flex', gap: '8px' }}>
-                {hasChanges && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeviceNameEdit(activeRouter?.name || '');
-                      setWifiNameEdit(activeRouter?.wifiName || '');
-                      setSupportNameEdit(activeRouter?.supportName || '');
-                      setSupportPhoneEdit(activeRouter?.supportPhone || '');
-                    }}
-                    disabled={isSavingGatewayDetails}
-                    style={{
-                      padding: '8px 16px',
-                      borderRadius: '8px',
-                      backgroundColor: 'transparent',
-                      border: '1px solid var(--glass-border)',
-                      color: 'var(--text-muted)',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      height: '38px',
-                      transition: 'all 0.2s'
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.backgroundColor = 'var(--secondary)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.backgroundColor = 'transparent';
-                    }}
-                  >
-                    Discard
-                  </button>
-                )}
-
-                <button
-                  onClick={handleSaveGatewayDetails}
-                  disabled={!hasChanges || isSavingGatewayDetails}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: (!hasChanges || isSavingGatewayDetails) ? 'var(--secondary)' : 'var(--primary)',
-                    color: (!hasChanges || isSavingGatewayDetails) ? 'var(--text-muted)' : '#fff',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    cursor: (!hasChanges || isSavingGatewayDetails) ? 'default' : 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    height: '38px',
-                    borderStyle: 'solid',
-                    borderWidth: (!hasChanges || isSavingGatewayDetails) ? '1px' : '0px',
-                    borderColor: 'var(--glass-border)'
-                  }}
-                >
-                  {isSavingGatewayDetails ? 'Saving...' : 'Save Changes'}
-                </button>
-              </div>
-            </div>
+            <button
+              onClick={handleSaveGatewayDetails}
+              disabled={!hasChanges || isSavingGatewayDetails}
+              style={{
+                padding: '8px 16px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: (!hasChanges || isSavingGatewayDetails) ? 'var(--secondary)' : 'var(--primary)',
+                color: (!hasChanges || isSavingGatewayDetails) ? 'var(--text-muted)' : '#fff',
+                fontSize: '13px',
+                fontWeight: '600',
+                cursor: (!hasChanges || isSavingGatewayDetails) ? 'default' : 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                height: '38px',
+                borderStyle: 'solid',
+                borderWidth: (!hasChanges || isSavingGatewayDetails) ? '1px' : '0px',
+                borderColor: 'var(--glass-border)'
+              }}
+            >
+              {isSavingGatewayDetails ? 'Saving...' : 'Save Changes'}
+            </button>
           </div>
         </div>
       )}
+
 
 
 

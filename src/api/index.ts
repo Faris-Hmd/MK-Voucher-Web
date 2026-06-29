@@ -297,6 +297,7 @@ interface GenerateScriptParams {
   pass: string;
   supportName?: string;
   supportPhone?: string;
+  owners?: string[];
 }
 
 export const generateCloudScriptAPI = async (params: GenerateScriptParams): Promise<{ script: string; router: any }> => {
