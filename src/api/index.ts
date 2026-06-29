@@ -1,8 +1,16 @@
 import { loadConfig, RouterConfig } from '../store';
 
-export let SERVER_URL = 'https://2a02-4780-7-43e7--1.sslip.io';
+const isServer = typeof window === 'undefined';
+export let SERVER_URL = isServer 
+  ? 'https://2a02-4780-7-43e7--1.sslip.io'
+  : '';
+
 export const setServerUrl = (url: string) => {
-  SERVER_URL = url;
+  if (url === 'https://2a02-4780-7-43e7--1.sslip.io') {
+    SERVER_URL = isServer ? 'https://2a02-4780-7-43e7--1.sslip.io' : '';
+  } else {
+    SERVER_URL = url;
+  }
 };
 
 let firebaseIdToken: string | null = null;
@@ -243,7 +251,7 @@ export const provisionRestOfConfigAPI = async (routerId: string, wifiName?: stri
   });
 };
 
-export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string; supportName?: string; supportPhone?: string }): Promise<{ success: boolean; message: string }> => {
+export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string; supportName?: string; supportPhone?: string; owners?: string[] }): Promise<{ success: boolean; message: string }> => {
   return apiCall(`/routers/${id}`, {
     method: 'PUT',
     body: data
@@ -296,4 +304,13 @@ export const generateCloudScriptAPI = async (params: GenerateScriptParams): Prom
     method: 'POST',
     body: params
   });
+};
+
+export const fetchAllRoutersStatusAPI = async (): Promise<any[]> => {
+  try {
+    return await apiCall('/routers', { cache: 'no-store' });
+  } catch (e) {
+    console.error("Fetch all routers status error:", e);
+    return [];
+  }
 };

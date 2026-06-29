@@ -57,13 +57,76 @@ export default function BatchPage() {
   const batches = batchesData || [];
   const isLoading = !batchesData && !error;
 
+  const parseBatchDate = (comment: string | null | undefined): Date | null => {
+    if (!comment) return null;
+    const clean = comment.split(' | ')[0].trim();
+    
+    // Match date formats like YYYY-MM-DD HH:mm or YYYY/MM/DD HH:mm or ISO format
+    const dateRegex = /^(\d{4})[-/](\d{2})[-/](\d{2})(?:\s+(\d{2}):(\d{2}))?/;
+    const match = clean.match(dateRegex);
+    if (!match) {
+      if (/\d{4}/.test(clean)) {
+        const ts = Date.parse(clean);
+        if (!isNaN(ts)) {
+          return new Date(ts);
+        }
+      }
+      return null;
+    }
+    
+    const year = parseInt(match[1], 10);
+    const month = parseInt(match[2], 10) - 1; // JS months are 0-11
+    const day = parseInt(match[3], 10);
+    const hour = match[4] ? parseInt(match[4], 10) : 0;
+    const minute = match[5] ? parseInt(match[5], 10) : 0;
+    
+    const date = new Date(year, month, day, hour, minute);
+    if (isNaN(date.getTime())) {
+      return null;
+    }
+    return date;
+  };
+
   const formatBatchTime = (comment: string | null | undefined): string => {
     if (!comment) return 'Legacy Vouchers';
     if (comment.startsWith('profile:')) {
       return comment.replace('profile:', '');
     }
-    const clean = comment.split(' | ')[0];
-    return clean;
+    const dateObj = parseBatchDate(comment);
+    if (!dateObj) {
+      return comment.split(' | ')[0];
+    }
+
+    const year = dateObj.getFullYear();
+    const month = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const day = String(dateObj.getDate()).padStart(2, '0');
+    const hours = String(dateObj.getHours()).padStart(2, '0');
+    const minutes = String(dateObj.getMinutes()).padStart(2, '0');
+    return `${year}-${month}-${day} ${hours}:${minutes}`;
+  };
+
+  const getBatchElapsed = (comment: string | null | undefined): string | null => {
+    const dateObj = parseBatchDate(comment);
+    if (!dateObj) return null;
+
+    const now = new Date();
+    const diffMs = now.getTime() - dateObj.getTime();
+    
+    if (diffMs < 0) {
+      return 'just now';
+    }
+
+    const diffMins = Math.floor(diffMs / (1000 * 60));
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffDays > 0) {
+      return `created since ${diffDays} day${diffDays !== 1 ? 's' : ''}`;
+    } else if (diffHours > 0) {
+      return `created since ${diffHours} hour${diffHours !== 1 ? 's' : ''}`;
+    } else {
+      return `created since ${Math.max(1, diffMins)} min${diffMins !== 1 ? 's' : ''}`;
+    }
   };
 
   const handleDeleteGroup = async (prof: string, userNames: string[]) => {
@@ -177,10 +240,23 @@ export default function BatchPage() {
                 <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>
                   {selectedBatch.isProfileGroup ? 'Voucher Profile' : 'Batch Generated Time'}
                 </span>
-                <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                <div style={{ display: 'flex', gap: '6px', marginTop: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(var(--primary-rgb), 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
                     {selectedBatch.isProfileGroup ? selectedBatch.profile : formatBatchTime(selectedBatch.comment)}
                   </span>
+                  {!selectedBatch.isProfileGroup && getBatchElapsed(selectedBatch.comment) && (
+                    <span style={{ 
+                      padding: '4px 8px', 
+                      borderRadius: '8px', 
+                      backgroundColor: 'rgba(59, 116, 214, 0.12)', 
+                      color: 'var(--primary)', 
+                      fontSize: '11px', 
+                      fontWeight: '700',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      {getBatchElapsed(selectedBatch.comment)}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -571,6 +647,19 @@ export default function BatchPage() {
                 <span className="badge-active-voucher" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
                   {batch.activeCount || 0} active
                 </span>
+                {!batch.isProfileGroup && getBatchElapsed(batch.comment) && (
+                  <span style={{ 
+                    fontSize: '9px', 
+                    fontWeight: '700', 
+                    backgroundColor: 'rgba(59, 116, 214, 0.12)', 
+                    color: 'var(--primary)', 
+                    padding: '2px 6px', 
+                    borderRadius: '4px',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    {getBatchElapsed(batch.comment)}
+                  </span>
+                )}
               </div>
             </div>
 

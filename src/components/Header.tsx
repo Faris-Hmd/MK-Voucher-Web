@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from 'next/navigation';
-import { Ticket, ArrowRightLeft, Settings, Router, Menu, Cpu, Activity, Clock, Thermometer } from 'lucide-react';
+import { Ticket, LayoutDashboard, ArrowRightLeft, Settings, Router, Menu, Cpu, Activity, Clock, Thermometer } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { User } from 'firebase/auth';
 import { formatUptimeAPI } from '@/api';
@@ -19,17 +19,18 @@ interface HeaderProps {
 }
 
 const TAB_TITLES: Record<string, string> = {
+  '/': 'Dashboard',
   '/vouchers': 'Vouchers',
   '/profiles': 'Profiles',
   '/batch': 'Batch & Print',
   '/users': 'Users',
   '/aps': 'Devices',
-  '/settings': 'Provision',
+  '/settings': 'Settings',
 };
 
 export default function Header({ activeRouter, isConnected, resources, health, onDisconnect, user, onProfileClick, onMenuToggle, isMobileMenuOpen }: HeaderProps) {
   const pathname = usePathname();
-  const title = TAB_TITLES[pathname] || (pathname === '/' ? 'Vouchers' : 'App');
+  const title = TAB_TITLES[pathname] || 'App';
 
   const getTemperature = () => {
     if (!health) return null;
@@ -71,10 +72,23 @@ export default function Header({ activeRouter, isConnected, resources, health, o
 
             <div 
               className="mobile-nav"
+              onClick={onDisconnect}
+              title="Go to Router Selection"
               style={{ 
                 display: 'flex', 
                 alignItems: 'center', 
-                gap: '10px'
+                gap: '10px',
+                cursor: 'pointer',
+                borderRadius: '8px',
+                padding: '4px 8px',
+                marginLeft: '-8px',
+                transition: 'background-color 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--secondary)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
               <div style={{

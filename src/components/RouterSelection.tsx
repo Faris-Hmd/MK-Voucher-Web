@@ -9,7 +9,7 @@ import { useModal } from '@/context/ModalContext';
 import {
   Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
   ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
-  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2
+  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw
 } from 'lucide-react';
 
 interface RouterSelectionProps {
@@ -48,6 +48,21 @@ export default function RouterSelection({
   const [copied, setCopied] = useState(false);
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
   const [connectingRouterId, setConnectingRouterId] = useState<string | null>(null);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [ownersList, setOwnersList] = useState('');
+
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      const fresh = await fetchRouterProfilesAPI();
+      onUpdateSavedRouters(fresh || []);
+    } catch (err: any) {
+      console.error(err);
+      showAlert('Refresh Failed', `Failed to load router profiles: ${err.message}`, 'error');
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const editingRouter = savedRouters.find(r => r.id === editingRouterId);
   const isCloudRouter = editingRouter ? (editingRouter.isCloudManaged || editingRouter.useVpn) : false;
@@ -111,6 +126,7 @@ export default function RouterSelection({
     setRouterModel('hap-ax2');
     setUser('admin');
     setPass('');
+    setOwnersList('');
     setCurrentView('add');
   };
 
@@ -123,6 +139,7 @@ export default function RouterSelection({
     setRouterModel((router.model as any) || 'other');
     setUser(router.user || 'admin');
     setPass(router.pass || '');
+    setOwnersList(router.owners ? router.owners.join(', ') : (router.owner || ''));
     setCurrentView('edit');
   };
 
@@ -164,6 +181,7 @@ export default function RouterSelection({
         user: user,
         pass: pass,
         model: routerModel,
+        owners: ownersList.split(',').map(e => e.trim()).filter(Boolean),
       });
       const fresh = await fetchRouterProfilesAPI();
       onUpdateSavedRouters(fresh || []);
@@ -259,33 +277,57 @@ export default function RouterSelection({
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
             <div>
-              <h2 className="page-title">Active Gateways</h2>
-              <p className="page-subtitle">Manage Cloud Routers</p>
+              <h2 className="page-title">Dashboard</h2>
+              <p className="page-subtitle">Select a Gateway to Connect</p>
             </div>
-            <button
-              onClick={() => nextRouter.push('/register-router')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: 'var(--primary)',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '8px',
-                padding: '8px 14px',
-                fontSize: '12.5px',
-                fontWeight: '700',
-                cursor: 'pointer',
-                transition: 'opacity 0.2s',
-                height: '36px',
-                boxSizing: 'border-box'
-              }}
-              onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
-              onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
-            >
-              <Plus size={16} />
-              <span>Add Router</span>
-            </button>
+            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <button
+                onClick={handleRefresh}
+                disabled={isRefreshing || isLoading}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: 'var(--secondary)',
+                  border: '1px solid var(--glass-border)',
+                  color: 'var(--foreground)',
+                  borderRadius: '8px',
+                  width: '36px',
+                  height: '36px',
+                  cursor: 'pointer',
+                  boxSizing: 'border-box',
+                  transition: 'background-color 0.2s',
+                }}
+                title="Refresh Gateways"
+              >
+                <RefreshCw size={16} className={isRefreshing ? "spinner" : ""} />
+              </button>
+
+              <button
+                onClick={() => nextRouter.push('/register-router')}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  backgroundColor: 'var(--primary)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: '8px',
+                  padding: '8px 14px',
+                  fontSize: '12.5px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  transition: 'opacity 0.2s',
+                  height: '36px',
+                  boxSizing: 'border-box'
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
+                onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+              >
+                <Plus size={16} />
+                <span>Add Router</span>
+              </button>
+            </div>
           </div>
 
           {isLoading ? (
@@ -734,6 +776,18 @@ export default function RouterSelection({
                   onChange={e => setPass(e.target.value)}
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Authorized Owners (comma-separated emails)</label>
+              <input
+                type="text"
+                className="input-field"
+                placeholder="e.g. owner1@example.com, owner2@example.com"
+                value={ownersList}
+                onChange={e => setOwnersList(e.target.value)}
+                style={{ width: '100%' }}
+              />
             </div>
 
             {/* Quick Actions Panel */}

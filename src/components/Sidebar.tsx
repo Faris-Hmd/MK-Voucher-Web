@@ -3,11 +3,10 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, Router, Plus, ChevronDown, ChevronUp, LogOut, Network, Cpu, Clock, Thermometer } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
-import { formatUptimeAPI } from '@/api';
 
 interface SidebarProps {
   activeRouter: RouterConfig | null;
@@ -18,8 +17,6 @@ interface SidebarProps {
   toggleTheme: () => void;
   isRouterConnected: boolean;
   onDisconnect: () => void;
-  resources?: any;
-  health?: any;
   user?: any;
   isMobile?: boolean;
   onClose?: () => void;
@@ -35,8 +32,6 @@ export default function Sidebar({
   toggleTheme,
   isRouterConnected,
   onDisconnect,
-  resources,
-  health,
   user,
   isMobile = false,
   onClose,
@@ -46,17 +41,12 @@ export default function Sidebar({
   const nextRouter = useNextRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const [isTelemetryExpanded, setIsTelemetryExpanded] = useState(true);
 
   useEffect(() => {
     setMounted(true);
     if (typeof window !== 'undefined') {
       const stored = localStorage.getItem('@sidebar_collapsed');
       setIsCollapsed(stored === 'true');
-      const storedTelemetry = localStorage.getItem('@sidebar_telemetry_expanded');
-      if (storedTelemetry !== null) {
-        setIsTelemetryExpanded(storedTelemetry === 'true');
-      }
     }
   }, []);
 
@@ -68,13 +58,6 @@ export default function Sidebar({
     }
   };
 
-  const toggleTelemetry = () => {
-    const nextState = !isTelemetryExpanded;
-    setIsTelemetryExpanded(nextState);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('@sidebar_telemetry_expanded', String(nextState));
-    }
-  };
 
   const handleGatewaysClick = (e: React.MouseEvent) => {
     if (isRouterConnected) {
@@ -84,14 +67,7 @@ export default function Sidebar({
     }
   };
 
-  const getTemperature = () => {
-    if (!health) return null;
-    if (Array.isArray(health)) {
-      const t = health.find((i: any) => i.name === 'temperature' || i.name === 'cpu-temperature');
-      return t ? t.value : null;
-    }
-    return health.temperature || health['cpu-temperature'];
-  };
+
 
   if (!mounted && !isMobile) {
     return (
@@ -112,18 +88,12 @@ export default function Sidebar({
   // Global nav items (always visible)
   const globalItems = [
     { 
-      label: 'Routers', 
-      icon: Network, 
+      label: 'Dashboard', 
+      icon: LayoutDashboard, 
       href: '/',
       onClick: handleGatewaysClick,
       isActive: (pathname === '/' && !isRouterConnected)
     },
-    { 
-      label: 'Add Router', 
-      icon: Plus, 
-      href: '/register-router',
-      isActive: pathname === '/register-router'
-    }
   ];
 
   // Router-specific items (visible only when router connected)
@@ -133,7 +103,7 @@ export default function Sidebar({
     { href: '/batch', label: 'Batch & Print', icon: Layers },
     { href: '/users', label: 'Users', icon: Users },
     { href: '/aps', label: 'Devices', icon: Laptop },
-    { href: '/settings', label: 'Provision', icon: Settings },
+    { href: '/settings', label: 'Settings', icon: Settings },
   ];
 
   const SidebarContainer = isMobile ? 'div' : 'aside';
@@ -160,6 +130,14 @@ export default function Sidebar({
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%' }}>
         {/* Branding Header */}
         <div 
+          onClick={() => {
+            onDisconnect();
+            nextRouter.push('/');
+            if (isMobile && onClose) {
+              onClose();
+            }
+          }}
+          title="Go to Router Selection"
           style={{ 
             display: 'flex', 
             alignItems: 'center', 
@@ -175,7 +153,15 @@ export default function Sidebar({
             paddingRight: isMobile ? '16px' : '10px',
             borderBottom: '1px solid var(--glass-border)',
             marginBottom: isMobile ? '16px' : '10px',
-            width: isMobile ? 'calc(100% + 32px)' : 'calc(100% + 20px)'
+            width: isMobile ? 'calc(100% + 32px)' : 'calc(100% + 20px)',
+            cursor: 'pointer',
+            transition: 'background-color 0.2s',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.backgroundColor = 'var(--secondary)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.backgroundColor = 'transparent';
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
@@ -239,221 +225,6 @@ export default function Sidebar({
           </button>
         )}
 
-        {/* Connected Router Telemetry Card */}
-        {activeRouter && (
-          <div style={{
-            padding: collapsed ? '6px' : '14px',
-            borderRadius: '12px',
-            backgroundColor: 'var(--secondary)',
-            border: '1px solid var(--glass-border)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: collapsed ? 'center' : 'stretch',
-            gap: '12px',
-            boxSizing: 'border-box',
-            width: '100%',
-            marginBottom: '12px',
-            boxShadow: 'inset 0 1px 1px rgba(255, 255, 255, 0.03)'
-          }}>
-            {collapsed ? (
-              <div 
-                onClick={toggleCollapse}
-                style={{ position: 'relative', display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', cursor: 'pointer' }}
-                title="Expand Menu"
-              >
-                <Router size={18} color="var(--foreground)" />
-                <div style={{
-                  position: 'absolute',
-                  top: '-1px',
-                  right: '-1px',
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  backgroundColor: isConnected ? '#22c55e' : '#ef4444',
-                  boxShadow: isConnected ? '0 0 6px #22c55e' : '0 0 6px #ef4444',
-                }} />
-              </div>
-            ) : (
-              <>
-                <div 
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: isConnected && resources ? 'pointer' : 'default',
-                    userSelect: 'none',
-                    transition: 'opacity 0.2s'
-                  }}
-                  onClick={isConnected && resources ? toggleTelemetry : undefined}
-                  onMouseEnter={(e) => {
-                    if (isConnected && resources) e.currentTarget.style.opacity = '0.85';
-                  }}
-                  onMouseLeave={(e) => {
-                    if (isConnected && resources) e.currentTarget.style.opacity = '1';
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                      width: '32px',
-                      height: '32px',
-                      borderRadius: '8px',
-                      backgroundColor: isConnected ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                      border: '1px solid ' + (isConnected ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)'),
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      <Router size={16} color={isConnected ? '#22c55e' : '#ef4444'} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, gap: '2px' }}>
-                      <span style={{ fontSize: '12px', fontWeight: '800', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {activeRouter.name}
-                      </span>
-                      <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <span style={{
-                          fontSize: '8.5px',
-                          fontWeight: '700',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.03em',
-                          padding: '1px 5px',
-                          borderRadius: '4px',
-                          backgroundColor: isConnected ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-                          color: isConnected ? '#22c55e' : '#ef4444',
-                          border: '1px solid ' + (isConnected ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)'),
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '3px'
-                        }}>
-                          <span style={{
-                            width: '4px',
-                            height: '4px',
-                            borderRadius: '50%',
-                            backgroundColor: isConnected ? '#22c55e' : '#ef4444'
-                          }} />
-                          {isConnected ? 'Online' : 'Offline'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                  {isConnected && resources && (
-                    <div style={{ 
-                      display: 'flex', 
-                      alignItems: 'center', 
-                      justifyContent: 'center', 
-                      width: '20px', 
-                      height: '20px', 
-                      borderRadius: '4px', 
-                      backgroundColor: 'var(--input-bg)', 
-                      border: '1px solid var(--glass-border)' 
-                    }}>
-                      {isTelemetryExpanded ? <ChevronUp size={12} color="var(--text-muted)" /> : <ChevronDown size={12} color="var(--text-muted)" />}
-                    </div>
-                  )}
-                </div>
-
-                {isTelemetryExpanded && isConnected && resources && (
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '10px',
-                    borderTop: '1px solid var(--glass-border)',
-                    paddingTop: '10px',
-                    marginTop: '2px'
-                  }}>
-                    {/* CPU Bar */}
-                    {resources['cpu-load'] !== undefined && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', fontWeight: '700', color: 'var(--text-muted)' }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                            <Cpu size={12} color="var(--primary)" />
-                            <span>CPU Load</span>
-                          </span>
-                          <span style={{ color: 'var(--foreground)', fontWeight: '800', fontFamily: 'monospace' }}>{resources['cpu-load']}%</span>
-                        </div>
-                        <div style={{ height: '5px', width: '100%', backgroundColor: 'var(--background)', borderRadius: '10px', overflow: 'hidden' }}>
-                          <div style={{
-                            height: '100%',
-                            width: `${resources['cpu-load']}%`,
-                            borderRadius: '10px',
-                            backgroundColor: resources['cpu-load'] >= 85 ? '#ef4444' : resources['cpu-load'] >= 60 ? '#f59e0b' : 'var(--primary)',
-                            transition: 'width 0.5s ease-in-out'
-                          }} />
-                        </div>
-                      </div>
-                    )}
-
-                    {/* RAM Bar */}
-                    {resources['total-memory'] && resources['free-memory'] && (() => {
-                      const total = parseInt(resources['total-memory']);
-                      const free = parseInt(resources['free-memory']);
-                      const used = total - free;
-                      const pct = Math.min(100, Math.max(0, Math.round((used / total) * 100)));
-                      return (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '10px', fontWeight: '700', color: 'var(--text-muted)' }}>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                              <Layers size={12} color="var(--primary)" />
-                              <span>RAM Usage</span>
-                            </span>
-                            <span style={{ color: 'var(--foreground)', fontWeight: '800', fontFamily: 'monospace' }}>{Math.round(used / (1024*1024))}/{Math.round(total / (1024*1024))} MB</span>
-                          </div>
-                          <div style={{ height: '5px', width: '100%', backgroundColor: 'var(--background)', borderRadius: '10px', overflow: 'hidden' }}>
-                            <div style={{
-                              height: '100%',
-                              width: `${pct}%`,
-                              borderRadius: '10px',
-                              backgroundColor: pct >= 85 ? '#ef4444' : pct >= 60 ? '#f59e0b' : 'var(--primary)',
-                              transition: 'width 0.5s ease-in-out'
-                            }} />
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    {/* Uptime & Temp Info Grid */}
-                    <div style={{ 
-                      display: 'grid', 
-                      gridTemplateColumns: '1fr 1fr', 
-                      gap: '8px',
-                      borderTop: '1px solid var(--glass-border)', 
-                      paddingTop: '10px', 
-                      marginTop: '2px' 
-                    }}>
-                      {resources['uptime'] && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                          <span style={{ fontSize: '9px', fontWeight: '600', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                            <Clock size={11} color="var(--primary)" />
-                            <span>Uptime</span>
-                          </span>
-                          <span style={{ fontSize: '10px', color: 'var(--foreground)', fontFamily: 'monospace', fontWeight: '700', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {formatUptimeAPI(resources['uptime'])}
-                          </span>
-                        </div>
-                      )}
-                      {(() => {
-                        const temp = getTemperature();
-                        if (temp === null || temp === undefined) return null;
-                        return (
-                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                            <span style={{ fontSize: '9px', fontWeight: '600', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '3px' }}>
-                              <Thermometer size={11} color="var(--primary)" />
-                              <span>Temp</span>
-                            </span>
-                            <span style={{ fontSize: '10px', color: 'var(--foreground)', fontWeight: '700', fontFamily: 'monospace' }}>
-                              {temp}°C
-                            </span>
-                          </div>
-                        );
-                      })()}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
-
         {/* SECTION 1: GLOBAL SETTINGS */}
         {!collapsed && (
           <div style={{ padding: '4px 10px 4px', fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -511,6 +282,7 @@ export default function Sidebar({
             </Link>
           );
         })}
+
 
         {/* SECTION 2: ROUTER SETTINGS */}
         {isRouterConnected && (

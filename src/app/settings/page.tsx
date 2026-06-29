@@ -5,7 +5,7 @@ import { provisionRestOfConfigAPI, updateRouterProfileAPI } from '@/api';
 import { 
   Rocket, Moon, Sun, Server, Globe, 
   Settings, Check, AlertTriangle, ShieldCheck, X,
-  Wifi, Shield, Folder, Network
+  Wifi, Shield, Folder, Network, ArrowLeft
 } from 'lucide-react';
 
 export default function SettingsPage() {
@@ -31,7 +31,7 @@ export default function SettingsPage() {
   });
 
   // Provisioning custom setup states
-  const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
+  const [showProvisionScreen, setShowProvisionScreen] = useState(false);
   const [wifiNameInput, setWifiNameInput] = useState('');
   const [wifiNameEdit, setWifiNameEdit] = useState('');
   const [deviceNameEdit, setDeviceNameEdit] = useState('');
@@ -173,7 +173,7 @@ export default function SettingsPage() {
     }
   };
 
-  // Trigger On-Demand Provisioning Setup Modal
+  // Trigger On-Demand Provisioning Setup Inner Screen
   const handleTriggerProvisioning = () => {
     if (!activeRouter) {
       showAlert('Connection Required', 'No active router configured.', 'warning');
@@ -185,7 +185,7 @@ export default function SettingsPage() {
     }
 
     setWifiNameInput(activeRouter.wifiName || '');
-    setIsProvisionModalOpen(true);
+    setShowProvisionScreen(true);
   };
 
   // Execute Provisioning
@@ -199,7 +199,7 @@ export default function SettingsPage() {
       showAlert('SSID Name Required', 'Please enter a Wi-Fi/Brand name for the selected configuration options.', 'warning');
       return;
     }
-    setIsProvisionModalOpen(false);
+    setShowProvisionScreen(false);
     setIsProvisioning(true);
     setProvisionMessage('Step 1/2: Submitting provisioning request to server...');
     try {
@@ -233,11 +233,515 @@ export default function SettingsPage() {
       supportPhoneEdit !== (activeRouter.supportPhone || '')
     );
 
+  if (showProvisionScreen) {
+    return (
+      <div style={{ padding: '24px 20px', maxWidth: '1000px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        {/* Back navigation */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+          <button 
+            type="button"
+            onClick={() => setShowProvisionScreen(false)} 
+            style={{ 
+              background: 'transparent', 
+              border: 'none', 
+              color: 'var(--primary)', 
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '6px',
+              borderRadius: '50%',
+              backgroundColor: 'var(--secondary)'
+            }}
+          >
+            <ArrowLeft size={20} />
+          </button>
+          <div>
+            <h2 style={{ fontSize: '20px', fontWeight: '800', margin: 0 }}>
+              Cloud Provisioning Configuration
+            </h2>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
+              Targeting: <strong style={{ color: 'var(--foreground)' }}>{activeRouter?.name || activeRouter?.ip}</strong>
+            </p>
+          </div>
+        </div>
+
+        {/* Layout: Two Column */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '24px' }} className="provision-grid">
+          {/* Column 1: Config Checkboxes */}
+          <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '20px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <label style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)' }}>
+                Select Configuration Options
+              </label>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                Select the modules to provision on this router.
+              </span>
+            </div>
+
+            {/* Checkbox Items */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              {[
+                { 
+                  id: 'bridge_dhcp', 
+                  label: 'Bridge & DHCP Server', 
+                  desc: 'Flushes existing config, binds LAN ports to Bridge, sets up IP (192.168.88.1), DHCP pool, and DNS.', 
+                  icon: <Network size={16} /> 
+                },
+                { 
+                  id: 'hotspot_server', 
+                  label: 'Hotspot Server Setup', 
+                  desc: 'Generates user profiles, binds hotspot server to bridge, and enables cookie authentication.', 
+                  icon: <Rocket size={16} /> 
+                },
+                { 
+                  id: 'wireless_ssid', 
+                  label: 'Wireless SSID Config', 
+                  desc: 'Sets the Wi-Fi Name (SSID) on active wireless/virtual interfaces and binds them to the LAN bridge.', 
+                  icon: <Wifi size={16} /> 
+                },
+                { 
+                  id: 'anti_tethering', 
+                  label: 'Anti-Tethering Setup', 
+                  desc: 'Adds firewall/mangle rules to drop packets with custom TTL, blocking unauthorized hotspot sharing.', 
+                  icon: <Shield size={16} /> 
+                },
+                { 
+                  id: 'hotspot_files', 
+                  label: 'Upload Hotspot Portal Templates', 
+                  desc: 'Pushes the custom responsive captive portal templates and web assets directly to router storage.', 
+                  icon: <Folder size={16} /> 
+                }
+              ].map(opt => {
+                const isSelected = provisionOptions.includes(opt.id);
+                return (
+                  <div
+                    key={opt.id}
+                    onClick={() => toggleProvisionOption(opt.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      padding: '12px',
+                      borderRadius: '10px',
+                      backgroundColor: isSelected ? 'rgba(34, 197, 94, 0.08)' : 'rgba(255, 255, 255, 0.02)',
+                      border: `1.5px solid ${isSelected ? 'var(--accent, #22c55e)' : 'var(--glass-border, rgba(255, 255, 255, 0.1))'}`,
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{
+                      width: '28px',
+                      height: '28px',
+                      borderRadius: '6px',
+                      backgroundColor: isSelected ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.05)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: isSelected ? '#22c55e' : 'var(--text-muted)',
+                      flexShrink: 0
+                    }}>
+                      {opt.icon}
+                    </div>
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left' }}>
+                      <span style={{ fontSize: '13px', fontWeight: '700', color: isSelected ? 'var(--foreground)' : 'var(--text-muted)' }}>
+                        {opt.label}
+                      </span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', lineHeight: 1.2 }}>
+                        {opt.desc}
+                      </span>
+                    </div>
+                    <div style={{
+                      width: '16px',
+                      height: '16px',
+                      borderRadius: '4px',
+                      border: `1.5px solid ${isSelected ? '#22c55e' : 'rgba(255, 255, 255, 0.3)'}`,
+                      backgroundColor: isSelected ? '#22c55e' : 'transparent',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0
+                    }}>
+                      {isSelected && <Check size={10} color="#fff" strokeWidth={3} />}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Wi-Fi SSID Config Input (Conditional) */}
+            {(provisionOptions.includes('wireless_ssid') || provisionOptions.includes('hotspot_files')) && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted)' }}>
+                  {provisionOptions.includes('wireless_ssid') && provisionOptions.includes('hotspot_files')
+                    ? 'Wi-Fi SSID & Portal Brand Name'
+                    : provisionOptions.includes('hotspot_files')
+                    ? 'Portal Brand Name (SSID)'
+                    : 'Wi-Fi SSID Name'}
+                </label>
+                <input 
+                  type="text" 
+                  value={wifiNameInput}
+                  onChange={(e) => setWifiNameInput(e.target.value)}
+                  placeholder="e.g. Abdo-Wifi"
+                  style={{
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--glass-border)',
+                    backgroundColor: 'var(--secondary)',
+                    color: 'var(--foreground)',
+                    fontSize: '14px',
+                    outline: 'none',
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Actions */}
+            <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', marginTop: '10px' }}>
+              <button
+                type="button"
+                onClick={() => setShowProvisionScreen(false)}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: '8px',
+                  border: '1px solid var(--glass-border)',
+                  backgroundColor: 'transparent',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer'
+                }}
+              >
+                Back to Settings
+              </button>
+              <button
+                type="button"
+                onClick={handleProceedProvision}
+                disabled={isProvisioning}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  backgroundColor: 'var(--accent, #22c55e)',
+                  color: '#fff',
+                  fontSize: '13px',
+                  fontWeight: '600',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px'
+                }}
+              >
+                {isProvisioning ? (
+                  <>
+                    <div className="spinner" style={{ width: '12px', height: '12px', borderRadius: '50%', border: '2px solid #fff', borderTopColor: 'transparent' }}></div>
+                    Provisioning...
+                  </>
+                ) : 'Confirm & Provision'}
+              </button>
+            </div>
+
+            {isProvisioning && (
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '8px', animation: 'pulse 1.5s infinite', marginTop: '8px' }}>
+                {provisionMessage}
+              </div>
+            )}
+          </div>
+
+          {/* Column 2: Live Captive Portal Preview */}
+          <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px', padding: '20px' }}>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Globe size={18} color="var(--primary)" /> Captive Portal Live Preview
+              </h3>
+              <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
+                Real-time layout as rendered on user devices. Reflects the Portal Brand Name and technical support parameters.
+              </p>
+            </div>
+
+            <div 
+              style={{ 
+                width: '100%', 
+                backgroundColor: '#0f172a', 
+                backgroundImage: 'radial-gradient(circle at 50% 50%, #1e293b 0%, #0f172a 100%)',
+                borderRadius: '12px',
+                padding: '40px 16px',
+                display: 'flex',
+                justifyContent: 'center',
+                alignItems: 'center',
+                position: 'relative',
+                overflow: 'hidden',
+                minHeight: '400px',
+                border: '1px solid var(--glass-border)',
+                direction: 'rtl' 
+              }}
+            >
+              <div style={{
+                position: 'absolute',
+                top: '-50px',
+                right: '-50px',
+                width: '200px',
+                height: '200px',
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 70%)',
+                pointerEvents: 'none'
+              }} />
+              <div style={{
+                position: 'absolute',
+                bottom: '-50px',
+                left: '-50px',
+                width: '200px',
+                height: '200px',
+                borderRadius: '50%',
+                background: 'radial-gradient(circle, rgba(239, 68, 68, 0.1) 0%, transparent 70%)',
+                pointerEvents: 'none'
+              }} />
+
+              {/* Portal Card */}
+              <div 
+                style={{
+                  width: '100%',
+                  maxWidth: '300px',
+                  background: 'rgba(255, 255, 255, 0.95)',
+                  backdropFilter: 'blur(16px)',
+                  WebkitBackdropFilter: 'blur(16px)',
+                  border: '1px solid rgba(0, 0, 0, 0.08)',
+                  borderRadius: '16px',
+                  padding: '28px 20px 24px',
+                  boxShadow: '0 20px 40px rgba(0, 0, 0, 0.25)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  textAlign: 'center',
+                  zIndex: 2,
+                  boxSizing: 'border-box'
+                }}
+              >
+                <svg 
+                  viewBox="0 0 24 24" 
+                  xmlns="http://www.w3.org/2000/svg" 
+                  style={{ 
+                    width: '44px', 
+                    height: '44px', 
+                    fill: '#10b981', 
+                    marginBottom: '12px',
+                    filter: 'drop-shadow(0 4px 6px rgba(16, 185, 129, 0.2))'
+                  }}
+                >
+                  <path d="M1 9l2 2c4.97-4.97 13.03-4.97 18 0l2-2C16.93 2.93 7.08 2.93 1 9zm8 8l3 3 3-3c-1.65-1.66-4.34-1.66-6 0zm-4-4l2 2c2.76-2.76 7.24-2.76 10 0l2-2C15.14 9.14 8.87 9.14 5 13z"/>
+                </svg>
+
+                <h4 style={{ fontSize: '17px', fontWeight: '800', margin: '0 0 4px', background: 'linear-gradient(135deg, #0f172a 0%, #007229 50%, #d21034 100%)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', display: 'inline-block' }}>
+                  {wifiNameInput || 'Wi-Fi Network'}
+                </h4>
+
+                <p style={{ fontSize: '11px', color: '#475569', margin: '0 0 14px', fontWeight: '500' }}>
+                  ادخل الكرت للاتصال بالشبكة
+                </p>
+
+                <div style={{ width: '100%', background: 'rgba(0, 0, 0, 0.02)', border: '1px solid rgba(0, 0, 0, 0.06)', borderRadius: '10px', padding: '10px', boxSizing: 'border-box' }}>
+                  <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
+                    <input 
+                      type="text" 
+                      disabled 
+                      placeholder="رمز الاشتراك" 
+                      style={{
+                        width: '100%',
+                        height: '40px',
+                        padding: '8px 12px 8px 36px',
+                        background: '#ffffff',
+                        border: '1.5px solid #cbd5e1',
+                        borderRadius: '8px',
+                        color: '#0f172a',
+                        fontSize: '13px',
+                        outline: 'none',
+                        textAlign: 'center',
+                        fontWeight: '600',
+                        boxSizing: 'border-box',
+                        cursor: 'not-allowed'
+                      }}
+                    />
+                    <span style={{ position: 'absolute', left: '12px', color: '#94a3b8', display: 'flex', alignItems: 'center' }}>
+                      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style={{ width: '14px', height: '14px', fill: 'currentColor' }}>
+                        <path d="M18 8H17V6C17 3.24 14.76 1 12 1C9.24 1 7 3.24 7 6V8H6C4.9 8 4 8.9 4 10V20C4 21.1 4.9 22 6 22H18C19.1 22 20 21.1 20 20V10C20 8.9 19.1 8 18 8ZM12 17C10.9 17 10 16.1 10 15C10 13.9 10.9 13 12 13C13.1 13 14 13.9 14 15C14 16.1 13.1 17 12 17ZM15.1 8H8.9V6C8.9 4.29 10.29 2.9 12 2.9C13.71 2.9 15.1 4.29 15.1 6V8Z" />
+                      </svg>
+                    </span>
+                  </div>
+
+                  <button 
+                    disabled
+                    style={{
+                      width: '100%',
+                      height: '40px',
+                      background: 'linear-gradient(135deg, #007229 0%, #10b981 100%)',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '8px',
+                      fontSize: '13px',
+                      fontWeight: '700',
+                      marginTop: '8px',
+                      boxShadow: '0 4px 10px rgba(0, 114, 41, 0.15)',
+                      cursor: 'not-allowed'
+                    }}
+                  >
+                    اتصال
+                  </button>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', marginTop: '14px', flexWrap: 'wrap', width: '100%' }}>
+                  <span style={{ fontSize: '10px', color: '#475569', fontWeight: '600' }}>
+                    للدعم الفني: <span style={{ color: '#0f172a' }}>{supportNameEdit || 'فارس حمد'}</span>
+                  </span>
+                  {supportPhoneEdit && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '2px 6px', background: 'transparent', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.25)', borderRadius: '4px', fontSize: '9px', fontWeight: '700' }}>
+                      <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" style={{ width: '8px', height: '8px', fill: 'currentColor' }}>
+                        <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z"/>
+                      </svg>
+                      اتصل بنا
+                    </span>
+                  )}
+                </div>
+
+                <p style={{ marginTop: '14px', fontSize: '9px', color: '#94a3b8' }}>
+                  مدعوم من MikroTik RouterOS
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Styles to inject clean styles for grid responsiveness */}
+        <style dangerouslySetInnerHTML={{__html: `
+          @media (max-width: 768px) {
+            .provision-grid {
+              grid-template-columns: 1fr !important;
+            }
+          }
+        `}} />
+
+        {/* Custom Confirmation Modals in subscreen */}
+        {modal.isOpen && (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '20px',
+          }}>
+            <div style={{
+              background: 'var(--glass-bg, rgba(20, 20, 20, 0.85))',
+              border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
+              borderRadius: '16px',
+              padding: '24px',
+              maxWidth: '450px',
+              width: '100%',
+              boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              color: 'var(--foreground, #fff)',
+              direction: 'ltr'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  {modal.type === 'success' && <ShieldCheck size={24} color="#22c55e" />}
+                  {modal.type === 'error' && <AlertTriangle size={24} color="#ef4444" />}
+                  {modal.type === 'warning' && <AlertTriangle size={24} color="#f59e0b" />}
+                  {modal.type === 'confirm' && <Rocket size={24} color="var(--primary)" />}
+                  <h4 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>{modal.title}</h4>
+                </div>
+                <button 
+                  onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
+                  style={{ 
+                    background: 'transparent', 
+                    border: 'none', 
+                    color: 'var(--text-muted, #94a3b8)', 
+                    cursor: 'pointer',
+                    padding: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5 }}>{modal.message}</p>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+                {modal.type === 'confirm' ? (
+                  <>
+                    <button 
+                      style={{ 
+                        padding: '8px 16px', 
+                        borderRadius: '8px', 
+                        border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
+                        backgroundColor: 'transparent',
+                        color: 'var(--foreground, #fff)',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                      onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
+                    >
+                      Cancel
+                    </button>
+                    <button 
+                      style={{ 
+                        padding: '8px 16px', 
+                        borderRadius: '8px', 
+                        border: 'none',
+                        backgroundColor: 'var(--primary)',
+                        color: '#fff',
+                        fontSize: '13px',
+                        fontWeight: '600',
+                        cursor: 'pointer'
+                      }}
+                      onClick={() => {
+                        setModal(prev => ({ ...prev, isOpen: false }));
+                        if (modal.onConfirm) modal.onConfirm();
+                      }}
+                    >
+                      Proceed
+                    </button>
+                  </>
+                ) : (
+                  <button 
+                    style={{ 
+                      padding: '8px 20px', 
+                      borderRadius: '8px', 
+                      border: 'none',
+                      backgroundColor: modal.type === 'success' ? '#22c55e' : modal.type === 'error' ? '#ef4444' : 'var(--primary)',
+                      color: '#fff',
+                      fontSize: '13px',
+                      fontWeight: '600',
+                      cursor: 'pointer'
+                    }}
+                    onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
+                  >
+                    OK
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div style={{ padding: '24px 20px', maxWidth: '720px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
       <div>
         <h2 style={{ fontSize: '26px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Settings size={28} color="var(--primary)" /> Provision
+          <Settings size={28} color="var(--primary)" /> Settings
         </h2>
         <p style={{ fontSize: '14px', color: 'var(--text-muted)', margin: '4px 0 0' }}>Configure gateway profile, support contact parameters, and cloud provisioning</p>
       </div>
@@ -412,264 +916,112 @@ export default function SettingsPage() {
               />
             </div>
 
-            {/* Unified Save Button */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '4px' }}>
+            {/* Action Buttons */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '4px', width: '100%', gap: '12px', flexWrap: 'wrap' }}>
               <button
-                onClick={handleSaveGatewayDetails}
-                disabled={!hasChanges || isSavingGatewayDetails}
+                type="button"
+                onClick={() => {
+                  showConfirm(
+                    'Reset to Defaults?',
+                    'This will reset SSID, Support Name, and Phone to system-default values. You will need to save changes to commit them.',
+                    () => {
+                      setWifiNameEdit('Abdo-Wifi');
+                      setSupportNameEdit('فارس حمد');
+                      setSupportPhoneEdit('+249966626693');
+                    }
+                  );
+                }}
+                disabled={isSavingGatewayDetails}
                 style={{
-                  padding: '8px 16px',
+                  padding: '8px 14px',
                   borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: (!hasChanges || isSavingGatewayDetails) ? 'var(--secondary)' : 'var(--primary)',
-                  color: (!hasChanges || isSavingGatewayDetails) ? 'var(--text-muted)' : '#fff',
-                  fontSize: '13px',
+                  backgroundColor: 'transparent',
+                  border: '1px solid var(--glass-border)',
+                  color: 'var(--text-muted)',
+                  fontSize: '12px',
                   fontWeight: '600',
-                  cursor: (!hasChanges || isSavingGatewayDetails) ? 'default' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  height: '38px',
-                  borderStyle: 'solid',
-                  borderWidth: (!hasChanges || isSavingGatewayDetails) ? '1px' : '0px',
-                  borderColor: 'var(--glass-border)'
-                }}
-              >
-                {isSavingGatewayDetails ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Custom Provisioning Modal */}
-      {isProvisionModalOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0, 0, 0, 0.7)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9998,
-          padding: '20px',
-        }}>
-          <div style={{
-            background: 'var(--glass-bg, rgba(20, 20, 20, 0.9))',
-            border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.12))',
-            borderRadius: '16px',
-            padding: '24px',
-            maxWidth: '600px',
-            width: '100%',
-            boxShadow: '0 25px 50px rgba(0, 0, 0, 0.6)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '18px',
-            color: 'var(--foreground, #fff)',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Rocket size={24} color="var(--primary)" />
-                <h4 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>
-                  Provision Gateway: {activeRouter?.name || activeRouter?.ip}
-                </h4>
-              </div>
-              <button 
-                onClick={() => setIsProvisionModalOpen(false)}
-                style={{ 
-                  background: 'transparent', 
-                  border: 'none', 
-                  color: 'var(--text-muted, #94a3b8)', 
                   cursor: 'pointer',
-                  padding: '4px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
+                  height: '38px',
+                  transition: 'all 0.2s',
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+                  e.currentTarget.style.color = '#ef4444';
+                  e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.04)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.borderColor = 'var(--glass-border)';
+                  e.currentTarget.style.color = 'var(--text-muted)';
+                  e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
-                <X size={18} />
+                Reset to Defaults
               </button>
-            </div>
 
-            {/* Script Selection Title */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted, #94a3b8)' }}>
-                Select Configuration & Templates to Push
-              </label>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted, #94a3b8)' }}>
-                Choose which scripts to execute and whether to deploy the captive portal templates.
-              </span>
-            </div>
-
-            {/* Selection Options List */}
-            <div style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '8px', 
-              maxHeight: '420px', 
-              overflowY: 'auto', 
-              paddingRight: '6px' 
-            }}>
-              {[
-                { 
-                  id: 'bridge_dhcp', 
-                  label: 'Bridge & DHCP Server', 
-                  desc: 'Flushes existing config, binds LAN ports to Bridge, sets up IP (192.168.88.1), DHCP pool, and DNS.', 
-                  icon: <Network size={16} /> 
-                },
-                { 
-                  id: 'hotspot_server', 
-                  label: 'Hotspot Server Setup', 
-                  desc: 'Generates user profiles, binds hotspot server to bridge, and enables cookie authentication.', 
-                  icon: <Rocket size={16} /> 
-                },
-                { 
-                  id: 'wireless_ssid', 
-                  label: 'Wireless SSID Config', 
-                  desc: 'Sets the Wi-Fi Name (SSID) on active wireless/virtual interfaces and binds them to the LAN bridge.', 
-                  icon: <Wifi size={16} /> 
-                },
-                { 
-                  id: 'anti_tethering', 
-                  label: 'Anti-Tethering Setup', 
-                  desc: 'Adds firewall/mangle rules to drop packets with custom TTL, blocking unauthorized hotspot sharing.', 
-                  icon: <Shield size={16} /> 
-                },
-                { 
-                  id: 'hotspot_files', 
-                  label: 'Upload Hotspot Portal Templates', 
-                  desc: 'Pushes the custom responsive captive portal templates and web assets directly to router storage.', 
-                  icon: <Folder size={16} /> 
-                }
-              ].map(opt => {
-                const isSelected = provisionOptions.includes(opt.id);
-                return (
-                  <div
-                    key={opt.id}
-                    onClick={() => toggleProvisionOption(opt.id)}
+              <div style={{ display: 'flex', gap: '8px' }}>
+                {hasChanges && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeviceNameEdit(activeRouter?.name || '');
+                      setWifiNameEdit(activeRouter?.wifiName || '');
+                      setSupportNameEdit(activeRouter?.supportName || '');
+                      setSupportPhoneEdit(activeRouter?.supportPhone || '');
+                    }}
+                    disabled={isSavingGatewayDetails}
                     style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      padding: '10px 12px',
-                      borderRadius: '10px',
-                      backgroundColor: isSelected ? 'rgba(34, 197, 94, 0.08)' : 'rgba(255, 255, 255, 0.02)',
-                      border: `1.5px solid ${isSelected ? 'var(--accent, #22c55e)' : 'var(--glass-border, rgba(255, 255, 255, 0.1))'}`,
+                      padding: '8px 16px',
+                      borderRadius: '8px',
+                      backgroundColor: 'transparent',
+                      border: '1px solid var(--glass-border)',
+                      color: 'var(--text-muted)',
+                      fontSize: '13px',
+                      fontWeight: '600',
                       cursor: 'pointer',
-                      transition: 'all 0.15s ease',
+                      height: '38px',
+                      transition: 'all 0.2s'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.backgroundColor = 'var(--secondary)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.backgroundColor = 'transparent';
                     }}
                   >
-                    <div style={{
-                      width: '28px',
-                      height: '28px',
-                      borderRadius: '6px',
-                      backgroundColor: isSelected ? 'rgba(34, 197, 94, 0.15)' : 'rgba(255, 255, 255, 0.05)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: isSelected ? '#22c55e' : 'var(--text-muted, #94a3b8)',
-                      flexShrink: 0
-                    }}>
-                      {opt.icon}
-                    </div>
-                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'left' }}>
-                      <span style={{ fontSize: '13px', fontWeight: '700', color: isSelected ? 'var(--foreground, #fff)' : 'var(--text-muted, #94a3b8)' }}>
-                        {opt.label}
-                      </span>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.2 }}>
-                        {opt.desc}
-                      </span>
-                    </div>
-                    <div style={{
-                      width: '16px',
-                      height: '16px',
-                      borderRadius: '4px',
-                      border: `1.5px solid ${isSelected ? '#22c55e' : 'rgba(255, 255, 255, 0.3)'}`,
-                      backgroundColor: isSelected ? '#22c55e' : 'transparent',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0
-                    }}>
-                      {isSelected && <Check size={10} color="#fff" strokeWidth={3} />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                    Discard
+                  </button>
+                )}
 
-            {/* WiFi SSID Config Input (Conditional) */}
-            {(provisionOptions.includes('wireless_ssid') || provisionOptions.includes('hotspot_files')) && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', transition: 'all 0.2s ease' }}>
-                <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-muted, #94a3b8)' }}>
-                  {provisionOptions.includes('wireless_ssid') && provisionOptions.includes('hotspot_files')
-                    ? 'Wi-Fi SSID & Portal Brand Name'
-                    : provisionOptions.includes('hotspot_files')
-                    ? 'Portal Brand Name (SSID)'
-                    : 'Wi-Fi SSID Name'}
-                </label>
-                <input 
-                  type="text" 
-                  value={wifiNameInput}
-                  onChange={(e) => setWifiNameInput(e.target.value)}
-                  placeholder="e.g. Abdo-Wifi"
+                <button
+                  onClick={handleSaveGatewayDetails}
+                  disabled={!hasChanges || isSavingGatewayDetails}
                   style={{
-                    padding: '10px 14px',
+                    padding: '8px 16px',
                     borderRadius: '8px',
-                    border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.15))',
-                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                    color: 'var(--foreground, #fff)',
-                    fontSize: '14px',
-                    outline: 'none',
+                    border: 'none',
+                    backgroundColor: (!hasChanges || isSavingGatewayDetails) ? 'var(--secondary)' : 'var(--primary)',
+                    color: (!hasChanges || isSavingGatewayDetails) ? 'var(--text-muted)' : '#fff',
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    cursor: (!hasChanges || isSavingGatewayDetails) ? 'default' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    height: '38px',
+                    borderStyle: 'solid',
+                    borderWidth: (!hasChanges || isSavingGatewayDetails) ? '1px' : '0px',
+                    borderColor: 'var(--glass-border)'
                   }}
-                />
-                <span style={{ fontSize: '11px', color: 'var(--text-muted, #94a3b8)' }}>
-                  {provisionOptions.includes('hotspot_files') 
-                    ? 'This name will be injected into the hotspot files to customize the portal branding.'
-                    : 'This name will set the SSID on the wireless/virtual interfaces of the router.'}
-                </span>
+                >
+                  {isSavingGatewayDetails ? 'Saving...' : 'Save Changes'}
+                </button>
               </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
-              <button 
-                style={{ 
-                  padding: '10px 20px', 
-                  borderRadius: '8px', 
-                  border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
-                  backgroundColor: 'transparent',
-                  color: 'var(--foreground, #fff)',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-                onClick={() => setIsProvisionModalOpen(false)}
-              >
-                Cancel
-              </button>
-              <button 
-                style={{ 
-                  padding: '10px 20px', 
-                  borderRadius: '8px', 
-                  border: 'none',
-                  backgroundColor: 'var(--accent, #22c55e)',
-                  color: '#fff',
-                  fontSize: '13px',
-                  fontWeight: '600',
-                  cursor: 'pointer'
-                }}
-                onClick={handleProceedProvision}
-              >
-                Confirm & Provision
-              </button>
             </div>
           </div>
         </div>
       )}
+
+
 
       {/* Custom Modal Popup */}
       {modal.isOpen && (

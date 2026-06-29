@@ -82,17 +82,25 @@ export default function AccessPointsPage() {
 
       const bindingsWithStatus = bypassedBindings.map((b: any) => {
         const mac = (b['mac-address'] || '').toLowerCase();
+        const matched = fetchedClients.find((c: any) => (c.macAddress || c.mac || '').toLowerCase() === mac);
         return {
           ...b,
-          isOnline: onlineMacs.has(mac)
+          isOnline: matched ? matched.isOnline : false,
+          interface: matched?.interface || '',
+          lastSeen: matched?.lastSeen || '',
+          uptime: matched?.uptime || ''
         };
       });
 
       const allBindingsWithStatus = fetchedBindings.map((b: any) => {
         const mac = (b['mac-address'] || '').toLowerCase();
+        const matched = fetchedClients.find((c: any) => (c.macAddress || c.mac || '').toLowerCase() === mac);
         return {
           ...b,
-          isOnline: onlineMacs.has(mac)
+          isOnline: matched ? matched.isOnline : false,
+          interface: matched?.interface || '',
+          lastSeen: matched?.lastSeen || '',
+          uptime: matched?.uptime || ''
         };
       });
 
@@ -426,8 +434,44 @@ export default function AccessPointsPage() {
                     })()}
                   </span>
                 </div>
-                <div style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', marginTop: '2px' }}>
-                  {(ap['mac-address'] || ap.mac || '').toUpperCase()}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                    {(ap['mac-address'] || ap.mac || '').toUpperCase()}
+                  </span>
+                  {ap.interface && (
+                    <span 
+                      className="badge-profile" 
+                      style={{ 
+                        fontSize: '9px', 
+                        padding: '1px 5px', 
+                        borderRadius: '3px',
+                        backgroundColor: 'rgba(168, 85, 247, 0.12)',
+                        color: '#c084fc',
+                        border: '1px solid rgba(168, 85, 247, 0.2)',
+                        fontWeight: '600',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Port: {ap.interface}
+                    </span>
+                  )}
+                  {ap.isOnline && ap.lastSeen && (
+                    <span 
+                      className="badge-time" 
+                      style={{ 
+                        fontSize: '9px', 
+                        padding: '1px 5px', 
+                        borderRadius: '3px',
+                        backgroundColor: 'rgba(34, 197, 94, 0.12)',
+                        color: '#4ade80',
+                        border: '1px solid rgba(34, 197, 94, 0.2)',
+                        fontWeight: '600',
+                        whiteSpace: 'nowrap'
+                      }}
+                    >
+                      Seen: {ap.lastSeen}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1077,6 +1121,30 @@ export default function AccessPointsPage() {
                   {getApBrandBadge(selectedAp.comment || '', selectedAp.comment || '')}
                 </span>
               </div>
+              {selectedAp.interface && (
+                <div className="detail-row">
+                  <span className="detail-label">Connected Interface:</span>
+                  <span className="detail-value font-semibold" style={{ color: '#c084fc' }}>
+                    {selectedAp.interface}
+                  </span>
+                </div>
+              )}
+              {selectedAp.lastSeen && (
+                <div className="detail-row">
+                  <span className="detail-label">Last Seen Active:</span>
+                  <span className="detail-value monospace">
+                    {selectedAp.lastSeen} ago
+                  </span>
+                </div>
+              )}
+              {selectedAp.uptime && (
+                <div className="detail-row">
+                  <span className="detail-label">Session Uptime:</span>
+                  <span className="detail-value monospace">
+                    {selectedAp.uptime}
+                  </span>
+                </div>
+              )}
               {selectedAp.type && (
                 <div className="detail-row">
                   <span className="detail-label">Binding Type:</span>

@@ -1,10 +1,10 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from 'react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken } from '@/api';
+import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken, fetchAllRoutersStatusAPI } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
@@ -19,6 +19,7 @@ import SignIn from './SignIn';
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const nextRouter = useRouter();
   const [user, setUser] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
@@ -145,7 +146,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   useEffect(() => {
     if (!user || !isApproved) return;
     (async () => {
-      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io') : 'https://2a02-4780-7-43e7--1.sslip.io';
+      let storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '') : '';
+      if (!storedUrl || storedUrl === 'https://2a02-4780-7-43e7--1.sslip.io') {
+        storedUrl = '';
+      }
       setServerUrl(storedUrl);
 
       let routers: RouterConfig[] = [];
@@ -186,6 +190,21 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     })();
   }, [user, isApproved]);
 
+  // Client-side routing redirects for dedicated Dashboard page
+  useEffect(() => {
+    if (isAuthLoading || isAutoConnecting) return;
+
+    if (isRouterConnected) {
+      if (pathname === '/') {
+        nextRouter.push('/vouchers');
+      }
+    } else {
+      if (pathname !== '/' && pathname !== '/register-router') {
+        nextRouter.push('/');
+      }
+    }
+  }, [isRouterConnected, isAuthLoading, isAutoConnecting, pathname, nextRouter]);
+
   // useEffect(() => {
   //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   //     navigator.serviceWorker.register('/sw.js')
@@ -199,17 +218,44 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
     let ws: WebSocket;
     let reconnectTimeout: any;
+    let pollingInterval: any = null;
+    let isWsConnected = false;
+
+    const startPolling = () => {
+      if (pollingInterval) return;
+      const poll = async () => {
+        try {
+          const statuses = await fetchAllRoutersStatusAPI();
+          if (statuses) {
+            setWsStatuses(statuses);
+          }
+        } catch (e) {
+          console.error("HTTP status polling error:", e);
+        }
+      };
+      poll();
+      pollingInterval = setInterval(poll, 15000);
+    };
+
+    const stopPolling = () => {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+        pollingInterval = null;
+      }
+    };
 
     const connectWs = () => {
-      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || 'https://2a02-4780-7-43e7--1.sslip.io') : 'https://2a02-4780-7-43e7--1.sslip.io';
+      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '') : '';
       let wsUrl = 'wss://2a02-4780-7-43e7--1.sslip.io/ws';
-      if (!storedUrl.startsWith('/')) {
+      if (storedUrl && !storedUrl.startsWith('/') && storedUrl !== 'https://2a02-4780-7-43e7--1.sslip.io') {
         wsUrl = storedUrl.replace(/^http/, 'ws') + '/ws';
       }
 
       ws = new WebSocket(wsUrl);
       
       ws.onopen = async () => {
+        isWsConnected = true;
+        stopPolling();
         try {
           const token = await auth.currentUser?.getIdToken(true);
           if (token) {
@@ -228,14 +274,25 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           }
         } catch (e) { }
       };
+
       ws.onclose = () => {
+        isWsConnected = false;
+        startPolling();
         reconnectTimeout = setTimeout(connectWs, 5000);
+      };
+
+      ws.onerror = () => {
+        isWsConnected = false;
+        startPolling();
       };
     };
 
+    startPolling();
     connectWs();
+
     return () => {
       clearTimeout(reconnectTimeout);
+      stopPolling();
       if (ws) ws.close();
     };
   }, [user, isApproved]);
@@ -328,6 +385,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
     setActiveRouter(null);
     setIsRouterConnected(false);
+    nextRouter.push('/');
   };
 
   if (isAuthLoading) {
@@ -817,8 +875,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           toggleTheme={toggleTheme}
           isRouterConnected={isRouterConnected}
           onDisconnect={disconnectRouter}
-          resources={isRouterConnected ? resources : null}
-          health={isRouterConnected ? health : null}
           user={user}
           onSignOutRequest={() => setShowLogoutConfirm(true)}
         />
@@ -837,8 +893,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           />
           
           <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ width: '100%', maxWidth: '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-              <div style={{ width: '100%', maxWidth: '720px', flex: 1, display: 'flex', flexDirection: 'column' }}>
+            <div style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1280px' : '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', transition: 'max-width 0.2s' }}>
+              <div style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1200px' : '720px', flex: 1, display: 'flex', flexDirection: 'column', transition: 'max-width 0.2s' }}>
                 {!isRouterConnected && pathname !== '/register-router' ? (
                   <RouterSelection
                     savedRouters={savedRouters}
@@ -896,8 +952,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 toggleTheme={toggleTheme}
                 isRouterConnected={isRouterConnected}
                 onDisconnect={disconnectRouter}
-                resources={isRouterConnected ? resources : null}
-                health={isRouterConnected ? health : null}
                 user={user}
                 isMobile={true}
                 onClose={() => setIsMobileMenuOpen(false)}
