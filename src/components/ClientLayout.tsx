@@ -890,6 +890,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             onProfileClick={() => setShowProfileModal(true)}
             onMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             isMobileMenuOpen={isMobileMenuOpen}
+            theme={theme}
+            toggleTheme={toggleTheme}
           />
           
           <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

@@ -983,6 +983,24 @@ input, textarea {
   }
 }
 
+.router-card {
+  background-color: var(--card-bg);
+  border-radius: 12px;
+  border: 1.2px solid var(--glass-border);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.router-card:hover {
+  border-color: rgba(var(--primary-rgb), 0.4);
+  background-color: var(--secondary);
+}
+
 .header-action-btn {
   display: flex;
   align-items: center;

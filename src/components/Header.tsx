@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from 'next/navigation';
-import { Ticket, LayoutDashboard, ArrowRightLeft, Settings, Router, Menu, Cpu, Activity, Clock, Thermometer } from 'lucide-react';
+import { Ticket, LayoutDashboard, ArrowRightLeft, Settings, Router, Menu, Cpu, Activity, Clock, Thermometer, Sun, Moon } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { User } from 'firebase/auth';
 import { formatUptimeAPI } from '@/api';
@@ -16,6 +16,8 @@ interface HeaderProps {
   onProfileClick: () => void;
   onMenuToggle: () => void;
   isMobileMenuOpen: boolean;
+  theme: 'dark' | 'light';
+  toggleTheme: () => void;
 }
 
 const TAB_TITLES: Record<string, string> = {
@@ -28,7 +30,19 @@ const TAB_TITLES: Record<string, string> = {
   '/settings': 'Settings',
 };
 
-export default function Header({ activeRouter, isConnected, resources, health, onDisconnect, user, onProfileClick, onMenuToggle, isMobileMenuOpen }: HeaderProps) {
+export default function Header({
+  activeRouter,
+  isConnected,
+  resources,
+  health,
+  onDisconnect,
+  user,
+  onProfileClick,
+  onMenuToggle,
+  isMobileMenuOpen,
+  theme,
+  toggleTheme
+}: HeaderProps) {
   const pathname = usePathname();
   const title = TAB_TITLES[pathname] || 'App';
 
@@ -121,7 +135,17 @@ export default function Header({ activeRouter, isConnected, resources, health, o
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-
+            <button
+              onClick={toggleTheme}
+              className="header-action-btn"
+              title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+            >
+              {theme === 'dark' ? (
+                <Sun size={18} color="var(--primary)" />
+              ) : (
+                <Moon size={18} color="var(--primary)" />
+              )}
+            </button>
 
             {user && (
               <button

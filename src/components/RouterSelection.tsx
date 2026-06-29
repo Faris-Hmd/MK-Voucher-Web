@@ -380,15 +380,13 @@ export default function RouterSelection({
                   return (
                     <div
                       key={router.id}
+                      className="router-card"
+                      onClick={() => {
+                        if (!isLoading) {
+                          handleConnect(router, router.useVpn !== false);
+                        }
+                      }}
                       style={{
-                        backgroundColor: 'var(--card-bg)',
-                        borderRadius: '12px',
-                        border: '1.2px solid var(--glass-border)',
-                        padding: '12px',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '10px',
-                        position: 'relative',
                         zIndex: activeDropdownId === router.id ? 10 : 1
                       }}
                     >
@@ -412,7 +410,25 @@ export default function RouterSelection({
                             </h3>
 
                             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                              {wsStatus ? (
+                              {isConnectingThis ? (
+                                <div style={{
+                                  padding: '2px 6px',
+                                  borderRadius: '6px',
+                                  backgroundColor: 'rgba(59, 116, 214, 0.15)',
+                                  border: '1px solid rgba(59, 116, 214, 0.35)',
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '4px',
+                                  color: '#3b74d6',
+                                  fontSize: '9px',
+                                  fontWeight: '700',
+                                  textTransform: 'uppercase',
+                                  letterSpacing: '0.3px'
+                                }}>
+                                  <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />
+                                  <span>Connecting...</span>
+                                </div>
+                              ) : wsStatus ? (
                                 <div style={{
                                   padding: '2px 6px',
                                   borderRadius: '6px',
@@ -448,77 +464,6 @@ export default function RouterSelection({
                         </div>
 
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          {router.isCloudManaged ? (
-                            <button
-                              disabled={isConnectingThis || isLoading}
-                              onClick={(e) => { e.stopPropagation(); handleConnect(router, true); }}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                backgroundColor: 'var(--primary)',
-                                padding: '6px 12px',
-                                borderRadius: '8px',
-                                gap: '4px',
-                                opacity: (isConnectingThis || isLoading) ? 0.6 : 1,
-                                color: '#fff',
-                                fontSize: '11px',
-                                fontWeight: '700',
-                                cursor: 'pointer',
-                                border: 'none'
-                              }}
-                            >
-                              {isConnectingThis ? (
-                                <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
-                              ) : (
-                                <Cloud size={12} />
-                              )}
-                              <span>Connect</span>
-                            </button>
-                          ) : (
-                            <div style={{ display: 'flex', gap: '4px' }}>
-                              <button
-                                disabled={isConnectingThis || isLoading}
-                                onClick={(e) => { e.stopPropagation(); handleConnect(router, false); }}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  backgroundColor: 'var(--secondary)',
-                                  padding: '6px 8px',
-                                  borderRadius: '8px',
-                                  gap: '4px',
-                                  border: '1px solid var(--glass-border)',
-                                  color: 'var(--foreground)',
-                                  fontSize: '10px',
-                                  fontWeight: '600',
-                                  cursor: 'pointer'
-                                }}
-                              >
-                                <Wifi size={12} />
-                                <span>Local</span>
-                              </button>
-                              <button
-                                disabled={isConnectingThis || isLoading}
-                                onClick={(e) => { e.stopPropagation(); handleConnect(router, true); }}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  backgroundColor: 'var(--primary)',
-                                  padding: '6px 8px',
-                                  borderRadius: '8px',
-                                  gap: '4px',
-                                  color: '#fff',
-                                  fontSize: '10px',
-                                  fontWeight: '600',
-                                  cursor: 'pointer',
-                                  border: 'none'
-                                }}
-                              >
-                                <ShieldCheck size={12} />
-                                <span>VPN</span>
-                              </button>
-                            </div>
-                          )}
-
                           <div style={{ position: 'relative' }}>
                             <button
                               onClick={(e) => { e.stopPropagation(); setActiveDropdownId(activeDropdownId === router.id ? null : (router.id || null)); }}
@@ -542,7 +487,7 @@ export default function RouterSelection({
                                 flexDirection: 'column'
                               }}>
                                 <button
-                                  onClick={(e) => { setActiveDropdownId(null); handleGoToSettings(router, e); }}
+                                  onClick={(e) => { e.stopPropagation(); setActiveDropdownId(null); handleGoToSettings(router, e); }}
                                   style={{
                                     display: 'flex',
                                     alignItems: 'center',
