@@ -24,11 +24,14 @@ export default function ProfilesPage() {
   const [dataLimit, setDataLimit] = useState('');
   const [printLabel, setPrintLabel] = useState('');
 
+  const [revenue, setRevenue] = useState('');
+
   // Edit Modal State
   const [editModal, setEditModal] = useState(false);
   const [editTarget, setEditTarget] = useState<Profile | null>(null);
   const [editName, setEditName] = useState('');
   const [editPrintLabel, setEditPrintLabel] = useState('');
+  const [editRevenue, setEditRevenue] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   // Script Modal State
@@ -90,7 +93,7 @@ export default function ProfilesPage() {
     try {
       const validity = limitType === 'time' ? getValidity() : 'unlimited';
       const isUnlimitedTime = limitType === 'data';
-      await createProfileAPI(newProfileName.trim(), validity, limitMB, isUnlimitedTime, printLabel.trim());
+      await createProfileAPI(newProfileName.trim(), validity, limitMB, isUnlimitedTime, printLabel.trim(), revenue.trim());
 
       setNewProfileName('');
       setDays('0');
@@ -98,6 +101,7 @@ export default function ProfilesPage() {
       setMinutes('0');
       setDataLimit('');
       setPrintLabel('');
+      setRevenue('');
       setShowInlineCreate(false);
       mutate();
       showAlert('Profile Created', 'Profile created successfully.', 'success');
@@ -127,7 +131,7 @@ export default function ProfilesPage() {
     if (!editName.trim() || !editTarget) return;
     setIsSaving(true);
     try {
-      await renameProfileAPI(editTarget['.id'], editName.trim(), editPrintLabel.trim());
+      await renameProfileAPI(editTarget['.id'], editName.trim(), editPrintLabel.trim(), editRevenue.trim());
       setEditModal(false);
       mutate();
       showAlert('Profile Updated', 'Profile updated successfully.', 'success');
@@ -186,9 +190,11 @@ export default function ProfilesPage() {
           const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
           const endPart = parts.find((pt: string) => pt.startsWith('END_BY_USAGE:'));
           const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
+          const revenuePart = parts.find((pt: string) => pt.startsWith('REVENUE:'));
 
           const limitText = limitPart ? `${limitPart.split(':')[1]} MB` : '';
           const labelText = labelPart ? labelPart.split(':')[1] : '';
+          const revenueText = revenuePart ? revenuePart.split(':')[1] : '';
           const isDataBased = !!limitText;
 
           return (
@@ -204,6 +210,13 @@ export default function ProfilesPage() {
                     <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
                       <Tag size={9} color="var(--text-muted)" style={{ marginRight: '3px' }} />
                       <span style={{ color: 'var(--text-muted)', fontSize: '9px', fontWeight: '600' }}>{labelText}</span>
+                    </div>
+                  )}
+
+                  {revenueText && (
+                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(34,197,94,0.06)', borderColor: 'rgba(34,197,94,0.12)' }}>
+                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '800', marginRight: '3px' }}>$</span>
+                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '600' }}>{revenueText} Revenue</span>
                     </div>
                   )}
 
@@ -239,7 +252,10 @@ export default function ProfilesPage() {
                   const parts = comment.split('|');
                   const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
                   const currentPrintLabel = labelPart ? labelPart.split(':')[1] : '';
+                  const revenuePart = parts.find((pt: string) => pt.startsWith('REVENUE:'));
+                  const currentRevenue = revenuePart ? revenuePart.split(':')[1] : '';
                   setEditPrintLabel(currentPrintLabel);
+                  setEditRevenue(currentRevenue);
                   setEditModal(true);
                 }} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
                   <Edit2 size={13} color="var(--primary)" />
@@ -378,6 +394,26 @@ export default function ProfilesPage() {
                   placeholder="e.g. 2 Hours Voucher" 
                   value={printLabel} 
                   onChange={e => setPrintLabel(e.target.value)} 
+                  style={{
+                    height: '38px',
+                    borderRadius: '8px',
+                    backgroundColor: 'var(--card-bg)',
+                    border: '1px solid var(--glass-border)',
+                    padding: '0 12px',
+                    fontSize: '13px',
+                    color: 'var(--foreground)',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Revenue / Price</label>
+                <input 
+                  type="number"
+                  placeholder="e.g. 10" 
+                  value={revenue} 
+                  onChange={e => setRevenue(e.target.value)} 
                   style={{
                     height: '38px',
                     borderRadius: '8px',
@@ -708,6 +744,10 @@ export default function ProfilesPage() {
             <div style={{ marginBottom: '16px' }}>
               <label className="label">Print Label (printed on voucher)</label>
               <input className="input-field" placeholder="e.g. 2 Hours Voucher" value={editPrintLabel} onChange={e => setEditPrintLabel(e.target.value)} />
+            </div>
+            <div style={{ marginBottom: '16px' }}>
+              <label className="label">Revenue / Price</label>
+              <input type="number" className="input-field" placeholder="e.g. 10" value={editRevenue} onChange={e => setEditRevenue(e.target.value)} />
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setEditModal(false)}>Cancel</button>

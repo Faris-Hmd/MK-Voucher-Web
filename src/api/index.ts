@@ -1,15 +1,18 @@
 import { loadConfig, RouterConfig } from '../store';
 
 const isServer = typeof window === 'undefined';
-export let SERVER_URL = isServer 
-  ? 'https://2a02-4780-7-43e7--1.sslip.io'
-  : '';
+const DEFAULT_VPS_URL = 'https://2a02-4780-7-43e7--1.sslip.io';
+
+export let SERVER_URL = DEFAULT_VPS_URL;
 
 export const setServerUrl = (url: string) => {
-  if (url === 'https://2a02-4780-7-43e7--1.sslip.io') {
-    SERVER_URL = isServer ? 'https://2a02-4780-7-43e7--1.sslip.io' : '';
+  const isLocal = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+  const targetUrl = url || DEFAULT_VPS_URL;
+
+  if (targetUrl === 'https://2a02-4780-7-43e7--1.sslip.io' || targetUrl === 'https://187-127-234-201.nip.io') {
+    SERVER_URL = (isServer || isLocal) ? targetUrl : '';
   } else {
-    SERVER_URL = url;
+    SERVER_URL = targetUrl;
   }
 };
 
@@ -138,20 +141,29 @@ export const deleteProfileAPI = async (id: string) => {
   });
 };
 
-export const renameProfileAPI = async (id: string, newName: string, printLabel?: string) => {
+export const renameProfileAPI = async (id: string, newName: string, printLabel?: string, revenue?: string | number) => {
   await apiCall('/profiles/set', {
     method: 'POST',
-    body: { id, name: newName, printLabel },
+    body: { id, name: newName, printLabel, revenue },
     requireRouterId: true
   });
 };
 
-export const createProfileAPI = async (name: string, validity: string, limitMB?: number, isUnlimited?: boolean, printLabel?: string) => {
+export const createProfileAPI = async (name: string, validity: string, limitMB?: number, isUnlimited?: boolean, printLabel?: string, revenue?: string | number) => {
   return apiCall('/profiles/add', {
     method: 'POST',
-    body: { name, validity, limitMB, isUnlimited, printLabel },
+    body: { name, validity, limitMB, isUnlimited, printLabel, revenue },
     requireRouterId: true
   });
+};
+
+export const fetchRecordsAPI = async (): Promise<any[]> => {
+  try {
+    return await apiCall('/records', { requireRouterId: true, cache: 'no-store' });
+  } catch (e) {
+    console.error("Fetch records error:", e);
+    return [];
+  }
 };
 
 export const createVouchersAPI = async (profile: string, count: number, length: number, comment?: string, limitBytesTotal?: number) => {
@@ -241,22 +253,82 @@ export const setupWireguardTunnelAPI = async (routerId: string, routerData: any)
   });
 };
 
-export const provisionRestOfConfigAPI = async (routerId: string, wifiName?: string, options?: string[]): Promise<{ success: boolean; message: string }> => {
-  return apiCall(`/provision-rest`, {
-    method: 'POST',
-    body: { wifiName, options },
-    requireRouterId: true,
-    routerIdOverride: routerId,
-    timeoutMs: 270_000 // 4.5 minutes — provisioning includes SCP file uploads
+export interface RouterProvisionStatus {
+  online: boolean;
+  timezone: string;
+  wifiName: string;
+  // Other telemetry properties
+  uptime?: string;
+  cpuLoad?: number | null;
+  totalMemory?: number | null;
+  freeMemory?: number | null;
+  activeUsers?: number;
+  status?: 'online' | 'offline';
+}
+
+export const fetchSingleRouterStatusAPI = async (id: string): Promise<RouterProvisionStatus> => {
+  return apiCall(`/routers/${id}/status`, {
+    cache: 'no-store',
+    timeoutMs: 15000
+  })
+};
+
+export const updateRouterProfileAPI = async (
+  id: string,
+  data: {
+    name?: string;
+    user?: string;
+    pass?: string;
+    model?: string;
+    owners?: string[];
+  }
+): Promise<{ success: boolean; message: string; updates?: string[]; errors?: string[] }> => {
+  return apiCall(`/routers/${id}`, {
+    method: 'PUT',
+    body: data,
+    timeoutMs: 270_000 // In case it uploads files on SSID/contact info updates
   });
 };
 
-export const updateRouterProfileAPI = async (id: string, data: { name?: string; wifiName?: string; user?: string; pass?: string; model?: string; supportName?: string; supportPhone?: string; owners?: string[] }): Promise<{ success: boolean; message: string }> => {
-  return apiCall(`/routers/${id}`, {
-    method: 'PUT',
-    body: data
+export const provisionHotspotFilesAPI = async (
+  id: string,
+  data: {
+    wifiName?: string;
+    supportName?: string;
+    supportPhone?: string;
+  }
+): Promise<{ success: boolean; message: string }> => {
+  return apiCall(`/routers/${id}/provision/hotspot-files`, {
+    method: 'POST',
+    body: data,
+    timeoutMs: 180_000
   });
 };
+
+export const provisionHotspotServerAPI = async (id: string): Promise<{ success: boolean; message: string }> => {
+  return apiCall(`/routers/${id}/provision/hotspot-server`, {
+    method: 'POST',
+    timeoutMs: 180_000
+  });
+};
+
+export const provisionWifiSSIDAPI = async (id: string, wifiName: string): Promise<{ success: boolean; message: string }> => {
+  return apiCall(`/routers/${id}/provision/wifi-ssid`, {
+    method: 'POST',
+    body: { wifiName },
+    timeoutMs: 180_000
+  });
+};
+
+export const provisionTimezoneAPI = async (id: string, timezone: string): Promise<{ success: boolean; message: string }> => {
+  return apiCall(`/routers/${id}/provision/timezone`, {
+    method: 'POST',
+    body: { timezone },
+    timeoutMs: 180_000
+  });
+};
+
+
 
 export const deleteRouterProfileAPI = async (id: string): Promise<{ success: boolean; message: string }> => {
   return apiCall(`/routers/${id}`, {
@@ -298,6 +370,7 @@ interface GenerateScriptParams {
   supportName?: string;
   supportPhone?: string;
   owners?: string[];
+  timezone?: string;
 }
 
 export const generateCloudScriptAPI = async (params: GenerateScriptParams): Promise<{ script: string; router: any }> => {

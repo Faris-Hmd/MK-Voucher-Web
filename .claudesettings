@@ -1,0 +1,3 @@
+# Project Rules
+- **NEVER AUTO DEPLOY**: Do not automate deployment. Never execute `deploy.sh` or deployment commands automatically. Always ask the user for explicit confirmation/approval before deploying any changes.
+- **Default Timezone**: The default timezone is `Africa/Khartoum`.

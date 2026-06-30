@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Laptop } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop, ClipboardList } from 'lucide-react';
 
 const tabs = [
   { href: '/vouchers', label: 'Vouchers', icon: Ticket },
   { href: '/profiles', label: 'Profiles', icon: Server },
   { href: '/batch', label: 'Batch', icon: Layers },
+  { href: '/records', label: 'Records', icon: ClipboardList },
   { href: '/users', label: 'Users', icon: Users },
   { href: '/aps', label: 'Devices', icon: Laptop },
 ];

@@ -188,11 +188,16 @@ export default function RouterSelection({
       return;
     }
 
+    const parsedOwners = ownersList.split(',').map(e => e.trim()).filter(Boolean);
+    if (parsedOwners.length === 0) {
+      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
+      return;
+    }
+
     setIsLoading(true);
     try {
       await updateRouterProfileAPI(editingRouterId, {
         name: deviceName,
-        wifiName: wifiName,
         user: user,
         pass: pass,
         model: routerModel,
@@ -215,6 +220,15 @@ export default function RouterSelection({
   const handleAutoProvisionVPN = async () => {
     if (!ip || !user) {
       showAlert('Credentials Required', 'Please fill out the Local IP and Administrator credentials.', 'warning');
+      return;
+    }
+
+    const ownersArray = ownersList
+      .split(',')
+      .map(e => e.trim())
+      .filter(Boolean);
+    if (ownersArray.length === 0) {
+      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
       return;
     }
 
@@ -257,13 +271,18 @@ export default function RouterSelection({
 
   // Show Terminal Script Modal
   const handleGenerateScriptModal = async () => {
+    const ownersArray = ownersList
+      .split(',')
+      .map(e => e.trim())
+      .filter(Boolean);
+    if (ownersArray.length === 0) {
+      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
+      return;
+    }
+
     setIsLoading(true);
     try {
       const routerId = editingRouterId || `cloud_${Date.now()}`;
-      const ownersArray = ownersList
-        .split(',')
-        .map(e => e.trim())
-        .filter(Boolean);
 
       const data = await generateCloudScriptAPI({
         id: routerId,

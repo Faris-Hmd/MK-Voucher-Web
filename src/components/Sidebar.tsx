@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
@@ -101,6 +101,7 @@ export default function Sidebar({
     { href: '/vouchers', label: 'Vouchers', icon: Ticket },
     { href: '/profiles', label: 'Profiles', icon: Server },
     { href: '/batch', label: 'Batch & Print', icon: Layers },
+    { href: '/records', label: 'Records', icon: ClipboardList },
     { href: '/users', label: 'Users', icon: Users },
     { href: '/aps', label: 'Devices', icon: Laptop },
     { href: '/settings', label: 'Settings', icon: Settings },
@@ -193,7 +194,8 @@ export default function Sidebar({
             style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '10px',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              gap: collapsed ? '0' : '10px',
               padding: '7px 10px',
               borderRadius: '10px',
               backgroundColor: 'transparent',
@@ -245,7 +247,8 @@ export default function Sidebar({
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '10px',
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                gap: collapsed ? '0' : '10px',
                 padding: '7px 10px',
                 borderRadius: '10px',
                 color: item.isActive ? '#fff' : 'var(--text-muted)',
@@ -305,7 +308,8 @@ export default function Sidebar({
                   style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '10px',
+                    justifyContent: collapsed ? 'center' : 'flex-start',
+                    gap: collapsed ? '0' : '10px',
                     padding: '7px 10px',
                     borderRadius: '10px',
                     color: isActive ? '#fff' : 'var(--text-muted)',
@@ -355,7 +359,7 @@ export default function Sidebar({
             display: 'flex',
             alignItems: 'center',
             justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: '12px',
+            gap: collapsed ? '0' : '12px',
             padding: collapsed ? '7px 10px' : '10px 16px',
             borderRadius: '10px',
             color: 'var(--text-muted)',
@@ -400,7 +404,7 @@ export default function Sidebar({
               display: 'flex', 
               alignItems: 'center', 
               justifyContent: collapsed ? 'center' : 'flex-start',
-              gap: '10px',
+              gap: collapsed ? '0' : '10px',
               padding: collapsed ? '0' : '0 10px',
               boxSizing: 'border-box'
             }}>
