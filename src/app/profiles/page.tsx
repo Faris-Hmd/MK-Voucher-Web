@@ -197,6 +197,29 @@ export default function ProfilesPage() {
           const revenueText = revenuePart ? revenuePart.split(':')[1] : '';
           const isDataBased = !!limitText;
 
+          // Parse validity from on-login script
+          let validityText = '';
+          const onLogin = (p as any)['on-login'] || '';
+          if (onLogin) {
+            const addDaysMatch = onLogin.match(/:local addDays (\d+);/);
+            const addHoursMatch = onLogin.match(/:local addHours ([\d:]+);/);
+            if (addDaysMatch && addHoursMatch) {
+              const daysVal = parseInt(addDaysMatch[1], 10);
+              const timeParts = addHoursMatch[1].split(':');
+              const hoursVal = parseInt(timeParts[0], 10);
+              const minsVal = parseInt(timeParts[1], 10);
+              
+              const vParts = [];
+              if (daysVal > 0) vParts.push(`${daysVal}d`);
+              if (hoursVal > 0) vParts.push(`${hoursVal}h`);
+              if (minsVal > 0) vParts.push(`${minsVal}m`);
+              validityText = vParts.join(' ');
+            }
+          }
+          if (!validityText && (p as any)['session-timeout']) {
+            validityText = (p as any)['session-timeout'];
+          }
+
           return (
             <div key={p['.id']} className="list-item-card" style={{ display: 'flex', alignItems: 'center' }}>
               <div style={{ width: '36px', height: '36px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center', marginRight: '12px', backgroundColor: 'var(--secondary)', display: 'flex', flexShrink: 0 }}>
@@ -223,12 +246,12 @@ export default function ProfilesPage() {
                   {limitText ? (
                     <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(34,197,94,0.06)', borderColor: 'rgba(34,197,94,0.12)' }}>
                       <Download size={9} color="#22c55e" style={{ marginRight: '3px' }} />
-                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '600' }}>{limitText}</span>
+                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '600' }}>{limitText} Limit</span>
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                      <Clock size={9} color="var(--text-muted)" style={{ marginRight: '3px' }} />
-                      <span style={{ color: 'var(--text-muted)', fontSize: '9px', fontWeight: '600' }}>Time Uptime</span>
+                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(59,130,246,0.06)', borderColor: 'rgba(59,130,246,0.12)' }}>
+                      <Clock size={9} color="var(--primary)" style={{ marginRight: '3px' }} />
+                      <span style={{ color: 'var(--primary)', fontSize: '9px', fontWeight: '600' }}>{validityText || 'No Limit'} Validity</span>
                     </div>
                   )}
 
