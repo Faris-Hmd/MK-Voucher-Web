@@ -133,7 +133,7 @@ export default function BatchPage() {
     const diffMs = now.getTime() - dateObj.getTime();
     
     if (diffMs < 0) {
-      return 'just now';
+      return 'created just now';
     }
 
     const diffMins = Math.floor(diffMs / (1000 * 60));
@@ -141,13 +141,21 @@ export default function BatchPage() {
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffDays > 0) {
-      return `created since ${diffDays} day${diffDays !== 1 ? 's' : ''}`;
+      return `created ${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
     } else if (diffHours > 0) {
-      return `created since ${diffHours} hour${diffHours !== 1 ? 's' : ''}`;
+      return `created ${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
     } else {
-      return `created since ${Math.max(1, diffMins)} min${diffMins !== 1 ? 's' : ''}`;
+      return `created ${Math.max(1, diffMins)} min${diffMins !== 1 ? 's' : ''} ago`;
     }
   };
+
+  const stripSeconds = (dateStr: string | null | undefined): string => {
+    if (!dateStr) return '';
+    return dateStr.replace(/:(\d{2}):(\d{2})(\s?[AP]M)?$/i, (match, p1, p2, p3) => {
+      return `:${p1}${p3 || ''}`;
+    });
+  };
+
 
   const handleDeleteGroup = async (prof: string, userNames: string[]) => {
     showConfirm(
@@ -275,12 +283,10 @@ export default function BatchPage() {
                   </span>
                   {!selectedBatch.isProfileGroup && getBatchElapsed(selectedBatch.comment) && (
                     <span style={{ 
-                      padding: '4px 8px', 
-                      borderRadius: '8px', 
-                      backgroundColor: 'rgba(59, 116, 214, 0.12)', 
-                      color: 'var(--primary)', 
+                      padding: '4px 0', 
+                      color: 'var(--text-muted)', 
                       fontSize: '11px', 
-                      fontWeight: '700',
+                      fontWeight: '500',
                       whiteSpace: 'nowrap'
                     }}>
                       {getBatchElapsed(selectedBatch.comment)}
@@ -581,10 +587,10 @@ export default function BatchPage() {
                     {(u.loginDate || u.expDate) && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '14px', marginTop: '2px' }}>
                         {u.loginDate && (
-                          <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.loginDate}</span></span>
+                          <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.loginDate)}</span></span>
                         )}
                         {u.expDate && (
-                          <span>Expires: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.expDate}</span></span>
+                          <span>Expires: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.expDate)}</span></span>
                         )}
                         {u.expDate && (
                           <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({getRemainingTimeStr(u.remainingSeconds)})</span>
@@ -634,10 +640,10 @@ export default function BatchPage() {
                       {(u.loginDate || u.expDate) && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '22px', marginTop: '2px' }}>
                           {u.loginDate && (
-                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.loginDate}</span></span>
+                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.loginDate)}</span></span>
                           )}
                           {u.expDate && (
-                            <span>Expired: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.expDate}</span></span>
+                            <span>Expired: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.expDate)}</span></span>
                           )}
                         </div>
                       )}
@@ -712,14 +718,11 @@ export default function BatchPage() {
             {!batch.isProfileGroup && getBatchElapsed(batch.comment) && (
               <span style={{ 
                 position: 'absolute',
-                top: '6px',
+                top: '8px',
                 right: '12px',
-                fontSize: '8.5px', 
-                fontWeight: '700', 
-                backgroundColor: 'rgba(59, 116, 214, 0.12)', 
-                color: 'var(--primary)', 
-                padding: '2px 6px', 
-                borderRadius: '4px',
+                fontSize: '9.5px', 
+                fontWeight: '500', 
+                color: 'var(--text-muted)', 
                 whiteSpace: 'nowrap'
               }}>
                 {getBatchElapsed(batch.comment)}

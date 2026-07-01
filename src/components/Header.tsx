@@ -275,6 +275,25 @@ export default function Header({
                 </div>
               )}
 
+              {resources['router-time'] && (
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  padding: '2px 6px',
+                  borderRadius: '6px',
+                  backgroundColor: 'var(--secondary)',
+                  border: '1px solid var(--glass-border)',
+                  height: '22px',
+                  boxSizing: 'border-box',
+                  fontSize: '9.5px',
+                  color: 'var(--text-muted)'
+                }}>
+                  <Clock size={10} color="#3b82f6" />
+                  <span style={{ fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{resources['router-time']}</span>
+                </div>
+              )}
+
               {(() => {
                 const temp = getTemperature();
                 if (temp === null || temp === undefined) return null;

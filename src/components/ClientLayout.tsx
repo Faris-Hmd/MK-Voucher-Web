@@ -351,6 +351,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     'cpu-load': activeRouterWsData.cpuLoad,
     'free-memory': activeRouterWsData.freeMemory,
     'total-memory': activeRouterWsData.totalMemory,
+    'router-time': activeRouterWsData.routerTime,
   } : null;
   const health = isConnected ? activeRouterWsData.health : null;
 
