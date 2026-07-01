@@ -381,10 +381,10 @@ export default function Sidebar({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: collapsed ? '20px' : 'auto' }}>
-            {theme === 'dark' ? <Moon size={18} color="var(--primary)" /> : <Sun size={18} color="var(--primary)" />}
+            {theme === 'dark' ? <Sun size={18} color="var(--primary)" /> : <Moon size={18} color="var(--primary)" />}
           </div>
           {!collapsed && (
-            <span>{theme === 'dark' ? 'Dark Mode' : 'Light Mode'}</span>
+            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
           )}
         </button>
 
