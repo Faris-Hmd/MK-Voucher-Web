@@ -4,18 +4,14 @@ import React, { useState, useEffect } from 'react';
 import useSWR from 'swr';
 import { fetchRecordsAPI } from '@/api';
 import { 
-  ClipboardList, Search, RefreshCw, User, 
-  Clock, PlusCircle, MinusCircle, Tag, DollarSign,
-  Calendar, Edit3, Layers, ChevronDown, ChevronUp
+  Search, RefreshCw, User, Clock, Plus, Trash2, Edit2, 
+  Tag, DollarSign, Calendar, Layers, ChevronDown, 
+  XCircle, Download, ArrowRight, ClipboardList
 } from 'lucide-react';
+import LoadingSpinner from '@/components/LoadingSpinner';
 
 // ==========================================
-// 1. MODEL (API call via fetchRecordsAPI)
-// ==========================================
-// Handled by '@/api/fetchRecordsAPI' and SWR
-
-// ==========================================
-// 2. PRESENTER
+// 1. PRESENTER
 // ==========================================
 function useRecordsPresenter() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -71,7 +67,7 @@ function useRecordsPresenter() {
 }
 
 // ==========================================
-// 3. VIEW
+// 2. VIEW
 // ==========================================
 interface RecordsViewProps {
   presenter: ReturnType<typeof useRecordsPresenter>;
@@ -114,101 +110,58 @@ function RecordsView({ presenter }: RecordsViewProps) {
   };
 
   return (
-    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       
-      {/* Top Glassmorphic Loading Indicator */}
-      {isValidating && (
-        <div style={{
-          position: 'fixed',
-          top: '16px',
-          left: '50%',
-          transform: 'translateX(-50%)',
-          backgroundColor: 'var(--secondary)',
-          border: '1px solid var(--glass-border)',
-          padding: '6px 16px',
-          borderRadius: '20px',
-          fontSize: '11px',
-          fontWeight: '700',
-          color: 'var(--primary)',
-          zIndex: 9999,
-          pointerEvents: 'none',
-          backdropFilter: 'blur(10px)',
-          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '6px'
-        }}>
-          <RefreshCw size={10} className="spinner" style={{ animation: 'spin 1s linear infinite' }} />
-          <span>Synchronizing logs...</span>
-        </div>
-      )}
+      {/* Non-blocking top loading spinner to align with other screens */}
+      {isValidating && <LoadingSpinner overlay message="Syncing audit logs..." />}
 
-      {/* Header section */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <h1 style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0, display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <ClipboardList size={16} color="var(--primary)" />
-            Audit Records & Logs
-          </h1>
-          <p style={{ fontSize: '11px', color: 'var(--text-muted)', margin: '4px 0 0' }}>
-            History of hotspot profile configurations and router events.
-          </p>
-        </div>
-        <button
-          onClick={onRefresh}
-          style={{
-            width: '32px',
-            height: '32px',
-            borderRadius: '8px',
-            border: '1px solid var(--glass-border)',
-            backgroundColor: 'var(--secondary)',
-            color: 'var(--primary)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            transition: 'background-color 0.2s'
-          }}
-          title="Refresh Logs"
+      {/* Header section - Unified with other views */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+        <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
+          AUDIT LOGS ({records.length})
+        </h2>
+        <button 
+          onClick={onRefresh} 
+          disabled={isLoading || isValidating} 
+          style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}
         >
-          <RefreshCw size={14} />
+          {isValidating ? (
+            <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} />
+          ) : (
+            <RefreshCw size={16} color="var(--primary)" />
+          )}
         </button>
       </div>
 
-      {/* Filters & Search */}
-      <div className="glass-card" style={{ padding: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <Search size={14} color="var(--text-muted)" style={{ position: 'absolute', left: '10px' }} />
+      {/* Search Bar & Dropdown - Placed side-by-side with no extra container wrapper */}
+      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+        {/* Search Field */}
+        <div style={{ flex: 2, minWidth: '240px', display: 'flex', alignItems: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '10px', borderWidth: '1.2px', borderStyle: 'solid', borderColor: 'var(--glass-border)', padding: '0 10px', height: '38px' }}>
+          <Search size={16} color="var(--text-muted)" style={{ marginRight: '6px' }} />
           <input
-            type="text"
-            placeholder="Search by profile name, operator, or action..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            style={{
-              width: '100%',
-              height: '34px',
-              padding: '0 10px 0 32px',
-              borderRadius: '6px',
-              backgroundColor: 'var(--input-bg)',
-              border: '1px solid var(--glass-border)',
-              color: 'var(--foreground)',
-              fontSize: '12px',
-              outline: 'none'
-            }}
+            placeholder="Search by profile, operator, action..."
+            style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none' }}
           />
+          {searchTerm.length > 0 && (
+            <button onClick={() => setSearchTerm('')} style={{ display: 'flex', background: 'none', border: 'none', cursor: 'pointer' }}>
+              <XCircle size={16} color="var(--text-muted)" />
+            </button>
+          )}
         </div>
 
-        {/* Custom Filter Dropdown */}
-        <div style={{ position: 'relative' }}>
+        {/* Dropdown Action Filter */}
+        <div style={{ flex: 1, minWidth: '180px', position: 'relative' }}>
           <button
             onClick={() => setIsFilterDropdownOpen(!isFilterDropdownOpen)}
             style={{
               width: '100%',
-              height: '34px',
+              height: '38px',
               padding: '0 12px',
-              borderRadius: '6px',
-              backgroundColor: 'var(--secondary)',
-              border: '1px solid var(--glass-border)',
+              borderRadius: '10px',
+              backgroundColor: 'var(--card-bg)',
+              border: '1.2px solid var(--glass-border)',
               color: 'var(--foreground)',
               fontSize: '12px',
               fontWeight: '600',
@@ -216,8 +169,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
               alignItems: 'center',
               justifyContent: 'space-between',
               cursor: 'pointer',
-              outline: 'none',
-              transition: 'border-color 0.15s ease'
+              outline: 'none'
             }}
           >
             <span>
@@ -245,26 +197,16 @@ function RecordsView({ presenter }: RecordsViewProps) {
 
           {isFilterDropdownOpen && (
             <>
-              {/* Overlay backdrop to close dropdown on click outside */}
               <div 
                 onClick={() => setIsFilterDropdownOpen(false)}
-                style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  zIndex: 999
-                }}
+                style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, zIndex: 999 }}
               />
-              
-              {/* Dropdown Menu Option List */}
               <div style={{
                 position: 'absolute',
-                top: '38px',
+                top: '42px',
                 left: 0,
                 right: 0,
-                backgroundColor: 'rgba(30, 41, 59, 0.95)', // dark glass color
+                backgroundColor: 'rgba(30, 41, 59, 0.95)',
                 backdropFilter: 'blur(12px)',
                 border: '1px solid var(--glass-border)',
                 borderRadius: '8px',
@@ -275,11 +217,11 @@ function RecordsView({ presenter }: RecordsViewProps) {
               }}>
                 {[
                   { id: 'ALL', label: 'All Operations' },
-                  { id: 'CREATE_PROFILE', label: 'Created Profile' },
-                  { id: 'EDIT_PROFILE', label: 'Modified Profile' },
-                  { id: 'DELETE_PROFILE', label: 'Deleted Profile' },
-                  { id: 'CREATE_BATCH', label: 'Created Batch' },
-                  { id: 'DELETE_BATCH', label: 'Deleted Batch' }
+                  { id: 'CREATE_PROFILE', label: 'Created Profiles' },
+                  { id: 'EDIT_PROFILE', label: 'Modified Profiles' },
+                  { id: 'DELETE_PROFILE', label: 'Deleted Profiles' },
+                  { id: 'CREATE_BATCH', label: 'Created Batches' },
+                  { id: 'DELETE_BATCH', label: 'Deleted Batches' }
                 ].map((act) => {
                   const isSelected = selectedAction === act.id;
                   return (
@@ -293,7 +235,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
                         width: '100%',
                         padding: '8px 12px',
                         border: 'none',
-                        backgroundColor: isSelected ? 'rgba(var(--primary-rgb, 14, 165, 233), 0.12)' : 'transparent',
+                        backgroundColor: isSelected ? 'rgba(14, 165, 233, 0.12)' : 'transparent',
                         color: isSelected ? 'var(--primary)' : 'var(--text-muted)',
                         fontSize: '12px',
                         fontWeight: isSelected ? '700' : '500',
@@ -302,8 +244,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
                         borderRadius: '6px',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
-                        transition: 'background-color 0.15s ease, color 0.15s ease'
+                        justifyContent: 'space-between'
                       }}
                     >
                       <span>{act.label}</span>
@@ -319,11 +260,11 @@ function RecordsView({ presenter }: RecordsViewProps) {
         </div>
       </div>
 
-      {/* Records Listing */}
+      {/* Audit Log Cards List */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {isLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
-            <RefreshCw size={24} className="spinner" style={{ animation: 'spin 1.5s linear infinite', marginBottom: '10px', color: 'var(--primary)' }} />
+            <div className="spinner" style={{ width: '20px', height: '20px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent', marginBottom: '10px' }} />
             <span style={{ fontSize: '12px' }}>Loading audit records...</span>
           </div>
         ) : error ? (
@@ -331,7 +272,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
             Failed to load audit logs. Please try again.
           </div>
         ) : records.length === 0 ? (
-          <div className="glass-card" style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)' }}>
+          <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)', borderRadius: '12px', border: '1.2px dashed var(--glass-border)', backgroundColor: 'var(--card-bg)' }}>
             <ClipboardList size={32} style={{ margin: '0 auto 10px', opacity: 0.3 }} />
             <p style={{ margin: 0, fontSize: '12px' }}>No matching audit logs found.</p>
           </div>
@@ -347,8 +288,8 @@ function RecordsView({ presenter }: RecordsViewProps) {
             if (isCreate) actionText = 'Created Profile';
             if (isDelete) actionText = 'Deleted Profile';
             if (isEdit) actionText = 'Modified Profile';
-            if (isCreateBatch) actionText = 'Created Voucher Batch';
-            if (isDeleteBatch) actionText = 'Deleted Voucher Batch';
+            if (isCreateBatch) actionText = 'Created Batch';
+            if (isDeleteBatch) actionText = 'Deleted Batch';
 
             let displayName = rec.details?.name || 'Unknown';
             if (isCreateBatch || isDeleteBatch) {
@@ -359,20 +300,20 @@ function RecordsView({ presenter }: RecordsViewProps) {
 
             let iconColor = '#0ea5e9';
             let iconBg = 'rgba(14, 165, 233, 0.08)';
-            let ActionIcon = PlusCircle;
+            let ActionIcon = Plus;
 
             if (isCreate) {
               iconColor = '#22c55e';
               iconBg = 'rgba(34, 197, 94, 0.08)';
-              ActionIcon = PlusCircle;
+              ActionIcon = Plus;
             } else if (isDelete) {
               iconColor = '#ef4444';
               iconBg = 'rgba(239, 68, 68, 0.08)';
-              ActionIcon = MinusCircle;
+              ActionIcon = Trash2;
             } else if (isEdit) {
               iconColor = '#eab308';
               iconBg = 'rgba(234, 179, 8, 0.08)';
-              ActionIcon = Edit3;
+              ActionIcon = Edit2;
             } else if (isCreateBatch) {
               iconColor = '#8b5cf6';
               iconBg = 'rgba(139, 92, 246, 0.08)';
@@ -380,7 +321,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
             } else if (isDeleteBatch) {
               iconColor = '#ef4444';
               iconBg = 'rgba(239, 68, 68, 0.08)';
-              ActionIcon = Layers;
+              ActionIcon = Trash2;
             }
 
             const hasDetails = !!(
@@ -393,170 +334,155 @@ function RecordsView({ presenter }: RecordsViewProps) {
             const isExpanded = !!expandedIds[rec.id];
 
             return (
-              <div 
-                key={rec.id} 
-                className="list-item-card" 
-                onClick={hasDetails ? () => toggleExpand(rec.id) : undefined}
-                style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  padding: '12px 14px',
-                  cursor: hasDetails ? 'pointer' : 'default',
-                  userSelect: 'none'
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'flex-start', width: '100%' }}>
-                  {/* Icon Column */}
-                  <div style={{ 
-                    width: '32px', 
-                    height: '32px', 
-                    borderRadius: '6px', 
-                    alignItems: 'center', 
-                    justifyContent: 'center', 
-                    marginRight: '12px', 
-                    backgroundColor: iconBg, 
-                    display: 'flex',
-                    flexShrink: 0,
-                    marginTop: '2px'
-                  }}>
-                    <ActionIcon size={16} color={iconColor} />
+              <div key={rec.id} style={{ display: 'flex', flexDirection: 'column' }}>
+                <div 
+                  className="user-card-compact" 
+                  onClick={hasDetails ? () => toggleExpand(rec.id) : undefined}
+                  style={{ 
+                    cursor: hasDetails ? 'pointer' : 'default',
+                    minHeight: '58px',
+                    marginBottom: (hasDetails && isExpanded) ? '0' : '6px',
+                    borderBottomLeftRadius: (hasDetails && isExpanded) ? '0' : '8px',
+                    borderBottomRightRadius: (hasDetails && isExpanded) ? '0' : '8px'
+                  }}
+                >
+                  {/* Column 1: Icon */}
+                  <div className="user-col-icon" style={{ backgroundColor: iconBg }}>
+                    <ActionIcon size={14} color={iconColor} />
                   </div>
 
-                  {/* Details Column */}
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '4px' }}>
-                      <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '700' }}>
-                        {actionText}: <span style={{ color: 'var(--primary)' }}>{displayName}</span>
-                      </span>
-                      
-                      {/* Timestamp */}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '3px', color: 'var(--text-muted)', fontSize: '10px', fontFamily: 'monospace' }}>
-                        <Clock size={10} />
-                        <span>{timeFormatted}</span>
-                      </div>
-                    </div>
-
-                    {/* Operator Info */}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)', fontSize: '10px' }}>
-                      <User size={10} />
-                      <span>Operator: <strong style={{ color: 'var(--foreground)', fontWeight: '500' }}>{rec.operator || 'System'}</strong></span>
-                    </div>
+                  {/* Column 2: Operation & Target */}
+                  <div className="user-col-info">
+                    <span className="user-name" style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>
+                      {actionText}: <span style={{ color: 'var(--primary)' }}>{displayName}</span>
+                    </span>
                   </div>
 
-                  {/* Chevron Right Side Toggle Indicator */}
-                  <div style={{ 
-                    alignSelf: 'center', 
-                    marginLeft: '12px', 
-                    color: isExpanded ? 'var(--primary)' : 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'transform 0.2s ease',
-                    transform: isExpanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                    flexShrink: 0,
-                    width: '16px',
-                    visibility: hasDetails ? 'visible' : 'hidden'
-                  }}>
-                    <ChevronDown size={16} />
+                  {/* Column 3: Operator (Actor) */}
+                  <div className="user-col-profile">
+                    <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                      <User size={10} color="var(--text-muted)" />
+                      {rec.operator || 'System'}
+                    </span>
+                  </div>
+
+                  {/* Column 4: Timestamp */}
+                  <div className="user-col-time">
+                    <span className="badge-time" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                      <Clock size={10} />
+                      {timeFormatted}
+                    </span>
+                  </div>
+
+                  {/* Column 5: Expand chevron indicator */}
+                  <div className="user-col-action">
+                    {hasDetails && (
+                      <button 
+                        className="info-btn"
+                        style={{ 
+                          transform: isExpanded ? 'rotate(180deg)' : 'none', 
+                          transition: 'transform 0.25s',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <ChevronDown size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Collapsible Panel */}
+                {/* Collapsible Panel - Clean Drawer alignment under the card */}
                 {hasDetails && isExpanded && (
                   <div 
-                    onClick={(e) => e.stopPropagation()} // prevent clicking child details toggling the card
+                    onClick={(e) => e.stopPropagation()}
                     style={{ 
-                      marginTop: '10px',
-                      padding: '8px 10px',
-                      borderRadius: '6px',
-                      backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                      border: '1px solid var(--glass-border)',
+                      padding: '12px 16px',
+                      borderBottomLeftRadius: '8px',
+                      borderBottomRightRadius: '8px',
+                      backgroundColor: 'rgba(255, 255, 255, 0.01)',
+                      borderLeft: '1.2px solid var(--glass-border)',
+                      borderRight: '1.2px solid var(--glass-border)',
+                      borderBottom: '1.2px solid var(--glass-border)',
                       display: 'flex',
                       flexDirection: 'column',
-                      gap: '6px',
-                      width: '100%'
+                      gap: '8px',
+                      width: '100%',
+                      marginBottom: '8px'
                     }}
                   >
-                    {/* Create Profile Config Details */}
+                    {/* Create Profile Details */}
                     {isCreate && rec.details && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {rec.details.validity && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                            <Calendar size={8} color="var(--text-muted)" style={{ marginRight: '2px' }} />
-                            <span style={{ color: 'var(--text-muted)', fontSize: '8px', fontWeight: '600' }}>{rec.details.validity}</span>
-                          </div>
+                          <span className="badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                            <Clock size={10} color="var(--primary)" />
+                            {rec.details.validity} Validity
+                          </span>
                         )}
-
                         {rec.details.limitMB > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                            <Tag size={8} color="var(--text-muted)" style={{ marginRight: '2px' }} />
-                            <span style={{ color: 'var(--text-muted)', fontSize: '8px', fontWeight: '600' }}>{rec.details.limitMB} MB</span>
-                          </div>
+                          <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                            <Download size={10} color="#22c55e" />
+                            {rec.details.limitMB} MB Limit
+                          </span>
                         )}
-
                         {rec.details.revenue > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(34,197,94,0.06)', borderColor: 'rgba(34,197,94,0.12)' }}>
-                            <DollarSign size={8} color="#22c55e" style={{ marginRight: '1px' }} />
-                            <span style={{ color: '#22c55e', fontSize: '8px', fontWeight: '700' }}>{rec.details.revenue} Price</span>
-                          </div>
+                          <span style={{ fontSize: '9px', fontWeight: '700', backgroundColor: 'rgba(34,197,94,0.12)', color: '#22c55e', padding: '2px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+                            ${rec.details.revenue} Revenue
+                          </span>
                         )}
                       </div>
                     )}
 
                     {/* Edit Profile Configuration Changes */}
                     {isEdit && rec.details?.changes && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', fontSize: '10px', color: 'var(--text-muted)' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>
                         {Object.entries(rec.details.changes).map(([field, val]: any) => {
                           let fieldName = field;
                           if (field === 'printLabel') fieldName = 'Print Label';
                           if (field === 'revenue') fieldName = 'Price';
                           
                           return (
-                            <div key={field} style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
-                              <span style={{ fontWeight: '600', textTransform: 'capitalize' }}>{fieldName}:</span>
-                              <span style={{ textDecoration: 'line-through', opacity: 0.6 }}>{val.from || 'none'}</span>
-                              <span style={{ color: 'var(--primary)', fontWeight: '600' }}>→</span>
-                              <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{val.to || 'none'}</span>
+                            <div key={field} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: '700', textTransform: 'capitalize', color: 'var(--foreground)' }}>{fieldName}:</span>
+                              <span style={{ textDecoration: 'line-through', opacity: 0.5 }}>{val.from || 'none'}</span>
+                              <ArrowRight size={10} color="var(--primary)" />
+                              <span style={{ color: 'var(--primary)', fontWeight: '700' }}>{val.to || 'none'}</span>
                             </div>
                           );
                         })}
                       </div>
                     )}
 
-                    {/* Create Batch configuration details */}
+                    {/* Create Batch details */}
                     {(isCreateBatch || isDeleteBatch) && rec.details && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {rec.details.count && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                            <span style={{ color: 'var(--text-muted)', fontSize: '8px', fontWeight: '600' }}>Count: {rec.details.count}</span>
-                          </div>
+                          <span className="badge-profile" style={{ fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                            Count: {rec.details.count}
+                          </span>
                         )}
-                        
                         {isCreateBatch && rec.details.profile && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(139,92,246,0.06)', borderColor: 'rgba(139,92,246,0.12)' }}>
-                            <span style={{ color: '#8b5cf6', fontSize: '8px', fontWeight: '700' }}>Profile: {rec.details.profile}</span>
-                          </div>
+                          <span style={{ fontSize: '9px', fontWeight: '700', backgroundColor: 'rgba(139,92,246,0.12)', color: '#8b5cf6', padding: '2px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center' }}>
+                            Profile: {rec.details.profile}
+                          </span>
                         )}
-
                         {isCreateBatch && rec.details.limitBytesTotal > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                            <span style={{ color: 'var(--text-muted)', fontSize: '8px', fontWeight: '600' }}>
-                              Limit: {Math.round(rec.details.limitBytesTotal / (1024 * 1024))} MB
-                            </span>
-                          </div>
+                          <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                            <Download size={10} color="#22c55e" />
+                            Limit: {Math.round(rec.details.limitBytesTotal / (1024 * 1024))} MB
+                          </span>
                         )}
-
-                        {isCreateBatch && rec.details.comment && (
-                          <div style={{ display: 'flex', alignItems: 'center', padding: '1px 5px', borderRadius: '4px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                            <span style={{ color: 'var(--text-muted)', fontSize: '8px', fontWeight: '600' }}>Comment: {rec.details.comment}</span>
-                          </div>
+                        {rec.details.comment && (
+                          <span className="badge-profile" style={{ fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                            Comment: {rec.details.comment}
+                          </span>
                         )}
                       </div>
                     )}
 
                     {/* Batch Pins List */}
                     {isDeleteBatch && rec.details?.pins && (
-                      <div style={{ fontSize: '10px', color: 'var(--text-muted)', lineHeight: 1.3 }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
                         <strong style={{ color: 'var(--foreground)' }}>Deleted PINs:</strong>{' '}
                         {rec.details.pins.slice(0, 16).join(', ')}
                         {rec.details.pins.length > 16 ? `... (+${rec.details.pins.length - 16} more)` : ''}
@@ -574,7 +500,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
 }
 
 // ==========================================
-// 4. MAIN PAGE CONTAINER
+// 3. MAIN PAGE CONTAINER
 // ==========================================
 export default function RecordsPage() {
   const presenter = useRecordsPresenter();
