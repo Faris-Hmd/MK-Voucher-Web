@@ -1157,3 +1157,46 @@ input, textarea {
     padding: 0 16px;
   }
 }
+
+/* Batch Detail Header Card */
+.batch-detail-header-card {
+  padding: 16px 20px; 
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+}
+
+.batch-detail-header-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+}
+
+.batch-detail-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .batch-detail-header-card {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 14px;
+    gap: 14px;
+  }
+  .batch-detail-header-info {
+    gap: 10px;
+  }
+  .batch-detail-header-actions {
+    width: 100%;
+  }
+  .batch-detail-header-actions .btn-primary {
+    flex: 1;
+  }
+}
+

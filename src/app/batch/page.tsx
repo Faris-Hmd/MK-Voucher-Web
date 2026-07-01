@@ -435,56 +435,59 @@ export default function BatchPage() {
             </button>
           </div>
 
-          <div className="glass-card" style={{ padding: '14px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-              <div>
-                <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>
-                  {selectedBatch.isProfileGroup ? 'Voucher Profile' : 'Batch Generated Time'}
+          <div className="glass-card batch-detail-header-card">
+            <div className="batch-detail-header-info">
+              <div style={{ 
+                width: '40px', 
+                height: '40px', 
+                borderRadius: '10px', 
+                backgroundColor: 'rgba(var(--primary-rgb), 0.1)', 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: 'center',
+                flexShrink: 0
+              }}>
+                <Ticket size={20} color="var(--primary)" />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+                <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {selectedBatch.isProfileGroup ? selectedBatch.profile : formatBatchTime(selectedBatch.comment)}
                 </span>
-                <div style={{ display: 'flex', gap: '6px', marginTop: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <span style={{ padding: '4px 8px', borderRadius: '8px', backgroundColor: 'rgba(var(--primary-rgb), 0.1)', color: 'var(--primary)', fontSize: '11px', fontWeight: '700' }}>
-                    {selectedBatch.isProfileGroup ? selectedBatch.profile : formatBatchTime(selectedBatch.comment)}
-                  </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--text-muted)' }}>
                   {!selectedBatch.isProfileGroup && getBatchElapsed(selectedBatch.comment) && (
-                    <span style={{ 
-                      padding: '4px 0', 
-                      color: 'var(--text-muted)', 
-                      fontSize: '11px', 
-                      fontWeight: '500',
-                      whiteSpace: 'nowrap'
-                    }}>
-                      {getBatchElapsed(selectedBatch.comment)}
-                    </span>
+                    <>
+                      <span>{getBatchElapsed(selectedBatch.comment)}</span>
+                      <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: 'var(--text-muted)' }} />
+                    </>
                   )}
+                  <span style={{ color: 'var(--primary)', fontWeight: '700' }}>{selectedBatch.profile}</span>
                 </div>
               </div>
-              {!selectedBatch.isProfileGroup && (
-                <div style={{ textAlign: 'right' }}>
-                  <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600', display: 'block' }}>Profile</span>
-                  <span style={{ 
-                    marginTop: '6px',
-                    display: 'inline-block',
-                    padding: '4px 8px', 
-                    borderRadius: '8px', 
-                    backgroundColor: 'rgba(var(--primary-rgb), 0.1)', 
-                    color: 'var(--primary)', 
-                    fontSize: '11px', 
-                    fontWeight: '700' 
-                  }}>
-                    {selectedBatch.profile}
-                  </span>
-                </div>
-              )}
             </div>
 
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button className="btn-primary" style={{ flex: 1, gap: '6px' }} onClick={handlePrintGroup}>
+            <div className="batch-detail-header-actions">
+              <button className="btn-primary" style={{ padding: '0 16px', height: '40px', borderRadius: '10px', gap: '6px', fontSize: '13px', fontWeight: '750' }} onClick={handlePrintGroup}>
                 <Printer size={15} /> Print Unused ({selectedBatch.unusedCount})
               </button>
-              <button onClick={() => {
-                const groupLabel = selectedBatch.isProfileGroup ? selectedBatch.profile : `${selectedBatch.profile} (${selectedBatch.comment})`;
-                handleDeleteGroup(groupLabel, allUsers);
-              }} style={{ width: '42px', height: '42px', borderRadius: '10px', backgroundColor: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} disabled={isDeleting}>
+              <button 
+                onClick={() => {
+                  const groupLabel = selectedBatch.isProfileGroup ? selectedBatch.profile : `${selectedBatch.profile} (${selectedBatch.comment})`;
+                  handleDeleteGroup(groupLabel, allUsers);
+                }} 
+                style={{ 
+                  width: '40px', 
+                  height: '40px', 
+                  borderRadius: '10px', 
+                  backgroundColor: 'rgba(239, 68, 68, 0.08)', 
+                  border: '1px solid rgba(239, 68, 68, 0.15)',
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'center',
+                  cursor: 'pointer'
+                }} 
+                disabled={isDeleting}
+                title="Delete Batch"
+              >
                 <Trash2 size={16} color="#ef4444" />
               </button>
             </div>
