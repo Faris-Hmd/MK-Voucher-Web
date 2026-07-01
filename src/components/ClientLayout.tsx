@@ -220,6 +220,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     let reconnectTimeout: any;
     let pollingInterval: any = null;
     let isWsConnected = false;
+    let wsAttempts = 0;
 
     const startPolling = () => {
       if (pollingInterval) return;
@@ -251,10 +252,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         wsUrl = storedUrl.replace(/^http/, 'ws') + '/ws';
       }
 
+      if (wsAttempts > 0 && wsUrl === 'wss://2a02-4780-7-43e7--1.sslip.io/ws') {
+        wsUrl = 'wss://187-127-234-201.nip.io/ws';
+      }
+
       ws = new WebSocket(wsUrl);
       
       ws.onopen = async () => {
         isWsConnected = true;
+        wsAttempts = 0;
         stopPolling();
         try {
           const token = await auth.currentUser?.getIdToken(true);
@@ -277,12 +283,14 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
       ws.onclose = () => {
         isWsConnected = false;
+        wsAttempts++;
         startPolling();
         reconnectTimeout = setTimeout(connectWs, 5000);
       };
 
       ws.onerror = () => {
         isWsConnected = false;
+        wsAttempts++;
         startPolling();
       };
     };

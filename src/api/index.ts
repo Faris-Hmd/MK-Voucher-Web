@@ -6,11 +6,17 @@ const DEFAULT_VPS_URL = 'https://2a02-4780-7-43e7--1.sslip.io';
 export let SERVER_URL = DEFAULT_VPS_URL;
 
 export const setServerUrl = (url: string) => {
-  const isLocal = typeof window !== 'undefined' && window.location.hostname === 'localhost';
   const targetUrl = url || DEFAULT_VPS_URL;
 
+  if (isServer) {
+    SERVER_URL = targetUrl;
+    return;
+  }
+
   if (targetUrl === 'https://2a02-4780-7-43e7--1.sslip.io' || targetUrl === 'https://187-127-234-201.nip.io') {
-    SERVER_URL = (isServer || isLocal) ? targetUrl : '';
+    // For default VPS URLs, always use relative path '' in the browser so that requests
+    // are routed through Next.js middleware (solving CORS & DNS lookup failures).
+    SERVER_URL = '';
   } else {
     SERVER_URL = targetUrl;
   }
@@ -93,10 +99,43 @@ const apiCall = async <T = any>(
       signal: controller.signal
     });
   } catch (err: any) {
+    clearTimeout(timeoutId);
+
     if (err?.name === 'AbortError') {
       throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s. The server may still be processing — check back shortly.`);
     }
-    throw new Error(`Network error: Unable to reach server. Check your connection.`);
+
+    // Try fallback from sslip.io to nip.io if request failed due to network/DNS
+    if (url.includes('2a02-4780-7-43e7--1.sslip.io')) {
+      const fallbackUrl = url.replace('2a02-4780-7-43e7--1.sslip.io', '187-127-234-201.nip.io');
+      console.warn(`Failed to reach ${url}. Retrying with fallback: ${fallbackUrl}`);
+
+      const fallbackController = new AbortController();
+      const fallbackTimeoutId = setTimeout(() => fallbackController.abort(), timeoutMs);
+      try {
+        res = await fetch(fallbackUrl, {
+          method,
+          headers,
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+          cache,
+          signal: fallbackController.signal
+        });
+
+        // Update SERVER_URL so we don't have to keep retrying in the future
+        if (SERVER_URL.includes('2a02-4780-7-43e7--1.sslip.io')) {
+          SERVER_URL = SERVER_URL.replace('2a02-4780-7-43e7--1.sslip.io', '187-127-234-201.nip.io');
+        }
+        clearTimeout(fallbackTimeoutId);
+      } catch (fallbackErr: any) {
+        clearTimeout(fallbackTimeoutId);
+        if (fallbackErr?.name === 'AbortError') {
+          throw new Error(`Request timed out after ${Math.round(timeoutMs / 1000)}s.`);
+        }
+        throw new Error(`Network error: Unable to reach server at either primary or fallback address.`);
+      }
+    } else {
+      throw new Error(`Network error: Unable to reach server. Check your connection.`);
+    }
   } finally {
     clearTimeout(timeoutId);
   }

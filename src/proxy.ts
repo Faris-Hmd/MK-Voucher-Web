@@ -5,7 +5,7 @@ export function proxy(request: NextRequest) {
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const remoteUrl = new URL(
       `${request.nextUrl.pathname}${request.nextUrl.search}`,
-      'https://2a02-4780-7-43e7--1.sslip.io'
+      'https://187-127-234-201.nip.io'
     );
 
     const requestHeaders = new Headers(request.headers);
