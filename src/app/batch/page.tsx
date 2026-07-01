@@ -493,24 +493,45 @@ export default function BatchPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-            <div style={{ flex: 1, backgroundColor: 'var(--secondary)', padding: '10px', borderRadius: '12px', border: '1px solid var(--glass-border)', textAlign: 'center' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '600' }}>TOTAL</span>
-              <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--foreground)', marginTop: '2px' }}>{selectedBatch.originalCount}</div>
+          <div className="batch-stats-grid">
+            <div className="stat-counter-card total">
+              <div className="stat-counter-info">
+                <span className="stat-counter-label">Total</span>
+                <span className="stat-counter-value">{selectedBatch.originalCount}</span>
+              </div>
+              <div className="stat-counter-icon-wrapper">
+                <Layers size={14} color="var(--primary)" />
+              </div>
             </div>
-            <div style={{ flex: 1, backgroundColor: 'rgba(34, 197, 94, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(34, 197, 94, 0.15)', textAlign: 'center' }}>
-              <span style={{ fontSize: '10px', color: '#22c55e', fontWeight: '600' }}>UNUSED</span>
-              <div style={{ fontSize: '16px', fontWeight: '700', color: '#22c55e', marginTop: '2px' }}>{selectedBatch.unusedCount}</div>
+            <div className="stat-counter-card unused">
+              <div className="stat-counter-info">
+                <span className="stat-counter-label">Unused</span>
+                <span className="stat-counter-value">{selectedBatch.unusedCount}</span>
+              </div>
+              <div className="stat-counter-icon-wrapper">
+                <Ticket size={14} color="#22c55e" />
+              </div>
             </div>
-            <div style={{ flex: 1, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(245, 158, 11, 0.15)', textAlign: 'center' }}>
-              <span style={{ fontSize: '10px', color: '#f59e0b', fontWeight: '600' }}>ACTIVE</span>
-              <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b', marginTop: '2px' }}>{selectedBatch.activeCount}</div>
+            <div className="stat-counter-card active">
+              <div className="stat-counter-info">
+                <span className="stat-counter-label">Active</span>
+                <span className="stat-counter-value">{selectedBatch.activeCount}</span>
+              </div>
+              <div className="stat-counter-icon-wrapper">
+                <Wifi size={14} color="#f59e0b" />
+              </div>
             </div>
-            <div style={{ flex: 1, backgroundColor: 'rgba(239, 68, 68, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.15)', textAlign: 'center' }}>
-              <span style={{ fontSize: '10px', color: '#ef4444', fontWeight: '600' }}>EXPIRED</span>
-              <div style={{ fontSize: '16px', fontWeight: '700', color: '#ef4444', marginTop: '2px' }}>{selectedBatch.expiredCount || 0}</div>
+            <div className="stat-counter-card expired">
+              <div className="stat-counter-info">
+                <span className="stat-counter-label">Expired</span>
+                <span className="stat-counter-value">{selectedBatch.expiredCount || 0}</span>
+              </div>
+              <div className="stat-counter-icon-wrapper">
+                <Clock size={14} color="#ef4444" />
+              </div>
             </div>
           </div>
+
 
           <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '12px' }}>
             <Search size={15} color="var(--text-muted)" style={{ marginRight: '8px' }} />

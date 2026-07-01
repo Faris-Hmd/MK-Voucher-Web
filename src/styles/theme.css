@@ -1200,3 +1200,117 @@ input, textarea {
   }
 }
 
+/* Batch Stats Grid */
+.batch-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.stat-counter-card {
+  background-color: var(--card-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  transition: transform 0.2s, border-color 0.2s;
+}
+
+.stat-counter-card:hover {
+  border-color: rgba(var(--primary-rgb), 0.3);
+}
+
+.stat-counter-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.stat-counter-label {
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.stat-counter-value {
+  font-size: 18px;
+  font-weight: 850;
+  color: var(--foreground);
+}
+
+.stat-counter-icon-wrapper {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Stat Card Specific Themes */
+.stat-counter-card.total {
+  border-left: 3px solid var(--primary);
+}
+.stat-counter-card.total .stat-counter-icon-wrapper {
+  background-color: rgba(var(--primary-rgb), 0.08);
+}
+
+.stat-counter-card.unused {
+  border-left: 3px solid #22c55e;
+}
+.stat-counter-card.unused .stat-counter-label {
+  color: #22c55e;
+}
+.stat-counter-card.unused .stat-counter-value {
+  color: #22c55e;
+}
+.stat-counter-card.unused .stat-counter-icon-wrapper {
+  background-color: rgba(34, 197, 94, 0.08);
+}
+
+.stat-counter-card.active {
+  border-left: 3px solid #f59e0b;
+}
+.stat-counter-card.active .stat-counter-label {
+  color: #f59e0b;
+}
+.stat-counter-card.active .stat-counter-value {
+  color: #f59e0b;
+}
+.stat-counter-card.active .stat-counter-icon-wrapper {
+  background-color: rgba(245, 158, 11, 0.08);
+}
+
+.stat-counter-card.expired {
+  border-left: 3px solid #ef4444;
+}
+.stat-counter-card.expired .stat-counter-label {
+  color: #ef4444;
+}
+.stat-counter-card.expired .stat-counter-value {
+  color: #ef4444;
+}
+.stat-counter-card.expired .stat-counter-icon-wrapper {
+  background-color: rgba(239, 68, 68, 0.08);
+}
+
+@media (max-width: 768px) {
+  .batch-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .stat-counter-card {
+    padding: 10px 12px;
+  }
+  .stat-counter-value {
+    font-size: 16px;
+  }
+}
+
+
