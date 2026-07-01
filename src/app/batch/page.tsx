@@ -559,9 +559,11 @@ export default function BatchPage() {
             margin: 0 !important;
           }
           @media print {
-            /* Hide all UI elements, layout wrappers, headers, sidebars, buttons, overlays */
+            /* Hide all UI elements, layout wrappers, headers, sidebars, buttons, overlays, telemetry bar */
             .no-print,
             header,
+            .app-header,
+            .mobile-telemetry-bar,
             aside,
             nav,
             footer,
@@ -628,15 +630,15 @@ export default function BatchPage() {
             /* Keep grid dimensions exact for 7x14 = 98 cards per page */
             .a4-page {
               width: 210mm !important;
-              height: 297mm !important;
+              height: 296mm !important; /* slightly smaller than 297mm to prevent browser margin pagination overflow */
               page-break-after: always !important;
               break-after: page !important;
               display: grid !important;
               grid-template-columns: repeat(7, 1fr) !important;
               grid-template-rows: repeat(14, 1fr) !important;
-              row-gap: 1.3mm !important;
-              column-gap: 1.4mm !important;
-              padding: 5.5mm 5mm !important;
+              row-gap: 1.0mm !important; /* reduced row gap from 1.3mm to prevent clipping */
+              column-gap: 1.2mm !important;
+              padding: 4mm 4mm !important; /* adjusted padding from 5.5mm 5mm */
               box-sizing: border-box !important;
               background: white !important;
               overflow: hidden !important;
@@ -654,7 +656,7 @@ export default function BatchPage() {
               display: flex !important;
               flex-direction: column !important;
               align-items: center !important;
-              justify-content: center !important;
+              justify-content: space-around !important; /* distribute contents evenly without static padding overflow */
               height: 100% !important;
               box-sizing: border-box !important;
             }
@@ -668,12 +670,12 @@ export default function BatchPage() {
               font-size: 9px !important;
               font-weight: 700 !important;
               color: #000 !important;
-              line-height: 1.2 !important;
+              line-height: 1.1 !important;
               white-space: nowrap !important;
               overflow: hidden !important;
               text-overflow: ellipsis !important;
               width: 100% !important;
-              margin-bottom: 3px !important;
+              margin: 0 !important; /* removed static margin-bottom */
               display: flex !important;
               align-items: center !important;
               justify-content: center !important;
@@ -692,23 +694,22 @@ export default function BatchPage() {
               font-weight: 800 !important;
               letter-spacing: 0.1px !important;
               color: #000 !important;
-              line-height: 1.2 !important;
+              line-height: 1.1 !important;
               padding: 0 !important;
+              margin: 0 !important; /* removed static margins */
               direction: ltr !important;
-              margin-top: 3px !important;
-              margin-bottom: 3px !important;
             }
             
             .voucher-profile {
               font-size: 9px !important;
               color: #000 !important;
               font-weight: 600 !important;
-              line-height: 1.2 !important;
+              line-height: 1.1 !important;
               white-space: nowrap !important;
               overflow: hidden !important;
               text-overflow: ellipsis !important;
               width: 100% !important;
-              margin-top: 3px !important;
+              margin: 0 !important; /* removed static margin-top */
               direction: rtl !important;
             }
           }
