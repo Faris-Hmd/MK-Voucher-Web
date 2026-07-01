@@ -43,6 +43,7 @@ export default function BatchPage() {
   const [wifiName, setWifiName] = useState('واي فاي');
   const [groupBy, setGroupBy] = useState<'comment' | 'profile'>('comment');
   const [routerId, setRouterId] = useState<string>('');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'online' | 'offline' | 'active' | 'expired'>('online');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -149,11 +150,71 @@ export default function BatchPage() {
     }
   };
 
-  const stripSeconds = (dateStr: string | null | undefined): string => {
+  const formatReadableDate = (dateStr: string | null | undefined): string => {
     if (!dateStr) return '';
-    return dateStr.replace(/:(\d{2}):(\d{2})(\s?[AP]M)?$/i, (match, p1, p2, p3) => {
-      return `:${p1}${p3 || ''}`;
-    });
+    const str = dateStr.trim();
+    
+    const parts = str.split(/\s+/);
+    let datePart = '';
+    let timePart = '';
+    
+    if (parts.length === 1) {
+      if (parts[0].includes(':')) {
+        timePart = parts[0];
+      } else {
+        datePart = parts[0];
+      }
+    } else {
+      datePart = parts[0];
+      timePart = parts[1];
+    }
+    
+    let formattedDate = '';
+    if (datePart) {
+      if (datePart.includes('/')) {
+        const dParts = datePart.split('/');
+        if (dParts.length === 3) {
+          const monthAbbrev = dParts[0];
+          const dayStr = dParts[1];
+          const month = monthAbbrev.charAt(0).toUpperCase() + monthAbbrev.slice(1).toLowerCase();
+          const day = parseInt(dayStr, 10);
+          formattedDate = `${month} ${day}`;
+        } else {
+          formattedDate = datePart;
+        }
+      } else if (datePart.includes('-')) {
+        const dParts = datePart.split('-');
+        if (dParts.length === 3) {
+          const monthNum = parseInt(dParts[1], 10);
+          const day = parseInt(dParts[2], 10);
+          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const month = months[monthNum - 1] || dParts[1];
+          formattedDate = `${month} ${day}`;
+        } else {
+          formattedDate = datePart;
+        }
+      } else {
+        formattedDate = datePart;
+      }
+    }
+    
+    let formattedTime = '';
+    if (timePart && timePart.includes(':')) {
+      const tParts = timePart.split(':');
+      if (tParts.length >= 2) {
+        let hh = parseInt(tParts[0], 10);
+        const mm = tParts[1];
+        const ampm = hh >= 12 ? 'PM' : 'AM';
+        hh = hh % 12;
+        hh = hh ? hh : 12;
+        formattedTime = `${hh}:${mm} ${ampm}`;
+      }
+    }
+    
+    if (formattedDate && formattedTime) {
+      return `${formattedDate}, ${formattedTime}`;
+    }
+    return formattedDate || formattedTime || str;
   };
 
 
@@ -251,13 +312,30 @@ export default function BatchPage() {
       ...(selectedBatch.expiredVouchers || []).map((u: any) => getVoucherName(u))
     ];
 
+    const displayedInUse = filteredInUse.filter((u: any) => {
+      if (filterStatus === 'online') return !!u.isOnline;
+      if (filterStatus === 'offline') return !u.isOnline;
+      if (filterStatus === 'expired') return false;
+      return true;
+    });
+
+    const displayedUnused = filteredUnused.filter((u: any) => {
+      if (filterStatus === 'all') return true;
+      return false;
+    });
+
+    const displayedExpired = filteredExpired.filter((u: any) => {
+      if (filterStatus === 'all' || filterStatus === 'expired') return true;
+      return false;
+    });
+
     return (
       <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
         {isLoading && <LoadingSpinner overlay message="Loading batch details..." />}
         
         <div className="no-print">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-            <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); }} style={{ padding: '6px' }}>
+            <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); setFilterStatus('online'); }} style={{ padding: '6px' }}>
               <ArrowLeft size={20} color="var(--primary)" />
             </button>
             <div style={{ flex: 1 }}>
@@ -328,7 +406,7 @@ export default function BatchPage() {
             </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '16px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '12px' }}>
             <Search size={15} color="var(--text-muted)" style={{ marginRight: '8px' }} />
             <input 
               style={{ flex: 1, backgroundColor: 'transparent', border: 'none', color: 'var(--foreground)', fontSize: '13px', outline: 'none' }}
@@ -336,6 +414,41 @@ export default function BatchPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
+          </div>
+
+          <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', overflowX: 'auto', paddingBottom: '4px' }}>
+            {[
+              { id: 'online', label: 'Online' },
+              { id: 'offline', label: 'Offline' },
+              { id: 'active', label: 'Active' },
+              { id: 'expired', label: 'Expired' },
+              { id: 'all', label: 'All' }
+            ].map(tab => {
+              const isActive = filterStatus === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setFilterStatus(tab.id as any)}
+                  style={{
+                    padding: '6px 16px',
+                    borderRadius: '20px',
+                    fontSize: '11px',
+                    fontWeight: '700',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.5px',
+                    border: '1px solid',
+                    borderColor: isActive ? 'var(--primary)' : 'var(--glass-border)',
+                    backgroundColor: isActive ? 'rgba(var(--primary-rgb), 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                    color: isActive ? 'var(--primary)' : 'var(--text-muted)',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -500,124 +613,143 @@ export default function BatchPage() {
         </div>
 
         <div className="no-print">
-          <div style={{ marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-              Unused Vouchers ({filteredUnused.length})
-            </h3>
-            {filteredUnused.slice(0, 5).map((u: any) => {
-              const name = getVoucherName(u);
-              const isCopied = copiedVoucher === name;
-              return (
-                <div 
-                  key={name} 
-                  className="glass-card" 
-                  style={{ 
-                    padding: '10px 12px', 
-                    marginBottom: '6px', 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    alignItems: 'center',
-                    cursor: 'pointer',
-                    borderColor: isCopied ? 'var(--accent)' : 'var(--glass-border)',
-                    transition: 'border-color 0.2s',
-                  }}
-                  onClick={() => handleCopy(name)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Ticket size={14} color="var(--primary)" />
-                    <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
-                  </div>
-                  <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
-                    {isCopied ? 'Copied!' : 'Click to copy'}
-                  </span>
-                </div>
-              );
-            })}
-            {filteredUnused.length > 5 && (
-              <div 
-                style={{ 
-                  textAlign: 'center', 
-                  padding: '10px 0', 
-                  fontSize: '12px', 
-                  color: 'var(--text-muted)', 
-                  border: '1.2px dashed var(--glass-border)', 
-                  borderRadius: '10px', 
-                  backgroundColor: 'rgba(255, 255, 255, 0.02)',
-                  marginTop: '8px'
-                }}
-              >
-                + {filteredUnused.length - 5} more unused vouchers
-              </div>
-            )}
-          </div>
+          {displayedUnused.length === 0 && displayedInUse.length === 0 && displayedExpired.length === 0 && (
+            <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)', fontSize: '13px' }}>
+              No vouchers match the selected filter.
+            </div>
+          )}
 
-          <div style={{ marginBottom: '16px' }}>
-            <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-              Active Vouchers ({filteredInUse.length})
-            </h3>
-            {filteredInUse.map((u: any) => {
-              const name = getVoucherName(u);
-              const isOnline = !!u.isOnline;
-              return (
-                <div 
-                  key={name} 
-                  className="glass-card" 
-                  style={{ 
-                    padding: '10px 12px', 
-                    marginBottom: '6px', 
-                    display: 'flex', 
-                    justifyContent: 'space-between', 
-                    alignItems: 'center',
-                    borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)',
-                  }}
-                >
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          {displayedUnused.length > 0 && (
+            <div style={{ marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
+                Unused Vouchers ({displayedUnused.length})
+              </h3>
+              {displayedUnused.slice(0, filterStatus === 'all' ? 5 : undefined).map((u: any) => {
+                const name = getVoucherName(u);
+                const isCopied = copiedVoucher === name;
+                return (
+                  <div 
+                    key={name} 
+                    className="glass-card" 
+                    style={{ 
+                      padding: '10px 12px', 
+                      marginBottom: '6px', 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      alignItems: 'center',
+                      cursor: 'pointer',
+                      borderColor: isCopied ? 'var(--accent)' : 'var(--glass-border)',
+                      transition: 'border-color 0.2s',
+                    }}
+                    onClick={() => handleCopy(name)}
+                  >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isOnline ? '#22c55e' : '#f59e0b' }} />
+                      <Ticket size={14} color="var(--primary)" />
                       <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
-                      {isOnline && (
-                        <span style={{ fontSize: '8px', backgroundColor: 'rgba(34,197,94,0.15)', color: '#22c55e', padding: '1px 4px', borderRadius: '4px', fontWeight: '700' }}>ONLINE</span>
-                      )}
                     </div>
-                    {isOnline && u.ipAddress && (
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', paddingLeft: '14px' }}>
-                        {u.ipAddress}
-                      </span>
-                    )}
-                    {(u.loginDate || u.expDate) && (
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '14px', marginTop: '2px' }}>
-                        {u.loginDate && (
-                          <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.loginDate)}</span></span>
-                        )}
-                        {u.expDate && (
-                          <span>Expires: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.expDate)}</span></span>
-                        )}
-                        {u.expDate && (
-                          <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({getRemainingTimeStr(u.remainingSeconds)})</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                    {isOnline && u.uptime ? (
-                      <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700' }}>{u.uptime}</span>
-                    ) : null}
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                      {isOnline && u.bytesOut ? `↑ ${formatBytes(u.bytesOut)}` : 'Offline'}
+                    <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
+                      {isCopied ? 'Copied!' : 'Click to copy'}
                     </span>
                   </div>
+                );
+              })}
+              {filterStatus === 'all' && displayedUnused.length > 5 && (
+                <div 
+                  style={{ 
+                    textAlign: 'center', 
+                    padding: '10px 0', 
+                    fontSize: '12px', 
+                    color: 'var(--text-muted)', 
+                    border: '1.2px dashed var(--glass-border)', 
+                    borderRadius: '10px', 
+                    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                    marginTop: '8px'
+                  }}
+                >
+                  + {displayedUnused.length - 5} more unused vouchers
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
+          )}
 
-          {filteredExpired.length > 0 && (
+          {displayedInUse.length > 0 && (
+            <div style={{ marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
+                Active Vouchers ({displayedInUse.length})
+              </h3>
+              {displayedInUse.map((u: any) => {
+                const name = getVoucherName(u);
+                const isOnline = !!u.isOnline;
+                return (
+                  <div 
+                    key={name} 
+                    className="glass-card" 
+                    style={{ 
+                      padding: '10px 12px', 
+                      marginBottom: '6px', 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      alignItems: 'center',
+                      borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isOnline ? '#22c55e' : '#f59e0b' }} />
+                        <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
+                        {isOnline && (
+                          <span style={{ fontSize: '8px', backgroundColor: 'rgba(34,197,94,0.15)', color: '#22c55e', padding: '1px 4px', borderRadius: '4px', fontWeight: '700' }}>ONLINE</span>
+                        )}
+                      </div>
+                      {isOnline && u.ipAddress && (
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', paddingLeft: '14px' }}>
+                          {u.ipAddress}
+                        </span>
+                      )}
+                      {(u.loginDate || u.expDate || (u.remainingBytes !== undefined && u.remainingBytes !== null)) && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '14px', marginTop: '2px' }}>
+                          {u.loginDate && (
+                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.loginDate)}</span></span>
+                          )}
+                          {u.expDate && (
+                            <span>Expires: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.expDate)}</span></span>
+                          )}
+                          {u.timeLeftText ? (
+                            <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({u.timeLeftText})</span>
+                          ) : (
+                            <>
+                              {u.expDate && (
+                                <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({getRemainingTimeStr(u.remainingSeconds)})</span>
+                              )}
+                              {u.remainingBytes !== undefined && u.remainingBytes !== null && (
+                                <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({formatBytes(u.remainingBytes)} left)</span>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      {isOnline && u.uptime ? (
+                        <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700' }}>{u.uptime}</span>
+                      ) : null}
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
+                        {isOnline && u.bytesOut ? `↑ ${formatBytes(u.bytesOut)}` : 'Offline'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {displayedExpired.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
               <h3 style={{ fontSize: '11px', color: '#ef4444', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-                Expired Vouchers ({filteredExpired.length})
+                Expired Vouchers ({displayedExpired.length})
               </h3>
-              {filteredExpired.map((u: any) => {
+              {displayedExpired.map((u: any) => {
                 const name = getVoucherName(u);
                 return (
                   <div 
@@ -637,13 +769,20 @@ export default function BatchPage() {
                         <Ticket size={14} color="#ef4444" style={{ opacity: 0.7 }} />
                         <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--text-muted)', textDecoration: 'line-through' }}>{name}</span>
                       </div>
-                      {(u.loginDate || u.expDate) && (
+                      {(u.loginDate || u.expDate || (u.remainingBytes !== undefined && u.remainingBytes !== null)) && (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '22px', marginTop: '2px' }}>
                           {u.loginDate && (
-                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.loginDate)}</span></span>
+                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.loginDate)}</span></span>
                           )}
                           {u.expDate && (
-                            <span>Expired: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{stripSeconds(u.expDate)}</span></span>
+                            <span>Expired: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.expDate)}</span></span>
+                          )}
+                          {u.timeLeftText ? (
+                            <span>Data Left: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.timeLeftText}</span></span>
+                          ) : (
+                            u.remainingBytes !== undefined && u.remainingBytes !== null && (
+                              <span>Data Left: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatBytes(u.remainingBytes)}</span></span>
+                            )
                           )}
                         </div>
                       )}

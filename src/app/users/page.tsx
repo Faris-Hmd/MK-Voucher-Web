@@ -183,7 +183,7 @@ export default function UsersPage() {
           <>
             {item.timeLeft ? (
               <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
-                <Clock size={10} />
+                {item.timeLeft.includes('GB') || item.timeLeft.includes('MB') ? <Wifi size={10} /> : <Clock size={10} />}
                 {item.timeLeft}
               </span>
             ) : (
@@ -366,11 +366,13 @@ export default function UsersPage() {
                     </span>
                   </div>
                   <div className="detail-row">
-                    <span className="detail-label">Remaining Time:</span>
+                    <span className="detail-label">
+                      {selectedClient.timeLeft?.includes('GB') || selectedClient.timeLeft?.includes('MB') ? 'Remaining Data:' : 'Remaining Time:'}
+                    </span>
                     <span className="detail-value">
                       {selectedClient.timeLeft ? (
                         <span className={`badge-time ${selectedClient.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
-                          <Clock size={10} />
+                          {selectedClient.timeLeft.includes('GB') || selectedClient.timeLeft.includes('MB') ? <Wifi size={10} /> : <Clock size={10} />}
                           {selectedClient.timeLeft}
                         </span>
                       ) : (
