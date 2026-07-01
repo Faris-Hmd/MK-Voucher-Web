@@ -267,9 +267,6 @@ export default function ProfilesPage() {
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <button onClick={() => handleOpenScript(p)} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                  <Code size={13} color="var(--primary)" />
-                </button>
                 <button onClick={() => {
                   setEditTarget(p);
                   setEditName(p.name);
