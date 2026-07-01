@@ -764,6 +764,16 @@ input, textarea {
   white-space: nowrap;
 }
 
+.badge-expired-voucher {
+  font-size: 9px;
+  font-weight: 700;
+  background-color: rgba(239, 68, 68, 0.12);
+  color: #ef4444;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
 /* Device tab switcher styling */
 .device-tabs-container {
   display: flex;

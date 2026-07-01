@@ -15,6 +15,26 @@ const chunkArray = <T,>(arr: T[], size: number): T[][] => {
   return chunks;
 };
 
+const getRemainingTimeStr = (remainingSeconds: number | null | undefined) => {
+  if (remainingSeconds === undefined || remainingSeconds === null) return '';
+  if (remainingSeconds <= 0) return 'Expired';
+  
+  const totalMinutes = Math.floor(remainingSeconds / 60);
+  const totalHours = Math.floor(totalMinutes / 60);
+  const totalDays = Math.floor(totalHours / 24);
+  
+  const remainingHours = totalHours % 24;
+  const remainingMinutes = totalMinutes % 60;
+  
+  if (totalDays > 0) {
+    return `${totalDays}d ${remainingHours}h remain`;
+  }
+  if (totalHours > 0) {
+    return `${totalHours}h ${remainingMinutes}m remain`;
+  }
+  return `${totalMinutes}m remain`;
+};
+
 export default function BatchPage() {
   const { showAlert, showConfirm } = useModal();
   const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
@@ -153,7 +173,7 @@ export default function BatchPage() {
     if (!selectedBatch) return;
     const originalTitle = document.title;
     const count = selectedBatch.unusedCount || 0;
-    const label = selectedBatch.printLabel || selectedBatch.profile || '';
+    const label = selectedBatch.profile || '';
     document.title = `${wifiName} - ${label} - ${count} Vouchers`;
     window.print();
     setTimeout(() => {
@@ -195,16 +215,20 @@ export default function BatchPage() {
           originalCount: 0,
           unusedCount: 0,
           activeCount: 0,
+          expiredCount: 0,
           unusedVouchers: [],
           activeVouchers: [],
+          expiredVouchers: [],
           isProfileGroup: true
         };
       }
       profileMap[p].originalCount += (b.originalCount || 0);
       profileMap[p].unusedCount += (b.unusedCount || 0);
       profileMap[p].activeCount += (b.activeCount || 0);
+      profileMap[p].expiredCount += (b.expiredCount || 0);
       profileMap[p].unusedVouchers = [...profileMap[p].unusedVouchers, ...(b.unusedVouchers || [])];
       profileMap[p].activeVouchers = [...profileMap[p].activeVouchers, ...(b.activeVouchers || [])];
+      profileMap[p].expiredVouchers = [...profileMap[p].expiredVouchers, ...(b.expiredVouchers || [])];
     }
     return Object.values(profileMap);
   };
@@ -212,7 +236,12 @@ export default function BatchPage() {
   if (selectedBatch) {
     const filteredUnused = selectedBatch.unusedVouchers.filter((u: any) => getVoucherName(u).toLowerCase().includes(searchQuery.toLowerCase()));
     const filteredInUse = selectedBatch.activeVouchers.filter((u: any) => getVoucherName(u).toLowerCase().includes(searchQuery.toLowerCase()));
-    const allUsers = [...selectedBatch.unusedVouchers.map((u: any) => getVoucherName(u)), ...selectedBatch.activeVouchers.map((u: any) => getVoucherName(u))];
+    const filteredExpired = (selectedBatch.expiredVouchers || []).filter((u: any) => getVoucherName(u).toLowerCase().includes(searchQuery.toLowerCase()));
+    const allUsers = [
+      ...selectedBatch.unusedVouchers.map((u: any) => getVoucherName(u)), 
+      ...selectedBatch.activeVouchers.map((u: any) => getVoucherName(u)),
+      ...(selectedBatch.expiredVouchers || []).map((u: any) => getVoucherName(u))
+    ];
 
     return (
       <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
@@ -227,7 +256,7 @@ export default function BatchPage() {
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--foreground)' }}>
                 {selectedBatch.isProfileGroup ? 'Profile Details' : 'Batch Details'}
               </h2>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.printLabel || selectedBatch.profile}</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.profile}</span>
             </div>
             <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '6px' }}>
               {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
@@ -286,6 +315,10 @@ export default function BatchPage() {
             <div style={{ flex: 1, backgroundColor: 'rgba(245, 158, 11, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(245, 158, 11, 0.15)', textAlign: 'center' }}>
               <span style={{ fontSize: '10px', color: '#f59e0b', fontWeight: '600' }}>ACTIVE</span>
               <div style={{ fontSize: '16px', fontWeight: '700', color: '#f59e0b', marginTop: '2px' }}>{selectedBatch.activeCount}</div>
+            </div>
+            <div style={{ flex: 1, backgroundColor: 'rgba(239, 68, 68, 0.05)', padding: '10px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.15)', textAlign: 'center' }}>
+              <span style={{ fontSize: '10px', color: '#ef4444', fontWeight: '600' }}>EXPIRED</span>
+              <div style={{ fontSize: '16px', fontWeight: '700', color: '#ef4444', marginTop: '2px' }}>{selectedBatch.expiredCount || 0}</div>
             </div>
           </div>
 
@@ -452,7 +485,7 @@ export default function BatchPage() {
                       <span>{wifiName}</span>
                     </div>
                     <div className="voucher-code">{name}</div>
-                    <div className="voucher-profile">{selectedBatch.printLabel || selectedBatch.profile}</div>
+                    <div className="voucher-profile">{selectedBatch.profile}</div>
                   </div>
                 );
               })}
@@ -545,6 +578,19 @@ export default function BatchPage() {
                         {u.ipAddress}
                       </span>
                     )}
+                    {(u.loginDate || u.expDate) && (
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '14px', marginTop: '2px' }}>
+                        {u.loginDate && (
+                          <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.loginDate}</span></span>
+                        )}
+                        {u.expDate && (
+                          <span>Expires: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.expDate}</span></span>
+                        )}
+                        {u.expDate && (
+                          <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({getRemainingTimeStr(u.remainingSeconds)})</span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '2px' }}>
@@ -559,6 +605,49 @@ export default function BatchPage() {
               );
             })}
           </div>
+
+          {filteredExpired.length > 0 && (
+            <div style={{ marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '11px', color: '#ef4444', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
+                Expired Vouchers ({filteredExpired.length})
+              </h3>
+              {filteredExpired.map((u: any) => {
+                const name = getVoucherName(u);
+                return (
+                  <div 
+                    key={name} 
+                    className="glass-card" 
+                    style={{ 
+                      padding: '10px 12px', 
+                      marginBottom: '6px', 
+                      display: 'flex', 
+                      justifyContent: 'space-between', 
+                      alignItems: 'center',
+                      borderColor: 'rgba(239, 68, 68, 0.15)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Ticket size={14} color="#ef4444" style={{ opacity: 0.7 }} />
+                        <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--text-muted)', textDecoration: 'line-through' }}>{name}</span>
+                      </div>
+                      {(u.loginDate || u.expDate) && (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '22px', marginTop: '2px' }}>
+                          {u.loginDate && (
+                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.loginDate}</span></span>
+                          )}
+                          {u.expDate && (
+                            <span>Expired: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.expDate}</span></span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <span style={{ fontSize: '10px', color: '#ef4444', fontWeight: '600' }}>Expired</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -616,9 +705,27 @@ export default function BatchPage() {
           <div
             key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`}
             className="list-item-card batch-card-grid"
-            style={{ cursor: 'pointer' }}
+            style={{ cursor: 'pointer', position: 'relative' }}
             onClick={() => setSelectedBatch(batch)}
           >
+            {/* Created Since Badge in Top Right Corner */}
+            {!batch.isProfileGroup && getBatchElapsed(batch.comment) && (
+              <span style={{ 
+                position: 'absolute',
+                top: '6px',
+                right: '12px',
+                fontSize: '8.5px', 
+                fontWeight: '700', 
+                backgroundColor: 'rgba(59, 116, 214, 0.12)', 
+                color: 'var(--primary)', 
+                padding: '2px 6px', 
+                borderRadius: '4px',
+                whiteSpace: 'nowrap'
+              }}>
+                {getBatchElapsed(batch.comment)}
+              </span>
+            )}
+
             {/* 1. Voucher Count Badge in Icon Place */}
             <div style={{ 
               width: '32px', 
@@ -647,17 +754,9 @@ export default function BatchPage() {
                 <span className="badge-active-voucher" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
                   {batch.activeCount || 0} active
                 </span>
-                {!batch.isProfileGroup && getBatchElapsed(batch.comment) && (
-                  <span style={{ 
-                    fontSize: '9px', 
-                    fontWeight: '700', 
-                    backgroundColor: 'rgba(59, 116, 214, 0.12)', 
-                    color: 'var(--primary)', 
-                    padding: '2px 6px', 
-                    borderRadius: '4px',
-                    whiteSpace: 'nowrap'
-                  }}>
-                    {getBatchElapsed(batch.comment)}
+                {batch.expiredCount > 0 && (
+                  <span className="badge-expired-voucher" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
+                    {batch.expiredCount} expired
                   </span>
                 )}
               </div>
@@ -667,7 +766,7 @@ export default function BatchPage() {
             <div className="batch-profile-col">
               {!batch.isProfileGroup && (
                 <span className="badge-profile" style={{ fontSize: '10px' }}>
-                  {batch.printLabel || batch.profile}
+                  {batch.profile}
                 </span>
               )}
             </div>
