@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap');
-
 :root {
   --background: #141414;
   --foreground: #ececec;
@@ -14,8 +12,8 @@
   --text-muted: #8e9196;
   --input-bg: #242424;
   --header-bg: rgba(20, 20, 20, 0.96);
-  --font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
-  --font-family-mono: 'Courier Prime', 'Courier New', Courier, monospace;
+  --font-family: var(--font-nunito), 'Nunito', system-ui, -apple-system, sans-serif;
+  --font-family-mono: var(--font-nunito), 'Nunito', system-ui, -apple-system, sans-serif;
   transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
 

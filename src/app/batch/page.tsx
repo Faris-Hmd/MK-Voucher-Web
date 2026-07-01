@@ -559,34 +559,60 @@ export default function BatchPage() {
             margin: 0 !important;
           }
           @media print {
-            .no-print, header, nav, footer, button, input {
+            /* Hide all UI elements, layout wrappers, headers, sidebars, buttons, overlays */
+            .no-print,
+            header,
+            aside,
+            nav,
+            footer,
+            button,
+            input,
+            select,
+            textarea,
+            .modal-overlay,
+            .layout-content-wrapper > header,
+            .desktop-sidebar-wrapper,
+            .mobile-nav {
               display: none !important;
+              height: 0 !important;
+              width: 0 !important;
+              opacity: 0 !important;
+              visibility: hidden !important;
+              overflow: hidden !important;
             }
+            
+            /* Reset body, html for exact A4 rendering */
             html, body {
               width: 210mm !important;
               height: 297mm !important;
               margin: 0 !important;
               padding: 0 !important;
               background: #fff !important;
+              color: #000 !important;
               overflow: visible !important;
             }
-            main, #root, #__next, div:not(.print-container):not(.a4-page):not(.print-voucher):not(.voucher-wifi):not(.voucher-code):not(.voucher-profile) {
-              height: auto !important;
-              min-height: 0 !important;
-              overflow: visible !important;
-              position: static !important;
+            
+            /* Reset all Next.js layout containers for printing */
+            .layout-container,
+            .layout-content-wrapper,
+            .layout-main,
+            .layout-page-inner,
+            .layout-page-content {
+              display: block !important;
               margin: 0 !important;
               padding: 0 !important;
               background: transparent !important;
               box-shadow: none !important;
               border: none !important;
-              display: block !important;
               width: auto !important;
-              max-width: none !important;
-              min-width: 0 !important;
-              flex: none !important;
+              height: auto !important;
+              min-height: 0 !important;
+              position: static !important;
               transform: none !important;
+              overflow: visible !important;
             }
+            
+            /* Position print container at top left */
             .print-container { 
               display: block !important; 
               width: 210mm !important; 
@@ -596,7 +622,10 @@ export default function BatchPage() {
               position: absolute !important;
               left: 0 !important;
               top: 0 !important;
+              z-index: 99999 !important;
             }
+            
+            /* Keep grid dimensions exact for 7x14 = 98 cards per page */
             .a4-page {
               width: 210mm !important;
               height: 297mm !important;
@@ -612,6 +641,7 @@ export default function BatchPage() {
               background: white !important;
               overflow: hidden !important;
             }
+            
             .print-voucher { 
               border: 1px solid #555 !important; 
               border-radius: 5px !important;
@@ -628,12 +658,17 @@ export default function BatchPage() {
               height: 100% !important;
               box-sizing: border-box !important;
             }
+            
+            /* Use Nunito font for everything in the printed voucher cards */
+            .voucher-wifi, .voucher-code, .voucher-profile {
+              font-family: var(--font-nunito), 'Nunito', system-ui, -apple-system, sans-serif !important;
+            }
+            
             .voucher-wifi {
               font-size: 9px !important;
               font-weight: 700 !important;
               color: #000 !important;
               line-height: 1.2 !important;
-              font-family: system-ui, -apple-system, sans-serif !important;
               white-space: nowrap !important;
               overflow: hidden !important;
               text-overflow: ellipsis !important;
@@ -645,29 +680,30 @@ export default function BatchPage() {
               gap: 2px !important;
               direction: rtl !important;
             }
+            
             .voucher-wifi-icon {
               width: 8.5px !important;
               height: 8.5px !important;
               stroke: #000 !important;
             }
+            
             .voucher-code {
               font-size: 14px !important;
               font-weight: 800 !important;
               letter-spacing: 0.1px !important;
               color: #000 !important;
               line-height: 1.2 !important;
-              font-family: 'Courier Prime', 'Courier New', Courier, monospace !important;
               padding: 0 !important;
               direction: ltr !important;
               margin-top: 3px !important;
               margin-bottom: 3px !important;
             }
+            
             .voucher-profile {
               font-size: 9px !important;
               color: #000 !important;
               font-weight: 600 !important;
               line-height: 1.2 !important;
-              font-family: system-ui, -apple-system, sans-serif !important;
               white-space: nowrap !important;
               overflow: hidden !important;
               text-overflow: ellipsis !important;
@@ -746,7 +782,7 @@ export default function BatchPage() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Ticket size={14} color="var(--primary)" />
-                      <span style={{ fontSize: '13px', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
+                      <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
                     </div>
                     <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
                       {isCopied ? 'Copied!' : 'Click to copy'}
@@ -807,11 +843,11 @@ export default function BatchPage() {
 
                     {/* Column 2: Name */}
                     <div className="user-col-info">
-                      <span className="user-name" style={{ fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", fontWeight: '700' }}>
+                      <span className="user-name" style={{ fontWeight: '700' }}>
                         {name}
                       </span>
                       {u.deviceName && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
                           {u.deviceName}
                         </span>
                       )}
@@ -896,11 +932,11 @@ export default function BatchPage() {
 
                     {/* Column 2: Name */}
                     <div className="user-col-info">
-                      <span className="user-name" style={{ fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
+                      <span className="user-name" style={{ fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
                         {name}
                       </span>
                       {u.deviceName && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
                           {u.deviceName}
                         </span>
                       )}
@@ -988,7 +1024,7 @@ export default function BatchPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Voucher Code:</span>
-                  <span style={{ fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", fontWeight: '700', color: 'var(--foreground)' }}>
+                  <span style={{ fontWeight: '700', color: 'var(--foreground)' }}>
                     {getVoucherName(selectedVoucherInfo)}
                   </span>
                 </div>
@@ -1018,7 +1054,7 @@ export default function BatchPage() {
                 {selectedVoucherInfo.ipAddress && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                     <span style={{ color: 'var(--text-muted)' }}>IP Address:</span>
-                    <span style={{ fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", color: 'var(--foreground)' }}>
+                    <span style={{ color: 'var(--foreground)' }}>
                       {selectedVoucherInfo.ipAddress}
                     </span>
                   </div>
@@ -1046,19 +1082,19 @@ export default function BatchPage() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Session Download:</span>
-                  <span style={{ color: 'var(--foreground)', fontFamily: "'Courier New', Courier, monospace" }}>
+                  <span style={{ color: 'var(--foreground)' }}>
                     {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesOut ? formatBytes(selectedVoucherInfo.bytesOut) : '0 MB'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Session Upload:</span>
-                  <span style={{ color: 'var(--foreground)', fontFamily: "'Courier New', Courier, monospace" }}>
+                  <span style={{ color: 'var(--foreground)' }}>
                     {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesIn ? formatBytes(selectedVoucherInfo.bytesIn) : '0 MB'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Total Session Traffic:</span>
-                  <span style={{ color: 'var(--primary)', fontWeight: '700', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace" }}>
+                  <span style={{ color: 'var(--primary)', fontWeight: '700' }}>
                     {selectedVoucherInfo.isOnline ? formatBytes((parseInt(selectedVoucherInfo.bytesIn) || 0) + (parseInt(selectedVoucherInfo.bytesOut) || 0)) : '0 MB'}
                   </span>
                 </div>
@@ -1151,7 +1187,7 @@ export default function BatchPage() {
               <span className="user-name">
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
                 {batch.unusedCount || 0} unused of {batch.originalCount || 0}
               </span>
             </div>

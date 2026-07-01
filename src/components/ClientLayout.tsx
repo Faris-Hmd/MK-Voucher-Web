@@ -874,7 +874,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   return (
     <ModalProvider>
-      <div style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
+      <div className="layout-container" style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
         <Sidebar 
           activeRouter={activeRouter}
           savedRouters={savedRouters}
@@ -888,7 +888,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           onSignOutRequest={() => setShowLogoutConfirm(true)}
         />
         
-        <div style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', position: 'relative' }}>
+        <div className="layout-content-wrapper" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', position: 'relative' }}>
           <Header
             activeRouter={activeRouter}
             isConnected={isRouterConnected ? isConnected : false}
@@ -903,9 +903,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             toggleTheme={toggleTheme}
           />
           
-          <main style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1280px' : '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', transition: 'max-width 0.2s' }}>
-              <div style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1200px' : '720px', flex: 1, display: 'flex', flexDirection: 'column', transition: 'max-width 0.2s' }}>
+          <main className="layout-main" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+            <div className="layout-page-inner" style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1280px' : '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', transition: 'max-width 0.2s' }}>
+              <div className="layout-page-content" style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1200px' : '720px', flex: 1, display: 'flex', flexDirection: 'column', transition: 'max-width 0.2s' }}>
                 {!isRouterConnected && pathname !== '/register-router' ? (
                   <RouterSelection
                     savedRouters={savedRouters}

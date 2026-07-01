@@ -425,7 +425,7 @@ export default function AccessPointsPage() {
                     return comment || 'AP Bypassed';
                   })()}
                 </span>
-                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
                   {(ap['mac-address'] || ap.mac || '').toUpperCase()}
                 </span>
               </div>
@@ -698,7 +698,7 @@ export default function AccessPointsPage() {
                                       {b.type || 'regular'}
                                     </span>
                                   </div>
-                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace" }}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)' }}>
                                     <span>{b.address || 'Dynamic'}</span>
                                     <span>{(b['mac-address'] || '').toUpperCase()}</span>
                                   </div>
@@ -846,7 +846,7 @@ export default function AccessPointsPage() {
                                         backgroundColor: c.isOnline ? '#22c55e' : 'var(--text-muted)' 
                                       }} />
                                     </div>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)', fontFamily: "'Courier Prime', 'Courier New', Courier, monospace" }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)' }}>
                                       <span>{ip}</span>
                                       <span>{mac.toUpperCase()}</span>
                                     </div>
@@ -879,8 +879,7 @@ export default function AccessPointsPage() {
                     padding: '0 12px',
                     fontSize: '13px',
                     color: 'var(--foreground)',
-                    outline: 'none',
-                    fontFamily: "'Courier Prime', 'Courier New', Courier, monospace"
+                    outline: 'none'
                   }}
                 />
               </div>
@@ -901,8 +900,7 @@ export default function AccessPointsPage() {
                     padding: '0 12px',
                     fontSize: '13px',
                     color: 'var(--foreground)',
-                    outline: 'none',
-                    fontFamily: "'Courier Prime', 'Courier New', Courier, monospace"
+                    outline: 'none'
                   }}
                 />
               </div>
