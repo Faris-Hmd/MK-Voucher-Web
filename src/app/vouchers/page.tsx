@@ -14,6 +14,7 @@ export default function VouchersPage() {
   const [selectedProfile, setSelectedProfile] = useState<string>('');
   const [voucherCount, setVoucherCount] = useState('50');
   const [voucherLength, setVoucherLength] = useState('6');
+  const [batchName, setBatchName] = useState('');
   const [isGenerating, setIsGenerating] = useState(false);
   const [routerId, setRouterId] = useState<string>('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -83,9 +84,10 @@ export default function VouchersPage() {
         try {
           const now = new Date();
           const ts = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-          const comment = `${ts} | ${String(voucherCount).padStart(4, '0')}`;
+          const comment = `${ts} | ${String(voucherCount).padStart(4, '0')}${batchName.trim() ? ` | NAME:${batchName.trim()}` : ''}`;
           const results = await createVouchersAPI(selectedProfile, parseInt(voucherCount), parseInt(voucherLength), comment, limitBytesTotal);
           showAlert('Generation Complete', `Done! Generated ${results.length} vouchers for "${selectedProfile}".`, 'success');
+          setBatchName('');
         } catch (err: any) {
           showAlert('Generation Failed', err.message || 'Could not generate vouchers.', 'error');
         } finally {
@@ -338,6 +340,22 @@ export default function VouchersPage() {
                 </div>
               </>
             )}
+          </div>
+        </div>
+
+        {/* Batch Name (Optional) */}
+        <div style={{ marginTop: '12px', marginBottom: '16px' }}>
+          <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            Batch Name (Optional)
+          </label>
+          <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
+            <input
+              type="text"
+              value={batchName}
+              onChange={e => setBatchName(e.target.value)}
+              placeholder="e.g. Summer Promo, Guest WiFi..."
+              style={{ flex: 1, fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', background: 'none', border: 'none', outline: 'none' }}
+            />
           </div>
         </div>
       </div>

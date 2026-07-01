@@ -114,6 +114,12 @@ export default function BatchPage() {
     if (comment.startsWith('profile:')) {
       return comment.replace('profile:', '');
     }
+
+    const namePart = comment.split(' | ').find(p => p.startsWith('NAME:'));
+    if (namePart) {
+      return namePart.replace('NAME:', '');
+    }
+
     const dateObj = parseBatchDate(comment);
     if (!dateObj) {
       return comment.split(' | ')[0];
