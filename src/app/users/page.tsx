@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI, fetchIpBindingsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info, AlertTriangle, CheckCircle } from 'lucide-react';
+import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info, AlertTriangle, CheckCircle, Database } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -183,7 +183,7 @@ export default function UsersPage() {
           <>
             {item.timeLeft ? (
               <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
-                {item.timeLeft.includes('GB') || item.timeLeft.includes('MB') ? <Wifi size={10} /> : <Clock size={10} />}
+                {item.timeLeft.includes('GB') || item.timeLeft.includes('MB') ? <Database size={10} /> : <Clock size={10} />}
                 {item.timeLeft}
               </span>
             ) : (
@@ -369,7 +369,7 @@ export default function UsersPage() {
                     <span className="detail-value">
                       {selectedClient.timeLeft ? (
                         <span className={`badge-time ${selectedClient.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
-                          {selectedClient.timeLeft.includes('GB') || selectedClient.timeLeft.includes('MB') ? <Wifi size={10} /> : <Clock size={10} />}
+                          {selectedClient.timeLeft.includes('GB') || selectedClient.timeLeft.includes('MB') ? <Database size={10} /> : <Clock size={10} />}
                           {selectedClient.timeLeft}
                         </span>
                       ) : (

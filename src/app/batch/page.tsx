@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchVoucherBatchesAPI, deleteVouchersAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight, Info, X, Smartphone, Tablet, Laptop, Wifi, Clock, Tag, Layers } from 'lucide-react';
+import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight, Info, X, Smartphone, Tablet, Laptop, Wifi, Clock, Tag, Layers, Database } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -656,7 +656,7 @@ export default function BatchPage() {
               letter-spacing: 0.1px !important;
               color: #000 !important;
               line-height: 1.2 !important;
-              font-family: monospace !important;
+              font-family: 'Courier New', Courier, monospace !important;
               padding: 0 !important;
               direction: ltr !important;
               margin-top: 3px !important;
@@ -746,7 +746,7 @@ export default function BatchPage() {
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <Ticket size={14} color="var(--primary)" />
-                      <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
+                      <span style={{ fontSize: '13px', fontFamily: "'Courier New', Courier, monospace", fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
                     </div>
                     <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
                       {isCopied ? 'Copied!' : 'Click to copy'}
@@ -807,11 +807,11 @@ export default function BatchPage() {
 
                     {/* Column 2: Name */}
                     <div className="user-col-info">
-                      <span className="user-name" style={{ fontFamily: 'monospace', fontWeight: '700' }}>
+                      <span className="user-name" style={{ fontFamily: "'Courier New', Courier, monospace", fontWeight: '700' }}>
                         {name}
                       </span>
                       {u.deviceName && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
                           {u.deviceName}
                         </span>
                       )}
@@ -845,7 +845,7 @@ export default function BatchPage() {
                           const usedBytes = Math.max(0, limitBytes - remainBytes);
                           return (
                             <span className="badge-traffic">
-                              <Wifi size={10} />
+                              <Database size={10} />
                               ({formatBytes(usedBytes).toUpperCase().replace(' ', '')}/{formatBytes(limitBytes).toUpperCase().replace(' ', '')})
                             </span>
                           );
@@ -896,11 +896,11 @@ export default function BatchPage() {
 
                     {/* Column 2: Name */}
                     <div className="user-col-info">
-                      <span className="user-name" style={{ fontFamily: 'monospace', fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
+                      <span className="user-name" style={{ fontFamily: "'Courier New', Courier, monospace", fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
                         {name}
                       </span>
                       {u.deviceName && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
                           {u.deviceName}
                         </span>
                       )}
@@ -988,7 +988,7 @@ export default function BatchPage() {
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Voucher Code:</span>
-                  <span style={{ fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>
+                  <span style={{ fontFamily: "'Courier New', Courier, monospace", fontWeight: '700', color: 'var(--foreground)' }}>
                     {getVoucherName(selectedVoucherInfo)}
                   </span>
                 </div>
@@ -1018,7 +1018,7 @@ export default function BatchPage() {
                 {selectedVoucherInfo.ipAddress && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                     <span style={{ color: 'var(--text-muted)' }}>IP Address:</span>
-                    <span style={{ fontFamily: 'monospace', color: 'var(--foreground)' }}>
+                    <span style={{ fontFamily: "'Courier New', Courier, monospace", color: 'var(--foreground)' }}>
                       {selectedVoucherInfo.ipAddress}
                     </span>
                   </div>
@@ -1046,19 +1046,19 @@ export default function BatchPage() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Session Download:</span>
-                  <span style={{ color: 'var(--foreground)', fontFamily: 'monospace' }}>
+                  <span style={{ color: 'var(--foreground)', fontFamily: "'Courier New', Courier, monospace" }}>
                     {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesOut ? formatBytes(selectedVoucherInfo.bytesOut) : '0 MB'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Session Upload:</span>
-                  <span style={{ color: 'var(--foreground)', fontFamily: 'monospace' }}>
+                  <span style={{ color: 'var(--foreground)', fontFamily: "'Courier New', Courier, monospace" }}>
                     {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesIn ? formatBytes(selectedVoucherInfo.bytesIn) : '0 MB'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Total Session Traffic:</span>
-                  <span style={{ color: 'var(--primary)', fontWeight: '700', fontFamily: 'monospace' }}>
+                  <span style={{ color: 'var(--primary)', fontWeight: '700', fontFamily: "'Courier New', Courier, monospace" }}>
                     {selectedVoucherInfo.isOnline ? formatBytes((parseInt(selectedVoucherInfo.bytesIn) || 0) + (parseInt(selectedVoucherInfo.bytesOut) || 0)) : '0 MB'}
                   </span>
                 </div>
@@ -1151,7 +1151,7 @@ export default function BatchPage() {
               <span className="user-name">
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: "'Courier New', Courier, monospace", display: 'block', marginTop: '2px' }}>
                 {batch.unusedCount || 0} unused of {batch.originalCount || 0}
               </span>
             </div>

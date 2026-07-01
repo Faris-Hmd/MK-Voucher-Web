@@ -13,6 +13,7 @@
   --input-bg: #242424;
   --header-bg: rgba(20, 20, 20, 0.96);
   --font-family: var(--font-plus-jakarta), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-family-mono: 'Courier New', Courier, monospace;
   transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
 
@@ -437,7 +438,7 @@ input, textarea {
 .user-col-info .user-ip {
   font-size: 10px;
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--font-family-mono);
 }
 
 .user-col-marks {
@@ -485,7 +486,7 @@ input, textarea {
   border-radius: 4px;
   font-size: 10px;
   font-weight: 700;
-  font-family: monospace;
+  font-family: var(--font-family-mono);
   color: var(--primary);
   white-space: nowrap;
 }
@@ -512,7 +513,7 @@ input, textarea {
 .mac-address {
   font-size: 10px;
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--font-family-mono);
 }
 
 .user-col-time {
@@ -529,7 +530,7 @@ input, textarea {
   font-size: 9px;
   font-weight: 600;
   color: var(--text-muted);
-  font-family: monospace;
+  font-family: var(--font-family-mono);
   white-space: nowrap;
 }
 
@@ -541,7 +542,7 @@ input, textarea {
   border-radius: 4px;
   font-size: 10px;
   font-weight: 700;
-  font-family: monospace;
+  font-family: var(--font-family-mono);
   white-space: nowrap;
 }
 
@@ -678,7 +679,7 @@ input, textarea {
 }
 
 .detail-value.monospace {
-  font-family: monospace;
+  font-family: var(--font-family-mono);
 }
 
 .detail-value.font-semibold {

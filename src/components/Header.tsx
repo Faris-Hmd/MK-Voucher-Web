@@ -271,7 +271,7 @@ export default function Header({
                   color: 'var(--text-muted)'
                 }}>
                   <Clock size={10} color="var(--primary)" />
-                  <span style={{ fontFamily: 'monospace' }}>{formatUptimeAPI(resources['uptime'])}</span>
+                  <span style={{ fontFamily: "'Courier New', Courier, monospace" }}>{formatUptimeAPI(resources['uptime'])}</span>
                 </div>
               )}
 
@@ -290,7 +290,7 @@ export default function Header({
                   color: 'var(--text-muted)'
                 }}>
                   <Clock size={10} color="#3b82f6" />
-                  <span style={{ fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{resources['router-time']}</span>
+                  <span style={{ fontFamily: "'Courier New', Courier, monospace", fontWeight: '700', color: 'var(--foreground)' }}>{resources['router-time']}</span>
                 </div>
               )}
 
