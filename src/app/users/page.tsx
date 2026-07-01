@@ -189,9 +189,6 @@ export default function UsersPage() {
             ) : (
               <span className="badge-unlimited">Unlimited</span>
             )}
-            <span className="badge-traffic" title="Total Used Traffic (Upload + Download)">
-              ↓↑ {item.usage}
-            </span>
           </>
         )}
       </div>

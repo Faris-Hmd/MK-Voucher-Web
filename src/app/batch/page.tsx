@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchVoucherBatchesAPI, deleteVouchersAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight } from 'lucide-react';
+import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight, Info, X, Smartphone, Tablet, Laptop, Wifi, Clock, Tag, Layers } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -43,7 +43,8 @@ export default function BatchPage() {
   const [wifiName, setWifiName] = useState('واي فاي');
   const [groupBy, setGroupBy] = useState<'comment' | 'profile'>('comment');
   const [routerId, setRouterId] = useState<string>('');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'online' | 'offline' | 'active' | 'expired'>('online');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'expired'>('active');
+  const [selectedVoucherInfo, setSelectedVoucherInfo] = useState<any | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -217,6 +218,51 @@ export default function BatchPage() {
     return formattedDate || formattedTime || str;
   };
 
+  const parseVoucherDate = (dateStr: string | null | undefined): Date | null => {
+    if (!dateStr) return null;
+    const clean = dateStr.trim();
+    
+    // First try standard Date parsing
+    const ts = Date.parse(clean.replace(/\//g, '-'));
+    if (!isNaN(ts)) {
+      return new Date(ts);
+    }
+
+    const months: Record<string, number> = {
+      jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5,
+      jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11
+    };
+
+    const parts = clean.toLowerCase().split(/[-/\s:]+/);
+    if (parts.length >= 3) {
+      let monthIdx = -1;
+      let day = 1;
+      let year = 2026;
+      
+      const p0 = parts[0];
+      const p1 = parts[1];
+      const p2 = parts[2];
+      
+      if (months[p0.substring(0, 3)] !== undefined) {
+        monthIdx = months[p0.substring(0, 3)];
+        day = parseInt(p1, 10);
+        year = parseInt(p2, 10);
+      } else if (months[p1.substring(0, 3)] !== undefined) {
+        monthIdx = months[p1.substring(0, 3)];
+        day = parseInt(p0, 10);
+        year = parseInt(p2, 10);
+      }
+      
+      if (monthIdx !== -1) {
+        const hh = parseInt(parts[3], 10) || 0;
+        const mm = parseInt(parts[4], 10) || 0;
+        const ss = parseInt(parts[5], 10) || 0;
+        if (year < 100) year += 2000;
+        return new Date(year, monthIdx, day, hh, mm, ss);
+      }
+    }
+    return null;
+  };
 
   const handleDeleteGroup = async (prof: string, userNames: string[]) => {
     showConfirm(
@@ -248,6 +294,39 @@ export default function BatchPage() {
     setTimeout(() => {
       document.title = originalTitle;
     }, 500);
+  };
+
+  const getDeviceIcon = (deviceName: string, comment: string, isBypassed?: boolean) => {
+    const name = (deviceName || '').toLowerCase();
+    const comm = (comment || '').toLowerCase();
+    const isAPName = comm.startsWith('ap:') || 
+                     comm.includes('ap bypassed') ||
+                     comm.includes('tp-link ap') ||
+                     comm.includes('ruijie ap') ||
+                     comm.includes('grandstream ap') ||
+                     name.includes('eap225') || 
+                     name.includes('eap-225') || 
+                     name.includes('eap610') || 
+                     name.includes('eap-610') || 
+                     name.includes('cpe510') || 
+                     name.includes('cpe-510') || 
+                     name.includes('cpe710') || 
+                     name.includes('cpe-710') || 
+                     name.includes('ruijie') ||
+                     name.includes('grandstream') ||
+                     name.includes('tp-link ap') ||
+                     name.includes('unifi') ||
+                     name.includes('ubiquiti');
+    if (isBypassed && isAPName) {
+      return <Wifi size={16} color="var(--primary)" style={{ opacity: 0.9 }} />;
+    }
+    if (name.includes('phone') || name.includes('iphone') || name.includes('android') || name.includes('galaxy') || name.includes('redmi') || name.includes('pixel') || name.includes('huawei') || name.includes('oppo') || name.includes('vivo') || name.includes('xiaomi')) {
+      return <Smartphone size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
+    }
+    if (name.includes('pad') || name.includes('ipad') || name.includes('tablet') || name.includes('tab')) {
+      return <Tablet size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
+    }
+    return <Laptop size={16} color="var(--foreground)" style={{ opacity: 0.8 }} />;
   };
 
   const getVoucherName = (u: any): string => {
@@ -312,12 +391,19 @@ export default function BatchPage() {
       ...(selectedBatch.expiredVouchers || []).map((u: any) => getVoucherName(u))
     ];
 
-    const displayedInUse = filteredInUse.filter((u: any) => {
-      if (filterStatus === 'online') return !!u.isOnline;
-      if (filterStatus === 'offline') return !u.isOnline;
-      if (filterStatus === 'expired') return false;
-      return true;
-    });
+    const displayedInUse = filteredInUse
+      .filter((u: any) => {
+        if (filterStatus === 'expired') return false;
+        return true;
+      })
+      .sort((a: any, b: any) => {
+        if (a.isOnline && !b.isOnline) return -1;
+        if (!a.isOnline && b.isOnline) return 1;
+        return 0;
+      });
+
+    const onlineCount = displayedInUse.filter((u: any) => u.isOnline).length;
+    const offlineCount = displayedInUse.filter((u: any) => !u.isOnline).length;
 
     const displayedUnused = filteredUnused.filter((u: any) => {
       if (filterStatus === 'all') return true;
@@ -335,7 +421,7 @@ export default function BatchPage() {
         
         <div className="no-print">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
-            <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); setFilterStatus('online'); }} style={{ padding: '6px' }}>
+            <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); setFilterStatus('active'); }} style={{ padding: '6px' }}>
               <ArrowLeft size={20} color="var(--primary)" />
             </button>
             <div style={{ flex: 1 }}>
@@ -350,7 +436,7 @@ export default function BatchPage() {
           </div>
 
           <div className="glass-card" style={{ padding: '14px', marginBottom: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
               <div>
                 <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600' }}>
                   {selectedBatch.isProfileGroup ? 'Voucher Profile' : 'Batch Generated Time'}
@@ -372,6 +458,23 @@ export default function BatchPage() {
                   )}
                 </div>
               </div>
+              {!selectedBatch.isProfileGroup && (
+                <div style={{ textAlign: 'right' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '600', display: 'block' }}>Profile</span>
+                  <span style={{ 
+                    marginTop: '6px',
+                    display: 'inline-block',
+                    padding: '4px 8px', 
+                    borderRadius: '8px', 
+                    backgroundColor: 'rgba(var(--primary-rgb), 0.1)', 
+                    color: 'var(--primary)', 
+                    fontSize: '11px', 
+                    fontWeight: '700' 
+                  }}>
+                    {selectedBatch.profile}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: '8px' }}>
@@ -418,8 +521,6 @@ export default function BatchPage() {
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', overflowX: 'auto', paddingBottom: '4px' }}>
             {[
-              { id: 'online', label: 'Online' },
-              { id: 'offline', label: 'Offline' },
               { id: 'active', label: 'Active' },
               { id: 'expired', label: 'Expired' },
               { id: 'all', label: 'All' }
@@ -674,8 +775,13 @@ export default function BatchPage() {
 
           {displayedInUse.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-                Active Vouchers ({displayedInUse.length})
+              <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
+                <span>Active Vouchers ({displayedInUse.length})</span>
+                <span style={{ textTransform: 'none', fontWeight: '600', display: 'flex', gap: '6px', alignItems: 'center' }}>
+                  <span style={{ color: '#22c55e' }}>{onlineCount} Online</span>
+                  <span style={{ color: 'var(--text-muted)' }}>•</span>
+                  <span style={{ color: '#f59e0b' }}>{offlineCount} Offline</span>
+                </span>
               </h3>
               {displayedInUse.map((u: any) => {
                 const name = getVoucherName(u);
@@ -683,60 +789,80 @@ export default function BatchPage() {
                 return (
                   <div 
                     key={name} 
-                    className="glass-card" 
+                    className={`user-card-compact ${!isOnline ? 'offline' : ''}`}
                     style={{ 
-                      padding: '10px 12px', 
+                      padding: '12px 16px', 
+                      minHeight: '58px',
                       marginBottom: '6px', 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'center',
-                      borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)',
+                      borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)'
                     }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <div style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: isOnline ? '#22c55e' : '#f59e0b' }} />
-                        <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
-                        {isOnline && (
-                          <span style={{ fontSize: '8px', backgroundColor: 'rgba(34,197,94,0.15)', color: '#22c55e', padding: '1px 4px', borderRadius: '4px', fontWeight: '700' }}>ONLINE</span>
-                        )}
-                      </div>
-                      {isOnline && u.ipAddress && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', paddingLeft: '14px' }}>
-                          {u.ipAddress}
+                    {/* Column 1: Icon & Status dot */}
+                    <div className="user-col-icon">
+                      {getDeviceIcon(u.deviceName || '', '', false)}
+                      <div className="status-dot" style={{ 
+                        backgroundColor: isOnline ? '#22c55e' : '#f59e0b' 
+                      }} />
+                    </div>
+
+                    {/* Column 2: Name */}
+                    <div className="user-col-info">
+                      <span className="user-name" style={{ fontFamily: 'monospace', fontWeight: '700' }}>
+                        {name}
+                      </span>
+                      {u.deviceName && (
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+                          {u.deviceName}
                         </span>
-                      )}
-                      {(u.loginDate || u.expDate || (u.remainingBytes !== undefined && u.remainingBytes !== null)) && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '14px', marginTop: '2px' }}>
-                          {u.loginDate && (
-                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.loginDate)}</span></span>
-                          )}
-                          {u.expDate && (
-                            <span>Expires: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.expDate)}</span></span>
-                          )}
-                          {u.timeLeftText ? (
-                            <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({u.timeLeftText})</span>
-                          ) : (
-                            <>
-                              {u.expDate && (
-                                <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({getRemainingTimeStr(u.remainingSeconds)})</span>
-                              )}
-                              {u.remainingBytes !== undefined && u.remainingBytes !== null && (
-                                <span style={{ color: 'var(--primary)', fontWeight: '700' }}>({formatBytes(u.remainingBytes)} left)</span>
-                              )}
-                            </>
-                          )}
-                        </div>
                       )}
                     </div>
 
-                    <div style={{ textAlign: 'right', display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      {isOnline && u.uptime ? (
-                        <span style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700' }}>{u.uptime}</span>
-                      ) : null}
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>
-                        {isOnline && u.bytesOut ? `↑ ${formatBytes(u.bytesOut)}` : 'Offline'}
+                    {/* Column 3: Profile */}
+                    <div className="user-col-profile">
+                      <span className="badge-profile">
+                        <Tag size={10} color="var(--text-muted)" />
+                        {selectedBatch.profile}
                       </span>
+                    </div>
+
+                    {/* Column 4: Time Left / Status badge */}
+                    <div className="user-col-time">
+                      {(() => {
+                        const loginDateObj = parseVoucherDate(u.loginDate);
+                        const expDateObj = parseVoucherDate(u.expDate);
+                        const limitBytes = parseInt(u.limitBytesTotal) || 0;
+                        const remainBytes = u.remainingBytes !== null && u.remainingBytes !== undefined ? parseInt(u.remainingBytes) : null;
+
+                        if (loginDateObj && expDateObj) {
+                          return (
+                            <span className="badge-time active">
+                              <Clock size={10} />
+                              {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds) || 'Active'}
+                            </span>
+                          );
+                        }
+                        if (limitBytes > 0 && remainBytes !== null) {
+                          const usedBytes = Math.max(0, limitBytes - remainBytes);
+                          return (
+                            <span className="badge-traffic">
+                              <Wifi size={10} />
+                              ({formatBytes(usedBytes).toUpperCase().replace(' ', '')}/{formatBytes(limitBytes).toUpperCase().replace(' ', '')})
+                            </span>
+                          );
+                        }
+                        return <span className="badge-unlimited">Unlimited</span>;
+                      })()}
+                    </div>
+
+                    {/* Column 5: Action */}
+                    <div className="user-col-action">
+                      <button
+                        onClick={() => setSelectedVoucherInfo(u)}
+                        title="View Details"
+                        className="info-btn"
+                      >
+                        <Info size={15} />
+                      </button>
                     </div>
                   </div>
                 );
@@ -754,46 +880,200 @@ export default function BatchPage() {
                 return (
                   <div 
                     key={name} 
-                    className="glass-card" 
+                    className="user-card-compact offline" 
                     style={{ 
-                      padding: '10px 12px', 
+                      padding: '12px 16px', 
+                      minHeight: '58px',
                       marginBottom: '6px', 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
-                      alignItems: 'center',
-                      borderColor: 'rgba(239, 68, 68, 0.15)',
+                      borderColor: 'rgba(239, 68, 68, 0.15)'
                     }}
                   >
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <Ticket size={14} color="#ef4444" style={{ opacity: 0.7 }} />
-                        <span style={{ fontSize: '13px', fontFamily: 'monospace', fontWeight: '700', color: 'var(--text-muted)', textDecoration: 'line-through' }}>{name}</span>
-                      </div>
-                      {(u.loginDate || u.expDate || (u.remainingBytes !== undefined && u.remainingBytes !== null)) && (
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px 8px', fontSize: '9px', color: 'var(--text-muted)', paddingLeft: '22px', marginTop: '2px' }}>
-                          {u.loginDate && (
-                            <span>Login: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.loginDate)}</span></span>
-                          )}
-                          {u.expDate && (
-                            <span>Expired: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatReadableDate(u.expDate)}</span></span>
-                          )}
-                          {u.timeLeftText ? (
-                            <span>Data Left: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{u.timeLeftText}</span></span>
-                          ) : (
-                            u.remainingBytes !== undefined && u.remainingBytes !== null && (
-                              <span>Data Left: <span style={{ color: 'var(--foreground)', fontWeight: '600' }}>{formatBytes(u.remainingBytes)}</span></span>
-                            )
-                          )}
-                        </div>
+                    {/* Column 1: Icon & Status dot */}
+                    <div className="user-col-icon">
+                      {getDeviceIcon(u.deviceName || '', '', false)}
+                      <div className="status-dot" style={{ backgroundColor: 'var(--text-muted)' }} />
+                    </div>
+
+                    {/* Column 2: Name */}
+                    <div className="user-col-info">
+                      <span className="user-name" style={{ fontFamily: 'monospace', fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
+                        {name}
+                      </span>
+                      {u.deviceName && (
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+                          {u.deviceName}
+                        </span>
                       )}
                     </div>
-                    <span style={{ fontSize: '10px', color: '#ef4444', fontWeight: '600' }}>Expired</span>
+
+                    {/* Column 3: Profile */}
+                    <div className="user-col-profile">
+                      <span className="badge-profile">
+                        <Tag size={10} color="var(--text-muted)" />
+                        {selectedBatch.profile}
+                      </span>
+                    </div>
+
+                    {/* Column 4: Time Left / Status badge */}
+                    <div className="user-col-time">
+                      <span className="badge-time expired">
+                        <Clock size={10} />
+                        Expired
+                      </span>
+                    </div>
+
+                    {/* Column 5: Action */}
+                    <div className="user-col-action">
+                      <button
+                        onClick={() => setSelectedVoucherInfo(u)}
+                        title="View Details"
+                        className="info-btn"
+                      >
+                        <Info size={15} />
+                      </button>
+                    </div>
                   </div>
                 );
               })}
             </div>
           )}
         </div>
+
+        {/* Details Modal Overlay */}
+        {selectedVoucherInfo && (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.65)',
+            backdropFilter: 'blur(8px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 9999,
+            padding: '20px',
+          }}>
+            <div className="glass-card" style={{
+              padding: '24px',
+              maxWidth: '400px',
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              position: 'relative'
+            }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '700', color: 'var(--foreground)' }}>
+                  Voucher Info
+                </h4>
+                <button 
+                  onClick={() => setSelectedVoucherInfo(null)}
+                  style={{ 
+                    background: 'transparent', 
+                    border: 'none', 
+                    color: 'var(--text-muted)', 
+                    cursor: 'pointer',
+                    padding: '4px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Voucher Code:</span>
+                  <span style={{ fontFamily: 'monospace', fontWeight: '700', color: 'var(--foreground)' }}>
+                    {getVoucherName(selectedVoucherInfo)}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Status:</span>
+                  <span style={{ 
+                    fontWeight: '700', 
+                    color: selectedVoucherInfo.isOnline ? '#22c55e' : '#f59e0b' 
+                  }}>
+                    {selectedVoucherInfo.isOnline ? 'ONLINE' : 'OFFLINE'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Profile:</span>
+                  <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>
+                    {selectedVoucherInfo.profile}
+                  </span>
+                </div>
+                {selectedVoucherInfo.deviceName && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Device Name:</span>
+                    <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>
+                      {selectedVoucherInfo.deviceName}
+                    </span>
+                  </div>
+                )}
+                {selectedVoucherInfo.ipAddress && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>IP Address:</span>
+                    <span style={{ fontFamily: 'monospace', color: 'var(--foreground)' }}>
+                      {selectedVoucherInfo.ipAddress}
+                    </span>
+                  </div>
+                )}
+                <hr style={{ border: 'none', height: '1px', backgroundColor: 'var(--glass-border)' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Login Date:</span>
+                  <span style={{ color: 'var(--foreground)', fontWeight: '500' }}>
+                    {selectedVoucherInfo.loginDate ? formatReadableDate(selectedVoucherInfo.loginDate) : 'N/A'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Expiration Date:</span>
+                  <span style={{ color: 'var(--foreground)', fontWeight: '500' }}>
+                    {selectedVoucherInfo.expDate ? formatReadableDate(selectedVoucherInfo.expDate) : 'N/A'}
+                  </span>
+                </div>
+                
+                <hr style={{ border: 'none', height: '1px', backgroundColor: 'var(--glass-border)' }} />
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Connection Time:</span>
+                  <span style={{ color: 'var(--primary)', fontWeight: '700' }}>
+                    {selectedVoucherInfo.isOnline ? (selectedVoucherInfo.uptime || '00:00:00') : 'N/A (Offline)'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Session Download:</span>
+                  <span style={{ color: 'var(--foreground)', fontFamily: 'monospace' }}>
+                    {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesOut ? formatBytes(selectedVoucherInfo.bytesOut) : '0 MB'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Session Upload:</span>
+                  <span style={{ color: 'var(--foreground)', fontFamily: 'monospace' }}>
+                    {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesIn ? formatBytes(selectedVoucherInfo.bytesIn) : '0 MB'}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                  <span style={{ color: 'var(--text-muted)' }}>Total Session Traffic:</span>
+                  <span style={{ color: 'var(--primary)', fontWeight: '700', fontFamily: 'monospace' }}>
+                    {selectedVoucherInfo.isOnline ? formatBytes((parseInt(selectedVoucherInfo.bytesIn) || 0) + (parseInt(selectedVoucherInfo.bytesOut) || 0)) : '0 MB'}
+                  </span>
+                </div>
+              </div>
+
+              <button 
+                className="btn-primary" 
+                style={{ marginTop: '10px' }}
+                onClick={() => setSelectedVoucherInfo(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -849,73 +1129,71 @@ export default function BatchPage() {
         {getGroupedItems().map((batch: any) => (
           <div
             key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`}
-            className="list-item-card batch-card-grid"
-            style={{ cursor: 'pointer', position: 'relative' }}
+            className="user-card-compact"
+            style={{ 
+              cursor: 'pointer', 
+              padding: '12px 16px',
+              minHeight: '58px',
+              marginBottom: '6px'
+            }}
             onClick={() => setSelectedBatch(batch)}
           >
-            {/* Created Since Badge in Top Right Corner */}
-            {!batch.isProfileGroup && getBatchElapsed(batch.comment) && (
-              <span style={{ 
-                position: 'absolute',
-                top: '8px',
-                right: '12px',
-                fontSize: '9.5px', 
-                fontWeight: '500', 
-                color: 'var(--text-muted)', 
-                whiteSpace: 'nowrap'
-              }}>
-                {getBatchElapsed(batch.comment)}
-              </span>
-            )}
+            {/* Column 1: Icon & Status dot */}
+            <div className="user-col-icon">
+              <Layers size={16} color="var(--primary)" style={{ opacity: 0.9 }} />
+              <div className="status-dot" style={{ 
+                backgroundColor: batch.activeCount > 0 ? '#22c55e' : 'var(--text-muted)' 
+              }} />
+            </div>
 
-            {/* 1. Voucher Count Badge in Icon Place */}
-            <div style={{ 
-              width: '32px', 
-              height: '32px', 
-              borderRadius: '8px', 
-              backgroundColor: 'rgba(var(--primary-rgb), 0.1)', 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: 'center', 
-              flexShrink: 0 
-            }}>
-              <span style={{ fontSize: '12px', fontWeight: '700', color: 'var(--primary)', fontFamily: 'monospace' }}>
-                {batch.originalCount}
+            {/* Column 2: Name */}
+            <div className="user-col-info">
+              <span className="user-name">
+                {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
+              </span>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+                {batch.unusedCount || 0} unused of {batch.originalCount || 0}
               </span>
             </div>
 
-            {/* 2. Title & Badges */}
-            <div style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: '3px' }}>
-              <span style={{ color: 'var(--foreground)', fontSize: '13px', fontWeight: '600', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
-              </span>
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                <span className="badge-unused" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
-                  {batch.unusedCount || 0} unused
+            {/* Column 3: Profile */}
+            <div className="user-col-profile">
+              {!batch.isProfileGroup ? (
+                <span className="badge-profile">
+                  <Tag size={10} color="var(--text-muted)" />
+                  {batch.profile}
                 </span>
-                <span className="badge-active-voucher" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
-                  {batch.activeCount || 0} active
-                </span>
+              ) : null}
+            </div>
+
+            {/* Column 4: Status Badges (Active/Expired) */}
+            <div className="user-col-time">
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                {batch.activeCount > 0 && (
+                  <span className="badge-active-voucher">
+                    {batch.activeCount} Active
+                  </span>
+                )}
                 {batch.expiredCount > 0 && (
-                  <span className="badge-expired-voucher" style={{ display: 'inline-block', width: '68px', textAlign: 'center', boxSizing: 'border-box' }}>
-                    {batch.expiredCount} expired
+                  <span className="badge-expired-voucher">
+                    {batch.expiredCount} Expired
                   </span>
                 )}
               </div>
             </div>
 
-            {/* 3. Profile Column */}
-            <div className="batch-profile-col">
-              {!batch.isProfileGroup && (
-                <span className="badge-profile" style={{ fontSize: '10px' }}>
-                  {batch.profile}
-                </span>
-              )}
-            </div>
-
-            {/* 4. Chevron */}
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <ChevronRight size={16} color="var(--text-muted)" />
+            {/* Column 5: Action */}
+            <div className="user-col-action">
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setSelectedBatch(batch);
+                }}
+                className="info-btn"
+                title="View Batch Details"
+              >
+                <ChevronRight size={15} />
+              </button>
             </div>
           </div>
         ))}

@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchIpBindingsAPI, addIpBindingAPI, removeIpBindingAPI, fetchNetworkClientsAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Plus, Trash2, Wifi, X, ShieldCheck, Info } from 'lucide-react';
+import { RefreshCcw, Search, Plus, Trash2, Wifi, X, ShieldCheck, Info, Tag, Clock } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -400,102 +400,65 @@ export default function AccessPointsPage() {
           {filteredBindings.map((ap) => (
             <div
               key={ap['.id']}
-              className={`list-item-card ap-card-grid ${!ap.isOnline ? 'offline' : ''}`}
+              className={`user-card-compact ${!ap.isOnline ? 'offline' : ''}`}
               style={{ cursor: 'pointer' }}
               onClick={() => setSelectedAp(ap)}
             >
-              {/* 1. Icon */}
-              <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--secondary)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
-                <Wifi size={18} color="var(--primary)" style={{ opacity: 0.9 }} />
-                <div style={{ 
-                  position: 'absolute', 
-                  bottom: '-2px', 
-                  left: '-2px', 
-                  width: '10px', 
-                  height: '10px', 
-                  borderRadius: '50%', 
-                  backgroundColor: ap.isOnline ? '#22c55e' : 'var(--text-muted)',
-                  border: '1.5px solid var(--card-bg)' 
+              {/* Column 1: Icon & Status dot */}
+              <div className="user-col-icon">
+                <Wifi size={16} color="var(--primary)" style={{ opacity: 0.9 }} />
+                <div className="status-dot" style={{ 
+                  backgroundColor: ap.isOnline ? '#22c55e' : 'var(--text-muted)'
                 }} />
               </div>
 
-              {/* 2. Title & Brand */}
-              <div style={{ minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {(() => {
-                      const comment = ap.comment || '';
-                      if (comment.startsWith('AP:')) {
-                        const apDetails = comment.substring(3).trim();
-                        const parts = apDetails.split(' - ');
-                        return parts[1] || parts[0] || 'Access Point';
-                      }
-                      return comment || 'AP Bypassed';
-                    })()}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px', flexWrap: 'wrap' }}>
-                  <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                    {(ap['mac-address'] || ap.mac || '').toUpperCase()}
-                  </span>
-                  {ap.interface && (
-                    <span 
-                      className="badge-profile" 
-                      style={{ 
-                        fontSize: '9px', 
-                        padding: '1px 5px', 
-                        borderRadius: '3px',
-                        backgroundColor: 'rgba(168, 85, 247, 0.12)',
-                        color: '#c084fc',
-                        border: '1px solid rgba(168, 85, 247, 0.2)',
-                        fontWeight: '600',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      Port: {ap.interface}
-                    </span>
-                  )}
-                  {ap.isOnline && ap.lastSeen && (
-                    <span 
-                      className="badge-time" 
-                      style={{ 
-                        fontSize: '9px', 
-                        padding: '1px 5px', 
-                        borderRadius: '3px',
-                        backgroundColor: 'rgba(34, 197, 94, 0.12)',
-                        color: '#4ade80',
-                        border: '1px solid rgba(34, 197, 94, 0.2)',
-                        fontWeight: '600',
-                        whiteSpace: 'nowrap'
-                      }}
-                    >
-                      Seen: {ap.lastSeen}
-                    </span>
-                  )}
-                </div>
+              {/* Column 2: Name */}
+              <div className="user-col-info">
+                <span className="user-name">
+                  {(() => {
+                    const comment = ap.comment || '';
+                    if (comment.startsWith('AP:')) {
+                      const apDetails = comment.substring(3).trim();
+                      const parts = apDetails.split(' - ');
+                      return parts[1] || parts[0] || 'Access Point';
+                    }
+                    return comment || 'AP Bypassed';
+                  })()}
+                </span>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace', display: 'block', marginTop: '2px' }}>
+                  {(ap['mac-address'] || ap.mac || '').toUpperCase()}
+                </span>
               </div>
 
-              {/* 4. Action */}
-              <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px' }} onClick={(e) => e.stopPropagation()}>
+              {/* Column 3: Profile */}
+              <div className="user-col-profile">
+                {ap.interface ? (
+                  <span className="badge-profile">
+                    <Tag size={10} color="var(--text-muted)" />
+                    Port: {ap.interface}
+                  </span>
+                ) : null}
+              </div>
+
+              {/* Column 4: Time & Status Badges */}
+              <div className="user-col-time">
                 {getApBrandBadge(ap.comment || '', ap.comment || '')}
+                {ap.isOnline && ap.lastSeen && (
+                  <span className="badge-time active">
+                    <Clock size={10} />
+                    Seen: {ap.lastSeen}
+                  </span>
+                )}
+              </div>
+
+              {/* Column 5: Action */}
+              <div className="user-col-action" onClick={(e) => e.stopPropagation()}>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setSelectedAp(ap);
                   }}
-                  style={{
-                    width: '32px',
-                    height: '32px',
-                    borderRadius: '8px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                    color: 'var(--text-muted)',
-                    border: '1px solid var(--glass-border)',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    transition: 'all 0.2s ease'
-                  }}
+                  className="info-btn"
                   title="View AP Details"
                 >
                   <Info size={15} />
