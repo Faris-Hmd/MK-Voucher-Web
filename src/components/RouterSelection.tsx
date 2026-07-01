@@ -627,7 +627,7 @@ export default function RouterSelection({
                             minWidth: 0
                           }}>
                             <Clock size={12} color="var(--primary)" />
-                            <span style={{ fontFamily: "'Courier New', Courier, monospace", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: 'var(--foreground)' }}>
+                            <span style={{ fontFamily: "'Courier Prime', 'Courier New', Courier, monospace", whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: 'var(--foreground)' }}>
                               {formatUptimeAPI(wsStatus.uptime)}
                             </span>
                           </div>
@@ -889,7 +889,7 @@ export default function RouterSelection({
                 style={{
                   width: '100%',
                   flex: 1,
-                  fontFamily: 'Courier New, monospace',
+                  fontFamily: "'Courier Prime', 'Courier New', Courier, monospace",
                   fontSize: '11px',
                   backgroundColor: '#0c0c0e',
                   border: '1px solid var(--glass-border)',

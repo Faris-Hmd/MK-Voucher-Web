@@ -101,9 +101,9 @@ export default function Sidebar({
     { href: '/vouchers', label: 'Vouchers', icon: Ticket },
     { href: '/profiles', label: 'Profiles', icon: Server },
     { href: '/batch', label: 'Batch & Print', icon: Layers },
-    { href: '/records', label: 'Records', icon: ClipboardList },
     { href: '/users', label: 'Users', icon: Users },
     { href: '/aps', label: 'Devices', icon: Laptop },
+    { href: '/records', label: 'Audit', icon: ClipboardList },
     { href: '/settings', label: 'Settings', icon: Settings },
   ];
 
