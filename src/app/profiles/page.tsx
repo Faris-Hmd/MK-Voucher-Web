@@ -223,50 +223,80 @@ export default function ProfilesPage() {
           }
 
           return (
-            <div key={p['.id']} className="list-item-card" style={{ display: 'flex', alignItems: 'center' }}>
-              <div style={{ width: '36px', height: '36px', borderRadius: '8px', alignItems: 'center', justifyContent: 'center', marginRight: '12px', backgroundColor: 'var(--secondary)', display: 'flex', flexShrink: 0 }}>
-                {isDataBased ? <Server size={18} color="var(--primary)" /> : <Clock size={18} color="var(--primary)" />}
+            <div key={p['.id']} className="user-card-compact" style={{ minHeight: '58px', marginBottom: '6px' }}>
+              {/* Column 1: Icon */}
+              <div className="user-col-icon">
+                {isDataBased ? <Server size={15} color="var(--primary)" /> : <Clock size={15} color="var(--primary)" />}
               </div>
 
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                <span style={{ color: 'var(--foreground)', fontSize: '14px', fontWeight: '600' }}>{p.name}</span>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px' }}>
-                  {labelText && (
-                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                      <Tag size={9} color="var(--text-muted)" style={{ marginRight: '3px' }} />
-                      <span style={{ color: 'var(--text-muted)', fontSize: '9px', fontWeight: '600' }}>{labelText}</span>
-                    </div>
-                  )}
+              {/* Column 2: Name */}
+              <div className="user-col-info">
+                <span className="user-name" style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>
+                  {p.name}
+                </span>
+              </div>
 
-                  {revenueText && (
-                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(34,197,94,0.06)', borderColor: 'rgba(34,197,94,0.12)' }}>
-                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '800', marginRight: '3px' }}>$</span>
-                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '600' }}>{revenueText} Revenue</span>
-                    </div>
-                  )}
+              {/* Column 3: Profile Marks */}
+              <div className="user-col-profile">
+                {labelText && (
+                  <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                    <Tag size={10} color="var(--text-muted)" />
+                    {labelText}
+                  </span>
+                )}
+                {revenueText && (
+                  <span style={{ 
+                    fontSize: '9px', 
+                    fontWeight: '700', 
+                    backgroundColor: 'rgba(34,197,94,0.12)', 
+                    color: '#22c55e', 
+                    padding: '1px 6px', 
+                    borderRadius: '4px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    whiteSpace: 'nowrap'
+                  }}>
+                    ${revenueText} Revenue
+                  </span>
+                )}
+              </div>
 
+              {/* Column 4: Time/Limits */}
+              <div className="user-col-time">
+                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   {limitText ? (
-                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(34,197,94,0.06)', borderColor: 'rgba(34,197,94,0.12)' }}>
-                      <Download size={9} color="#22c55e" style={{ marginRight: '3px' }} />
-                      <span style={{ color: '#22c55e', fontSize: '9px', fontWeight: '600' }}>{limitText} Limit</span>
-                    </div>
+                    <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                      <Download size={10} color="#22c55e" />
+                      {limitText} Limit
+                    </span>
                   ) : (
-                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(59,130,246,0.06)', borderColor: 'rgba(59,130,246,0.12)' }}>
-                      <Clock size={9} color="var(--primary)" style={{ marginRight: '3px' }} />
-                      <span style={{ color: 'var(--primary)', fontSize: '9px', fontWeight: '600' }}>{validityText || 'No Limit'} Validity</span>
-                    </div>
+                    <span className="badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
+                      <Clock size={10} color="var(--primary)" />
+                      {validityText || 'No Limit'} Validity
+                    </span>
                   )}
-
                   {endPart && (
-                    <div style={{ display: 'flex', alignItems: 'center', padding: '2px 6px', borderRadius: '5px', borderWidth: '1px', borderStyle: 'solid', backgroundColor: 'rgba(245,158,11,0.06)', borderColor: 'rgba(245,158,11,0.12)' }}>
-                      <PlayCircle size={9} color="#f59e0b" style={{ marginRight: '3px' }} />
-                      <span style={{ color: '#f59e0b', fontSize: '9px', fontWeight: '600' }}>Usage Stop</span>
-                    </div>
+                    <span style={{ 
+                      fontSize: '9px', 
+                      fontWeight: '700', 
+                      backgroundColor: 'rgba(245,158,11,0.12)', 
+                      color: '#f59e0b', 
+                      padding: '1px 6px', 
+                      borderRadius: '4px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      whiteSpace: 'nowrap'
+                    }}>
+                      <PlayCircle size={10} color="#f59e0b" />
+                      Usage Stop
+                    </span>
                   )}
                 </div>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              {/* Column 5: Action */}
+              <div className="user-col-action" style={{ display: 'flex', gap: '6px' }} onClick={(e) => e.stopPropagation()}>
                 <button onClick={() => {
                   setEditTarget(p);
                   setEditName(p.name);
@@ -279,11 +309,11 @@ export default function ProfilesPage() {
                   setEditPrintLabel(currentPrintLabel);
                   setEditRevenue(currentRevenue);
                   setEditModal(true);
-                }} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)' }}>
-                  <Edit2 size={13} color="var(--primary)" />
+                }} style={{ width: '28px', height: '28px', borderRadius: '6px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'var(--secondary)', borderColor: 'var(--glass-border)', cursor: 'pointer' }}>
+                  <Edit2 size={12} color="var(--primary)" />
                 </button>
-                <button onClick={() => handleDelete(p)} style={{ width: '30px', height: '30px', borderRadius: '8px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'rgba(239,68,68,0.06)', borderColor: 'rgba(239,68,68,0.12)' }}>
-                  <Trash2 size={13} color="#ef4444" />
+                <button onClick={() => handleDelete(p)} style={{ width: '28px', height: '28px', borderRadius: '6px', borderWidth: '1px', borderStyle: 'solid', alignItems: 'center', justifyContent: 'center', display: 'flex', backgroundColor: 'rgba(239,68,68,0.06)', borderColor: 'rgba(239,68,68,0.12)', cursor: 'pointer' }}>
+                  <Trash2 size={12} color="#ef4444" />
                 </button>
               </div>
             </div>
