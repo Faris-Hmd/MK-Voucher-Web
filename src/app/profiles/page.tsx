@@ -192,32 +192,34 @@ export default function ProfilesPage() {
           const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
           const revenuePart = parts.find((pt: string) => pt.startsWith('REVENUE:'));
 
-          const limitText = limitPart ? `${limitPart.split(':')[1]} MB` : '';
-          const labelText = labelPart ? labelPart.split(':')[1] : '';
-          const revenueText = revenuePart ? revenuePart.split(':')[1] : '';
+          const limitText = (p as any).limitMB ? `${(p as any).limitMB} MB` : (limitPart ? `${limitPart.split(':')[1]} MB` : '');
+          const labelText = (p as any).printLabel || (labelPart ? labelPart.split(':')[1] : '');
+          const revenueText = (p as any).revenue || (revenuePart ? revenuePart.split(':')[1] : '');
           const isDataBased = !!limitText;
 
-          // Parse validity from on-login script
-          let validityText = '';
-          const onLogin = (p as any)['on-login'] || '';
-          if (onLogin) {
-            const addDaysMatch = onLogin.match(/:local addDays (\d+);/);
-            const addHoursMatch = onLogin.match(/:local addHours ([\d:]+);/);
-            if (addDaysMatch && addHoursMatch) {
-              const daysVal = parseInt(addDaysMatch[1], 10);
-              const timeParts = addHoursMatch[1].split(':');
-              const hoursVal = parseInt(timeParts[0], 10);
-              const minsVal = parseInt(timeParts[1], 10);
-              
-              const vParts = [];
-              if (daysVal > 0) vParts.push(`${daysVal}d`);
-              if (hoursVal > 0) vParts.push(`${hoursVal}h`);
-              if (minsVal > 0) vParts.push(`${minsVal}m`);
-              validityText = vParts.join(' ');
+          // Parse validity from server field, or fallback to on-login script/session-timeout
+          let validityText = (p as any).validity || '';
+          if (!validityText) {
+            const onLogin = (p as any)['on-login'] || '';
+            if (onLogin) {
+              const addDaysMatch = onLogin.match(/:local addDays (\d+);/);
+              const addHoursMatch = onLogin.match(/:local addHours ([\d:]+);/);
+              if (addDaysMatch && addHoursMatch) {
+                const daysVal = parseInt(addDaysMatch[1], 10);
+                const timeParts = addHoursMatch[1].split(':');
+                const hoursVal = parseInt(timeParts[0], 10);
+                const minsVal = parseInt(timeParts[1], 10);
+                
+                const vParts = [];
+                if (daysVal > 0) vParts.push(`${daysVal}d`);
+                if (hoursVal > 0) vParts.push(`${hoursVal}h`);
+                if (minsVal > 0) vParts.push(`${minsVal}m`);
+                validityText = vParts.join(' ');
+              }
             }
-          }
-          if (!validityText && (p as any)['session-timeout']) {
-            validityText = (p as any)['session-timeout'];
+            if (!validityText && (p as any)['session-timeout']) {
+              validityText = (p as any)['session-timeout'];
+            }
           }
 
           return (
