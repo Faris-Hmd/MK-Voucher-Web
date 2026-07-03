@@ -15,6 +15,7 @@ import { onIdTokenChanged, signOut } from 'firebase/auth';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import SignIn from './SignIn';
+import useSWR from 'swr';
 
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
@@ -23,12 +24,28 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [user, setUser] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
-  const [isRouterConnected, setIsRouterConnected] = useState(false);
-  const [activeRouter, setActiveRouter] = useState<RouterConfig | null>(null);
-  const [savedRouters, setSavedRouters] = useState<RouterConfig[]>([]);
   const [wsStatuses, setWsStatuses] = useState<any[]>([]);
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isApprovalLoading, setIsApprovalLoading] = useState(true);
+
+  const { data: routersList = [], mutate: mutateRouters } = useSWR(
+    user && isApproved ? 'router-profiles' : null,
+    fetchRouterProfilesAPI,
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: true,
+    }
+  );
+
+  const savedRouters = routersList || [];
+  const [selectedRouterId, setSelectedRouterId] = useState<string | null>(null);
+
+  const activeRouter = savedRouters.find(r => 
+    r.id === selectedRouterId || 
+    (r.name && selectedRouterId && r.name.toLowerCase() === selectedRouterId.toLowerCase())
+  ) || null;
+
+  const isRouterConnected = !!activeRouter;
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mobileTelemetryExpanded, setMobileTelemetryExpanded] = useState(true);
@@ -97,8 +114,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         setFirebaseIdToken(null);
         setUser(null);
         setIsAutoConnecting(true);
-        setIsRouterConnected(false);
-        setActiveRouter(null);
+        setSelectedRouterId(null);
       }
       setIsAuthLoading(false);
     });
@@ -145,56 +161,25 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     if (!user || !isApproved) return;
-    (async () => {
-      let storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '') : '';
-      if (!storedUrl || storedUrl === 'https://2a02-4780-7-43e7--1.sslip.io') {
-        storedUrl = '';
-      }
-      setServerUrl(storedUrl);
+    let storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '') : '';
+    if (!storedUrl || storedUrl === 'https://2a02-4780-7-43e7--1.sslip.io') {
+      storedUrl = '';
+    }
+    setServerUrl(storedUrl);
 
-      let routers: RouterConfig[] = [];
-      try {
-        const cloudRouters = await fetchRouterProfilesAPI();
-        if (cloudRouters && cloudRouters.length > 0) {
-          routers = cloudRouters as RouterConfig[];
-        }
-      } catch (e) {
-        console.error("Failed to fetch cloud routers", e);
-      }
-      setSavedRouters(routers);
+    if (typeof window !== 'undefined') {
+      setSelectedRouterId(localStorage.getItem('selectedRouterId'));
+    }
 
-      const activeConf = typeof window !== 'undefined' ? localStorage.getItem('@router_config') : null;
-      if (activeConf) {
-        try {
-          const parsed = JSON.parse(activeConf);
-          if (parsed) {
-            let reconciled = parsed;
-            if (routers.length > 0) {
-              const matchingProfile = routers.find(r => 
-                r.id === parsed.id || 
-                (r.name && parsed.name && r.name.toLowerCase() === parsed.name.toLowerCase())
-              );
-              if (matchingProfile && matchingProfile.id !== parsed.id) {
-                console.log(`Reconciling active router ID on startup: ${parsed.id} -> ${matchingProfile.id}`);
-                reconciled = { ...parsed, id: matchingProfile.id };
-                localStorage.setItem('@router_config', JSON.stringify(reconciled));
-               }
-            }
-            setActiveRouter(reconciled);
-            setIsRouterConnected(true);
-          }
-        } catch (e) { }
-      }
-
-      setIsAutoConnecting(false);
-    })();
+    setIsAutoConnecting(false);
   }, [user, isApproved]);
 
   // Client-side routing redirects for dedicated Dashboard page
   useEffect(() => {
     if (isAuthLoading || isAutoConnecting) return;
 
-    if (isRouterConnected) {
+    const hasSelectedRouter = !!selectedRouterId;
+    if (hasSelectedRouter) {
       if (pathname === '/') {
         nextRouter.push('/vouchers');
       }
@@ -203,7 +188,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         nextRouter.push('/');
       }
     }
-  }, [isRouterConnected, isAuthLoading, isAutoConnecting, pathname, nextRouter]);
+  }, [selectedRouterId, isAuthLoading, isAutoConnecting, pathname, nextRouter]);
 
   // useEffect(() => {
   //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -316,33 +301,23 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
       if (matchingStatus && matchingStatus.id !== activeRouter.id) {
         console.log(`Reconciling active router ID from WebSocket: ${activeRouter.id} -> ${matchingStatus.id}`);
-        const reconciledRouter = { ...activeRouter, id: matchingStatus.id };
-        setActiveRouter(reconciledRouter);
         if (typeof window !== 'undefined') {
-          localStorage.setItem('@router_config', JSON.stringify(reconciledRouter));
+          localStorage.setItem('selectedRouterId', matchingStatus.id);
         }
-        setSavedRouters(prev => prev.map(r => {
-          if (r.id === activeRouter.id) {
-            return reconciledRouter;
-          }
-          return r;
-        }));
+        setSelectedRouterId(matchingStatus.id);
       }
     }
   }, [activeRouter, wsStatuses]);
 
-  // Sync selectedRouterId with activeRouter.id
+  // Sync selectedRouterId with resolved activeRouter.id if it's currently using the name
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      if (activeRouter?.id) {
+    if (activeRouter && activeRouter.id && selectedRouterId !== activeRouter.id) {
+      if (typeof window !== 'undefined') {
         localStorage.setItem('selectedRouterId', activeRouter.id);
-      } else if (activeRouter?.name) {
-        localStorage.setItem('selectedRouterId', activeRouter.name);
-      } else {
-        localStorage.removeItem('selectedRouterId');
       }
+      setSelectedRouterId(activeRouter.id);
     }
-  }, [activeRouter]);
+  }, [activeRouter, selectedRouterId]);
 
   const activeRouterWsData = wsStatuses.find(r => r.id === activeRouter?.id);
   const isConnected = activeRouterWsData?.status === 'online';
@@ -356,11 +331,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const health = isConnected ? activeRouterWsData.health : null;
 
   const updateSavedRouters = (updated: RouterConfig[]) => {
-    setSavedRouters(updated);
+    mutateRouters(updated, false);
   };
 
   const connectRouter = async (router: RouterConfig, useVpn: boolean): Promise<boolean> => {
-    let targetRouter = router;
+    let targetRouterId = router.id || '';
     if (savedRouters.length > 0) {
       const matchingProfile = savedRouters.find(r => 
         r.id === router.id || 
@@ -368,32 +343,25 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       );
       if (matchingProfile && matchingProfile.id !== router.id) {
         console.log(`Reconciling connect router ID: ${router.id} -> ${matchingProfile.id}`);
-        targetRouter = { ...router, id: matchingProfile.id };
+        targetRouterId = matchingProfile.id || '';
       }
     }
 
-    const targetConfig = { ...targetRouter, useVpn };
     if (typeof window !== 'undefined') {
-      localStorage.setItem('@router_config', JSON.stringify(targetConfig));
+      localStorage.setItem('selectedRouterId', targetRouterId);
     }
-    setActiveRouter(targetConfig);
-
-    setIsRouterConnected(true);
+    setSelectedRouterId(targetRouterId);
     setIsAutoConnecting(false);
-
-    setSavedRouters(prev => {
-      const updatedList = prev.map(r => r.id === targetRouter.id ? { ...r, useVpn } : r);
-      return updatedList;
-    });
+    mutateRouters();
     return true;
   };
 
   const disconnectRouter = async () => {
     if (typeof window !== 'undefined') {
+      localStorage.removeItem('selectedRouterId');
       localStorage.removeItem('@router_config');
     }
-    setActiveRouter(null);
-    setIsRouterConnected(false);
+    setSelectedRouterId(null);
     nextRouter.push('/');
   };
 

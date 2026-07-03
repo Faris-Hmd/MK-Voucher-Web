@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { updateRouterProfileAPI, fetchSingleRouterStatusAPI, provisionHotspotFilesAPI, provisionHotspotServerAPI, provisionWifiSSIDAPI, provisionTimezoneAPI } from '@/api';
+import { updateRouterProfileAPI, fetchSingleRouterStatusAPI, provisionHotspotFilesAPI, provisionHotspotServerAPI, provisionWifiSSIDAPI, provisionTimezoneAPI, fetchRouterProfilesAPI } from '@/api';
+import useSWR from 'swr';
 import {
   Rocket, Moon, Sun, Server, Globe,
   Settings, Check, AlertTriangle, ShieldCheck, X,
@@ -46,7 +47,11 @@ const TIMEZONE_ORDER = [
 ];
 
 export default function SettingsPage() {
-  const [activeRouter, setActiveRouter] = useState<any>(null);
+  const { data: routers = [], mutate: mutateRouters } = useSWR('router-profiles', fetchRouterProfilesAPI);
+  const [activeRouterId, setActiveRouterId] = useState<string | null>(null);
+  const [lastLoadedRouterId, setLastLoadedRouterId] = useState<string | null>(null);
+  
+  const activeRouter = routers.find(r => r.id === activeRouterId) || null;
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   // Custom Modal Popup state
@@ -87,87 +92,56 @@ export default function SettingsPage() {
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      // 1. Get active router
-      const activeConf = localStorage.getItem('@router_config');
-      if (activeConf) {
-        try {
-          const parsed = JSON.parse(activeConf);
-          setActiveRouter(parsed);
-          if (parsed && parsed.wifiName) {
-            setWifiNameEdit(parsed.wifiName);
-          }
-          if (parsed && parsed.name) {
-            setDeviceNameEdit(parsed.name);
-          }
-          if (parsed && parsed.supportName) {
-            setSupportNameEdit(parsed.supportName);
-          }
-          if (parsed && parsed.supportPhone) {
-            setSupportPhoneEdit(parsed.supportPhone);
-          }
-          if (parsed && parsed.model) {
-            setRouterModelEdit(parsed.model);
-          } else {
-            setRouterModelEdit('other');
-          }
-          if (parsed && parsed.owners) {
-            setOwnersEdit(parsed.owners);
-          } else if (parsed && parsed.owner) {
-            setOwnersEdit([parsed.owner]);
-          } else {
-            setOwnersEdit([]);
-          }
-          if (parsed && parsed.user) {
-            setUserEdit(parsed.user);
-          } else {
-            setUserEdit('admin');
-          }
-          if (parsed && parsed.pass) {
-            setPassEdit(parsed.pass);
-          } else {
-            setPassEdit('');
-          }
-          if (parsed && parsed.timezone) {
-            setTimezoneEdit(parsed.timezone);
-          } else {
-            setTimezoneEdit('Africa/Khartoum');
-          }
-          if (parsed && parsed.id) {
-            const loadLive = async (routerId: string) => {
-              setIsPollingStatus(true);
-              setRouterOnline(true);
-              try {
-                const liveStatus = await fetchSingleRouterStatusAPI(routerId);
-                console.log("Live status:", liveStatus);
-                setRouterOnline(liveStatus.online);
-                if (liveStatus.online) {
-                  const live = {
-                    timezone: liveStatus.timezone,
-                    wifiName: liveStatus.wifiName
-                  };
-                  setLiveSettings(live);
-                  setTimezoneEdit(live.timezone);
-                  setWifiNameEdit(live.wifiName);
-                }
-              } catch (e: any) {
-                console.error("Failed to fetch live provision status:", e);
-                setRouterOnline(false);
-              } finally {
-                setIsPollingStatus(false);
-              }
-            };
-            loadLive(parsed.id);
-          }
-        } catch (e) { }
-      }
-
-      // 2. Get theme preference
+      setActiveRouterId(localStorage.getItem('selectedRouterId'));
+      
       const savedTheme = localStorage.getItem('@theme');
       if (savedTheme === 'light') {
         setTheme('light');
       }
     }
   }, []);
+
+  useEffect(() => {
+    if (activeRouter && activeRouter.id !== lastLoadedRouterId) {
+      setLastLoadedRouterId(activeRouter.id || null);
+      setWifiNameEdit(activeRouter.wifiName || '');
+      setDeviceNameEdit(activeRouter.name || '');
+      setSupportNameEdit(activeRouter.supportName || '');
+      setSupportPhoneEdit(activeRouter.supportPhone || '');
+      setRouterModelEdit(activeRouter.model || 'other');
+      setOwnersEdit(activeRouter.owners || (activeRouter.owner ? [activeRouter.owner] : []));
+      setUserEdit(activeRouter.user || 'admin');
+      setPassEdit(activeRouter.pass || '');
+      setTimezoneEdit(activeRouter.timezone || 'Africa/Khartoum');
+
+      const loadLive = async (routerId: string) => {
+        setIsPollingStatus(true);
+        setRouterOnline(true);
+        try {
+          const liveStatus = await fetchSingleRouterStatusAPI(routerId);
+          console.log("Live status:", liveStatus);
+          setRouterOnline(liveStatus.online);
+          if (liveStatus.online) {
+            const live = {
+              timezone: liveStatus.timezone,
+              wifiName: liveStatus.wifiName
+            };
+            setLiveSettings(live);
+            setTimezoneEdit(live.timezone);
+            setWifiNameEdit(live.wifiName);
+          }
+        } catch (e: any) {
+          console.error("Failed to fetch live provision status:", e);
+          setRouterOnline(false);
+        } finally {
+          setIsPollingStatus(false);
+        }
+      };
+      if (activeRouter.id) {
+        loadLive(activeRouter.id);
+      }
+    }
+  }, [activeRouter, lastLoadedRouterId]);
 
   // Theme Toggler
   const toggleTheme = (newTheme: 'dark' | 'light') => {
@@ -235,6 +209,10 @@ export default function SettingsPage() {
         owners: parsedOwners,
         user: userEdit.trim(),
         pass: passEdit,
+        wifiName: wifiNameEdit,
+        supportName: supportNameEdit,
+        supportPhone: supportPhoneEdit,
+        timezone: timezoneEdit,
       });
 
       if (res.success) {
@@ -287,20 +265,7 @@ export default function SettingsPage() {
 
         showAlert('Details Saved', finalMsg, alertType);
 
-        const updatedRouter = {
-          ...activeRouter,
-          name: deviceNameEdit,
-          wifiName: wifiNameEdit,
-          supportName: supportNameEdit,
-          supportPhone: supportPhoneEdit,
-          model: routerModelEdit,
-          owners: parsedOwners,
-          user: userEdit.trim(),
-          pass: passEdit,
-          timezone: timezoneEdit
-        };
-        setActiveRouter(updatedRouter);
-        localStorage.setItem('@router_config', JSON.stringify(updatedRouter));
+        mutateRouters();
       } else {
         showAlert('Failed to Save', res.message || 'Server error', 'error');
       }
@@ -317,7 +282,8 @@ export default function SettingsPage() {
       showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
       return;
     }
-    if (!activeRouter.id) {
+    const activeRouterId = activeRouter.id;
+    if (!activeRouterId) {
       showAlert('Invalid Router', 'Could not identify active router ID.', 'error');
       return;
     }
@@ -332,7 +298,7 @@ export default function SettingsPage() {
       async () => {
         setIsUploadingPortalFiles(true);
         try {
-          const res = await provisionHotspotFilesAPI(activeRouter.id, {
+          const res = await provisionHotspotFilesAPI(activeRouterId, {
             wifiName: wifiNameEdit,
             supportName: supportNameEdit,
             supportPhone: supportPhoneEdit
@@ -357,7 +323,8 @@ export default function SettingsPage() {
       showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
       return;
     }
-    if (!activeRouter.id) {
+    const activeRouterId = activeRouter.id;
+    if (!activeRouterId) {
       showAlert('Invalid Router', 'Could not identify active router ID.', 'error');
       return;
     }
@@ -372,7 +339,7 @@ export default function SettingsPage() {
       async () => {
         setIsProvisioningHotspotServer(true);
         try {
-          const res = await provisionHotspotServerAPI(activeRouter.id);
+          const res = await provisionHotspotServerAPI(activeRouterId);
           if (res.success) {
             showAlert('Hotspot Server Setup', 'Hotspot captive server provisioned successfully on the router.', 'success');
           } else {

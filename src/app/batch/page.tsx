@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { fetchVoucherBatchesAPI, deleteVouchersAPI } from '@/api';
+import { fetchVoucherBatchesAPI, deleteVouchersAPI, fetchRouterProfilesAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight, Info, X, Smartphone, Tablet, Laptop, Wifi, Clock, Tag, Layers, Database } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
+import { jsPDF } from 'jspdf';
 
 const chunkArray = <T,>(arr: T[], size: number): T[][] => {
   const chunks: T[][] = [];
@@ -40,28 +41,21 @@ export default function BatchPage() {
   const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [isDeleting, setIsDeleting] = useState(false);
-  const [wifiName, setWifiName] = useState('واي فاي');
   const [groupBy, setGroupBy] = useState<'comment' | 'profile'>('comment');
   const [routerId, setRouterId] = useState<string>('');
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'expired'>('active');
   const [selectedVoucherInfo, setSelectedVoucherInfo] = useState<any | null>(null);
+  const [printDate, setPrintDate] = useState('');
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setRouterId(localStorage.getItem('selectedRouterId') || 'default');
-      const activeConf = localStorage.getItem('@router_config');
-      if (activeConf) {
-        try {
-          const parsed = JSON.parse(activeConf);
-          if (parsed && parsed.wifiName) {
-            setWifiName(parsed.wifiName);
-          } else {
-            setWifiName('واي فاي');
-          }
-        } catch (e) {}
-      }
     }
   }, []);
+
+  const { data: routers = [] } = useSWR('router-profiles', fetchRouterProfilesAPI);
+  const activeRouter = routers.find(r => r.id === routerId);
+  const wifiName = activeRouter?.wifiName || 'واي فاي';
 
   const { data: batchesData, error, mutate, isValidating } = useSWR(
     routerId ? ['batches', routerId] : null,
@@ -290,16 +284,212 @@ export default function BatchPage() {
     );
   };
 
-  const handlePrintGroup = () => {
+  const handlePrintGroup = async () => {
     if (!selectedBatch) return;
     const originalTitle = document.title;
     const count = selectedBatch.unusedCount || 0;
     const label = selectedBatch.profile || '';
-    document.title = `${wifiName} - ${label} - ${count} Vouchers`;
-    window.print();
-    setTimeout(() => {
-      document.title = originalTitle;
-    }, 500);
+    const batchName = selectedBatch.isProfileGroup 
+      ? selectedBatch.profile 
+      : formatBatchTime(selectedBatch.comment);
+
+    // Set the print date/time to now
+    const now = new Date();
+    const formattedDate = now.toLocaleString('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
+    try {
+      const unusedVouchers = selectedBatch.unusedVouchers || [];
+      const totalUnused = unusedVouchers.length;
+
+      // Page size A4 is 210 x 297 mm
+      // At 300 DPI, A4 is 2480 x 3508 pixels
+      const scale = 2480 / 210; // ~11.8095 px per mm
+      
+      const cols = 7;
+      const rows = 14;
+      const cardWidth = 26.5 * scale;
+      const cardHeight = 18.5 * scale;
+      const colGap = 1.2 * scale;
+      const rowGap = 0.8 * scale;
+      const startX = 8.6 * scale;
+      const startY = 16 * scale;
+      const itemsPerPage = cols * rows;
+
+      // Font configurations
+      const fontHeader = '33px system-ui, -apple-system, sans-serif';
+      const fontWifiName = 'bold 28px system-ui, -apple-system, sans-serif';
+      const fontVoucherCode = 'bold 44px monospace, system-ui, sans-serif';
+      const fontProfile = 'bold 28px system-ui, -apple-system, sans-serif';
+
+      // Group vouchers into pages
+      const pages = chunkArray(unusedVouchers, itemsPerPage);
+
+      // Initialize jsPDF
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      for (let pageIdx = 0; pageIdx < pages.length; pageIdx++) {
+        const pageVouchers = pages[pageIdx];
+
+        // Create high-res canvas for this page
+        const canvas = document.createElement('canvas');
+        canvas.width = 2480;
+        canvas.height = 3508;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Could not get 2D context');
+
+        // Fill background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        // Draw header
+        ctx.font = fontHeader;
+        ctx.fillStyle = '#505050';
+        ctx.textBaseline = 'top';
+
+        // Left header
+        ctx.textAlign = 'left';
+        ctx.fillText(`WiFi: ${wifiName} | Profile: ${label} | Batch: ${batchName}`, 8.6 * scale, 9.5 * scale);
+
+        // Right header
+        ctx.textAlign = 'right';
+        ctx.fillText(`Total Vouchers: ${totalUnused} | Printed: ${formattedDate}`, (210 - 8.6) * scale, 9.5 * scale);
+
+        // Draw line separator
+        ctx.strokeStyle = '#d5d5d5';
+        ctx.lineWidth = 0.2 * scale;
+        ctx.beginPath();
+        ctx.moveTo(8.6 * scale, 12.5 * scale);
+        ctx.lineTo((210 - 8.6) * scale, 12.5 * scale);
+        ctx.stroke();
+
+        // Draw vouchers
+        pageVouchers.forEach((v, index) => {
+          const name = getVoucherName(v);
+          const colIndex = index % cols;
+          const rowIndex = Math.floor(index / cols);
+
+          const x = startX + colIndex * (cardWidth + colGap);
+          const y = startY + rowIndex * (cardHeight + rowGap);
+
+          // Card outline
+          ctx.strokeStyle = '#444444';
+          ctx.lineWidth = 0.25 * scale;
+          ctx.beginPath();
+          const rx = 1 * scale;
+          if (ctx.roundRect) {
+            ctx.roundRect(x, y, cardWidth, cardHeight, rx);
+          } else {
+            ctx.rect(x, y, cardWidth, cardHeight);
+          }
+          ctx.stroke();
+
+          // Calculate wifi text width for centering the block
+          ctx.font = fontWifiName;
+          const textWidth = ctx.measureText(wifiName).width;
+          const iconWidth = 2.5 * scale;
+          const totalWidth = iconWidth + textWidth;
+          const wifiStartX = x + (cardWidth - totalWidth) / 2;
+          const iconCX = wifiStartX + 0.8 * scale;
+          const textX = wifiStartX + 2.5 * scale;
+
+          // Draw Wifi icon
+          ctx.fillStyle = '#000000';
+          ctx.beginPath();
+          ctx.arc(iconCX, y + 4.2 * scale, 0.3 * scale, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#000000';
+          ctx.lineWidth = 0.22 * scale;
+          ctx.lineCap = 'round';
+          
+          // small arc
+          ctx.beginPath();
+          ctx.moveTo(iconCX - 0.6 * scale, y + 3.6 * scale);
+          ctx.quadraticCurveTo(iconCX, y + 3.1 * scale, iconCX + 0.6 * scale, y + 3.6 * scale);
+          ctx.stroke();
+          
+          // outer arc
+          ctx.beginPath();
+          ctx.moveTo(iconCX - 1.1 * scale, y + 3.1 * scale);
+          ctx.quadraticCurveTo(iconCX, y + 2.4 * scale, iconCX + 1.1 * scale, y + 3.1 * scale);
+          ctx.stroke();
+
+          // Wi-Fi text
+          ctx.fillStyle = '#000000';
+          ctx.font = fontWifiName;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(wifiName, textX, y + 4.2 * scale);
+
+          // Voucher Code
+          ctx.fillStyle = '#000000';
+          ctx.font = fontVoucherCode;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(name, x + cardWidth / 2, y + 10.5 * scale);
+
+          // Profile
+          ctx.fillStyle = '#444444';
+          ctx.font = fontProfile;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, x + cardWidth / 2, y + 15.5 * scale);
+        });
+
+        // Add page to PDF
+        if (pageIdx > 0) {
+          doc.addPage();
+        }
+        const imgData = canvas.toDataURL('image/jpeg', 0.95);
+        doc.addImage(imgData, 'JPEG', 0, 0, 210, 297, undefined, 'FAST');
+      }
+
+      // Save PDF output
+      const pdfBlob = doc.output('blob');
+      const cleanFileName = `vouchers-${label}-${batchName.replace(/[^a-zA-Z0-9]/g, '-')}.pdf`;
+
+      // Share or Download prompt
+      const file = new File([pdfBlob], cleanFileName, { type: 'application/pdf' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: `Vouchers - ${label}`,
+          text: `Vouchers PDF for WiFi SSID: ${wifiName}`
+        });
+      } else {
+        // Fallback: direct download
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = cleanFileName;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    } catch (error) {
+      console.error('Failed to generate/share PDF:', error);
+      // Fallback: try default window.print
+      setPrintDate(formattedDate);
+      document.title = `${wifiName} - ${label} - ${count} Vouchers`;
+      const restoreTitle = () => {
+        document.title = originalTitle;
+        window.removeEventListener('afterprint', restoreTitle);
+      };
+      window.addEventListener('afterprint', restoreTitle);
+      setTimeout(() => {
+        window.print();
+      }, 150);
+      setTimeout(restoreTitle, 5000);
+    }
   };
 
   const getDeviceIcon = (deviceName: string, comment: string, isBypassed?: boolean) => {
@@ -473,7 +663,7 @@ export default function BatchPage() {
 
             <div className="batch-detail-header-actions">
               <button className="btn-primary" style={{ padding: '0 16px', height: '40px', borderRadius: '10px', gap: '6px', fontSize: '13px', fontWeight: '750' }} onClick={handlePrintGroup}>
-                <Printer size={15} /> Print Unused ({selectedBatch.unusedCount})
+                <Printer size={15} /> Print/Share PDF ({selectedBatch.unusedCount})
               </button>
               <button 
                 onClick={() => {
@@ -657,21 +847,55 @@ export default function BatchPage() {
               z-index: 99999 !important;
             }
             
-            /* Keep grid dimensions exact for 7x14 = 98 cards per page */
             .a4-page {
               width: 210mm !important;
               height: 296mm !important; /* slightly smaller than 297mm to prevent browser margin pagination overflow */
               page-break-after: always !important;
               break-after: page !important;
-              display: grid !important;
-              grid-template-columns: repeat(7, 1fr) !important;
-              grid-template-rows: repeat(14, 1fr) !important;
-              row-gap: 1.0mm !important; /* reduced row gap from 1.3mm to prevent clipping */
-              column-gap: 1.2mm !important;
+              display: flex !important;
+              flex-direction: column !important;
               padding: 4mm 4mm !important; /* adjusted padding from 5.5mm 5mm */
               box-sizing: border-box !important;
               background: white !important;
               overflow: hidden !important;
+            }
+
+            .print-page-header {
+              display: flex !important;
+              justify-content: space-between !important;
+              align-items: center !important;
+              width: 100% !important;
+              height: 6mm !important;
+              border-bottom: 1px dashed #555 !important;
+              margin-bottom: 1.5mm !important;
+              padding-bottom: 0.5mm !important;
+              box-sizing: border-box !important;
+            }
+
+            .print-header-left, .print-header-right {
+              font-family: var(--font-nunito), 'Nunito', system-ui, -apple-system, sans-serif !important;
+              color: #333 !important;
+              font-size: 8.5px !important;
+              line-height: 1 !important;
+            }
+
+            .print-header-left {
+              font-weight: 700 !important;
+            }
+
+            .print-header-right {
+              font-weight: 600 !important;
+            }
+
+            .vouchers-grid {
+              display: grid !important;
+              grid-template-columns: repeat(7, 1fr) !important;
+              grid-template-rows: repeat(14, 1fr) !important;
+              row-gap: 0.8mm !important; /* reduced row gap from 1.0mm to prevent overflow with header */
+              column-gap: 1.2mm !important;
+              height: calc(100% - 8mm) !important;
+              width: 100% !important;
+              box-sizing: border-box !important;
             }
             
             .print-voucher { 
@@ -745,39 +969,55 @@ export default function BatchPage() {
           }
         `}} />
         <div className="print-container" style={{ display: 'none' }}>
-          {chunkArray(selectedBatch.unusedVouchers, 98).map((pageVouchers: any[], pageIdx: number) => (
-            <div key={pageIdx} className="a4-page">
-              {pageVouchers.map((u: any) => {
-                const name = getVoucherName(u);
-                return (
-                  <div key={name} className="print-voucher">
-                    <div className="voucher-wifi">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        width="8.5"
-                        height="8.5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2.5"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        className="voucher-wifi-icon"
-                      >
-                        <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
-                        <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
-                        <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
-                        <line x1="12" y1="20" x2="12.01" y2="20"></line>
-                      </svg>
-                      <span>{wifiName}</span>
-                    </div>
-                    <div className="voucher-code">{name}</div>
-                    <div className="voucher-profile">{selectedBatch.profile}</div>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+          {chunkArray(selectedBatch.unusedVouchers, 98).map((pageVouchers: any[], pageIdx: number) => {
+            const batchName = selectedBatch.isProfileGroup 
+              ? selectedBatch.profile 
+              : formatBatchTime(selectedBatch.comment);
+            const totalUnused = selectedBatch.unusedCount || 0;
+            return (
+              <div key={pageIdx} className="a4-page">
+                <div className="print-page-header">
+                  <span className="print-header-left">
+                    WiFi: {wifiName} | Profile: {selectedBatch.profile} | Batch: {batchName}
+                  </span>
+                  <span className="print-header-right">
+                    Total Vouchers: {totalUnused} | Printed: {printDate}
+                  </span>
+                </div>
+                <div className="vouchers-grid">
+                  {pageVouchers.map((u: any) => {
+                    const name = getVoucherName(u);
+                    return (
+                      <div key={name} className="print-voucher">
+                        <div className="voucher-wifi">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            width="8.5"
+                            height="8.5"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.5"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            className="voucher-wifi-icon"
+                          >
+                            <path d="M5 12.55a11 11 0 0 1 14.08 0"></path>
+                            <path d="M1.42 9a16 16 0 0 1 21.16 0"></path>
+                            <path d="M8.53 16.11a6 6 0 0 1 6.95 0"></path>
+                            <line x1="12" y1="20" x2="12.01" y2="20"></line>
+                          </svg>
+                          <span>{wifiName}</span>
+                        </div>
+                        <div className="voucher-code">{name}</div>
+                        <div className="voucher-profile">{selectedBatch.profile}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
         </div>
 
         <div className="no-print">

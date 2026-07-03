@@ -1,4 +1,4 @@
-import { loadConfig, RouterConfig } from '../store';
+import { RouterConfig } from '../store';
 
 const isServer = typeof window === 'undefined';
 const DEFAULT_VPS_URL = 'https://2a02-4780-7-43e7--1.sslip.io';
@@ -39,8 +39,8 @@ export const getAuthHeadersClient = () => {
 };
 
 const getSelectedRouterId = async () => {
-  const config = await loadConfig();
-  return config?.id;
+  if (typeof window === 'undefined') return null;
+  return localStorage.getItem('selectedRouterId');
 };
 
 interface RequestOptions {
@@ -320,6 +320,10 @@ export const updateRouterProfileAPI = async (
     pass?: string;
     model?: string;
     owners?: string[];
+    wifiName?: string;
+    supportName?: string;
+    supportPhone?: string;
+    timezone?: string;
   }
 ): Promise<{ success: boolean; message: string; updates?: string[]; errors?: string[] }> => {
   return apiCall(`/routers/${id}`, {
