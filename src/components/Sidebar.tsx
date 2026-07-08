@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList, TrendingUp } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
@@ -104,6 +104,7 @@ export default function Sidebar({
     { href: '/users', label: 'Users', icon: Users },
     { href: '/aps', label: 'Devices', icon: Laptop },
     { href: '/records', label: 'Audit', icon: ClipboardList },
+    { href: '/revenue', label: 'Revenue', icon: TrendingUp },
     { href: '/settings', label: 'Settings', icon: Settings },
   ];
 

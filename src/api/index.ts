@@ -431,3 +431,45 @@ export const fetchAllRoutersStatusAPI = async (): Promise<any[]> => {
     return [];
   }
 };
+
+export interface RevenueStatsPayload {
+  totalRevenue: number;
+  totalVouchers: number;
+  daily: Array<{
+    date: string;
+    revenue: number;
+    count: number;
+    profiles: Record<string, { count: number; revenue: number }>;
+  }>;
+  weekly: Array<{
+    label: string;
+    revenue: number;
+    count: number;
+    profiles: Record<string, { count: number; revenue: number }>;
+  }>;
+  monthly: Array<{
+    label: string;
+    revenue: number;
+    count: number;
+    profiles: Record<string, { count: number; revenue: number }>;
+  }>;
+  profiles: Array<{
+    profile: string;
+    revenue: number;
+    count: number;
+    percentage: number;
+  }>;
+}
+
+export const fetchRevenueStatsAPI = async (startDate?: string, endDate?: string): Promise<RevenueStatsPayload> => {
+  let path = '/revenue-stats';
+  const params = new URLSearchParams();
+  if (startDate) params.append('startDate', startDate);
+  if (endDate) params.append('endDate', endDate);
+  const queryString = params.toString();
+  if (queryString) {
+    path += `?${queryString}`;
+  }
+  return apiCall(path, { requireRouterId: true, cache: 'no-store' });
+};
+

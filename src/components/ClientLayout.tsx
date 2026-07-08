@@ -872,8 +872,23 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           />
           
           <main className="layout-main" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-            <div className="layout-page-inner" style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1280px' : '1000px', flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', transition: 'max-width 0.2s' }}>
-              <div className="layout-page-content" style={{ width: '100%', maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1200px' : '720px', flex: 1, display: 'flex', flexDirection: 'column', transition: 'max-width 0.2s' }}>
+            <div className="layout-page-inner" style={{ 
+              width: '100%', 
+              maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1280px' : (pathname === '/revenue' ? '1280px' : '1000px'), 
+              flex: 1, 
+              display: 'flex', 
+              flexDirection: 'column', 
+              alignItems: 'center', 
+              transition: 'max-width 0.2s' 
+            }}>
+              <div className="layout-page-content" style={{ 
+                width: '100%', 
+                maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1200px' : (pathname === '/revenue' ? '1200px' : '720px'), 
+                flex: 1, 
+                display: 'flex', 
+                flexDirection: 'column', 
+                transition: 'max-width 0.2s' 
+              }}>
                 {!isRouterConnected && pathname !== '/register-router' ? (
                   <RouterSelection
                     savedRouters={savedRouters}
