@@ -231,6 +231,10 @@ export const fetchVoucherBatchesAPI = async () => {
   return apiCall('/vouchers/batches', { requireRouterId: true, cache: 'no-store' });
 };
 
+export const fetchVoucherBatchDetailAPI = async (profile: string, comment: string) => {
+  return apiCall(`/vouchers/batches/detail?profile=${encodeURIComponent(profile)}&comment=${encodeURIComponent(comment)}`, { requireRouterId: true, cache: 'no-store' });
+};
+
 export const removeActiveSessionAPI = async (id: string) => {
   await apiCall('/sessions/active/remove', {
     method: 'POST',

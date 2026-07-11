@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { fetchVoucherBatchesAPI, deleteVouchersAPI, fetchRouterProfilesAPI } from '@/api';
+import { fetchVoucherBatchesAPI, deleteVouchersAPI, fetchRouterProfilesAPI, fetchVoucherBatchDetailAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, Search, Calendar, ArrowLeft, Trash2, Printer, Ticket, ChevronRight, Info, X, Smartphone, Tablet, Laptop, Wifi, Clock, Tag, Layers, Database } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -46,6 +46,7 @@ export default function BatchPage() {
   const [filterStatus, setFilterStatus] = useState<'all' | 'active' | 'expired'>('active');
   const [selectedVoucherInfo, setSelectedVoucherInfo] = useState<any | null>(null);
   const [printDate, setPrintDate] = useState('');
+  const [loadingBatchDetails, setLoadingBatchDetails] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -72,6 +73,18 @@ export default function BatchPage() {
 
   const batches = batchesData || [];
   const isLoading = !batchesData && !error;
+
+  const handleSelectBatch = async (batch: any) => {
+    setLoadingBatchDetails(true);
+    try {
+      const data = await fetchVoucherBatchDetailAPI(batch.profile, batch.comment);
+      setSelectedBatch(data);
+    } catch (e: any) {
+      showAlert('Error', 'Failed to load batch details: ' + e.message, 'error');
+    } finally {
+      setLoadingBatchDetails(false);
+    }
+  };
 
   const parseBatchDate = (comment: string | null | undefined): Date | null => {
     if (!comment) return null;
@@ -616,7 +629,7 @@ export default function BatchPage() {
 
     return (
       <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-        {isLoading && <LoadingSpinner overlay message="Loading batch details..." />}
+        {(isLoading || loadingBatchDetails) && <LoadingSpinner overlay message="Loading batch details..." />}
 
         <div className="no-print">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
@@ -629,7 +642,15 @@ export default function BatchPage() {
               </h2>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.profile}</span>
             </div>
-            <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '6px' }}>
+            <button onClick={async () => {
+              await mutate();
+              if (selectedBatch) {
+                try {
+                  const data = await fetchVoucherBatchDetailAPI(selectedBatch.profile, selectedBatch.comment);
+                  setSelectedBatch(data);
+                } catch (e) {}
+              }
+            }} disabled={isLoading || isValidating} style={{ padding: '6px' }}>
               {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
             </button>
           </div>
@@ -1391,7 +1412,7 @@ export default function BatchPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading voucher batches..." />}
+      {(isLoading || isValidating || loadingBatchDetails) && <LoadingSpinner overlay message="Loading voucher batches..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           BATCH & PRINT
@@ -1447,7 +1468,7 @@ export default function BatchPage() {
               minHeight: '58px',
               marginBottom: '6px'
             }}
-            onClick={() => setSelectedBatch(batch)}
+            onClick={() => handleSelectBatch(batch)}
           >
             {/* Column 1: Icon & Status dot */}
             <div className="user-col-icon">
@@ -1498,7 +1519,7 @@ export default function BatchPage() {
               <button
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedBatch(batch);
+                  handleSelectBatch(batch);
                 }}
                 className="info-btn"
                 title="View Batch Details"
