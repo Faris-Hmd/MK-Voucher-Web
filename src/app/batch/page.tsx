@@ -19,14 +19,14 @@ const chunkArray = <T,>(arr: T[], size: number): T[][] => {
 const getRemainingTimeStr = (remainingSeconds: number | null | undefined) => {
   if (remainingSeconds === undefined || remainingSeconds === null) return '';
   if (remainingSeconds <= 0) return 'Expired';
-  
+
   const totalMinutes = Math.floor(remainingSeconds / 60);
   const totalHours = Math.floor(totalMinutes / 60);
   const totalDays = Math.floor(totalHours / 24);
-  
+
   const remainingHours = totalHours % 24;
   const remainingMinutes = totalMinutes % 60;
-  
+
   if (totalDays > 0) {
     return `${totalDays}d ${remainingHours}h remain`;
   }
@@ -76,7 +76,7 @@ export default function BatchPage() {
   const parseBatchDate = (comment: string | null | undefined): Date | null => {
     if (!comment) return null;
     const clean = comment.split(' | ')[0].trim();
-    
+
     // Match date formats like YYYY-MM-DD HH:mm or YYYY/MM/DD HH:mm or ISO format
     const dateRegex = /^(\d{4})[-/](\d{2})[-/](\d{2})(?:\s+(\d{2}):(\d{2}))?/;
     const match = clean.match(dateRegex);
@@ -89,13 +89,13 @@ export default function BatchPage() {
       }
       return null;
     }
-    
+
     const year = parseInt(match[1], 10);
     const month = parseInt(match[2], 10) - 1; // JS months are 0-11
     const day = parseInt(match[3], 10);
     const hour = match[4] ? parseInt(match[4], 10) : 0;
     const minute = match[5] ? parseInt(match[5], 10) : 0;
-    
+
     const date = new Date(year, month, day, hour, minute);
     if (isNaN(date.getTime())) {
       return null;
@@ -133,7 +133,7 @@ export default function BatchPage() {
 
     const now = new Date();
     const diffMs = now.getTime() - dateObj.getTime();
-    
+
     if (diffMs < 0) {
       return 'created just now';
     }
@@ -154,11 +154,11 @@ export default function BatchPage() {
   const formatReadableDate = (dateStr: string | null | undefined): string => {
     if (!dateStr) return '';
     const str = dateStr.trim();
-    
+
     const parts = str.split(/\s+/);
     let datePart = '';
     let timePart = '';
-    
+
     if (parts.length === 1) {
       if (parts[0].includes(':')) {
         timePart = parts[0];
@@ -169,7 +169,7 @@ export default function BatchPage() {
       datePart = parts[0];
       timePart = parts[1];
     }
-    
+
     let formattedDate = '';
     if (datePart) {
       if (datePart.includes('/')) {
@@ -198,7 +198,7 @@ export default function BatchPage() {
         formattedDate = datePart;
       }
     }
-    
+
     let formattedTime = '';
     if (timePart && timePart.includes(':')) {
       const tParts = timePart.split(':');
@@ -211,7 +211,7 @@ export default function BatchPage() {
         formattedTime = `${hh}:${mm} ${ampm}`;
       }
     }
-    
+
     if (formattedDate && formattedTime) {
       return `${formattedDate}, ${formattedTime}`;
     }
@@ -221,7 +221,7 @@ export default function BatchPage() {
   const parseVoucherDate = (dateStr: string | null | undefined): Date | null => {
     if (!dateStr) return null;
     const clean = dateStr.trim();
-    
+
     // First try standard Date parsing
     const ts = Date.parse(clean.replace(/\//g, '-'));
     if (!isNaN(ts)) {
@@ -238,11 +238,11 @@ export default function BatchPage() {
       let monthIdx = -1;
       let day = 1;
       let year = 2026;
-      
+
       const p0 = parts[0];
       const p1 = parts[1];
       const p2 = parts[2];
-      
+
       if (months[p0.substring(0, 3)] !== undefined) {
         monthIdx = months[p0.substring(0, 3)];
         day = parseInt(p1, 10);
@@ -252,7 +252,7 @@ export default function BatchPage() {
         day = parseInt(p0, 10);
         year = parseInt(p2, 10);
       }
-      
+
       if (monthIdx !== -1) {
         const hh = parseInt(parts[3], 10) || 0;
         const mm = parseInt(parts[4], 10) || 0;
@@ -275,10 +275,10 @@ export default function BatchPage() {
           setSelectedBatch(null);
           mutate();
           showAlert('Deleted', 'Vouchers deleted successfully.', 'success');
-        } catch(e) { 
-          showAlert('Delete Failed', 'Failed to delete group', 'error'); 
-        } finally { 
-          setIsDeleting(false); 
+        } catch (e) {
+          showAlert('Delete Failed', 'Failed to delete group', 'error');
+        } finally {
+          setIsDeleting(false);
         }
       }
     );
@@ -289,8 +289,8 @@ export default function BatchPage() {
     const originalTitle = document.title;
     const count = selectedBatch.unusedCount || 0;
     const label = selectedBatch.profile || '';
-    const batchName = selectedBatch.isProfileGroup 
-      ? selectedBatch.profile 
+    const batchName = selectedBatch.isProfileGroup
+      ? selectedBatch.profile
       : formatBatchTime(selectedBatch.comment);
 
     // Set the print date/time to now
@@ -310,7 +310,7 @@ export default function BatchPage() {
       // Page size A4 is 210 x 297 mm
       // At 300 DPI, A4 is 2480 x 3508 pixels
       const scale = 2480 / 210; // ~11.8095 px per mm
-      
+
       const cols = 7;
       const rows = 14;
       const cardWidth = 26.5 * scale;
@@ -411,13 +411,13 @@ export default function BatchPage() {
           ctx.strokeStyle = '#000000';
           ctx.lineWidth = 0.22 * scale;
           ctx.lineCap = 'round';
-          
+
           // small arc
           ctx.beginPath();
           ctx.moveTo(iconCX - 0.6 * scale, y + 3.6 * scale);
           ctx.quadraticCurveTo(iconCX, y + 3.1 * scale, iconCX + 0.6 * scale, y + 3.6 * scale);
           ctx.stroke();
-          
+
           // outer arc
           ctx.beginPath();
           ctx.moveTo(iconCX - 1.1 * scale, y + 3.1 * scale);
@@ -456,15 +456,18 @@ export default function BatchPage() {
 
       // Save PDF output
       const pdfBlob = doc.output('blob');
-      const cleanFileName = `vouchers-${label}-${batchName.replace(/[^a-zA-Z0-9]/g, '-')}.pdf`;
+      const safeWifiName = wifiName.replace(/[\s|/\\:*?"<>|]/g, '_');
+      const safeLabel = label.replace(/[\s|/\\:*?"<>|]/g, '_');
+      const safeBatchName = batchName.replace(/[\s|/\\:*?"<>|]/g, '_');
+      const cleanFileName = `${safeWifiName}-${count}-${safeLabel}.pdf`;
 
       // Share or Download prompt
       const file = new File([pdfBlob], cleanFileName, { type: 'application/pdf' });
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         await navigator.share({
           files: [file],
-          title: `Vouchers - ${label}`,
-          text: `Vouchers PDF for WiFi SSID: ${wifiName}`
+          title: `Vouchers - ${wifiName} - ${count} Vouchers - ${label}`,
+          text: `Vouchers PDF for WiFi SSID: ${wifiName} | Count: ${count} | Profile: ${label}`
         });
       } else {
         // Fallback: direct download
@@ -495,24 +498,24 @@ export default function BatchPage() {
   const getDeviceIcon = (deviceName: string, comment: string, isBypassed?: boolean) => {
     const name = (deviceName || '').toLowerCase();
     const comm = (comment || '').toLowerCase();
-    const isAPName = comm.startsWith('ap:') || 
-                     comm.includes('ap bypassed') ||
-                     comm.includes('tp-link ap') ||
-                     comm.includes('ruijie ap') ||
-                     comm.includes('grandstream ap') ||
-                     name.includes('eap225') || 
-                     name.includes('eap-225') || 
-                     name.includes('eap610') || 
-                     name.includes('eap-610') || 
-                     name.includes('cpe510') || 
-                     name.includes('cpe-510') || 
-                     name.includes('cpe710') || 
-                     name.includes('cpe-710') || 
-                     name.includes('ruijie') ||
-                     name.includes('grandstream') ||
-                     name.includes('tp-link ap') ||
-                     name.includes('unifi') ||
-                     name.includes('ubiquiti');
+    const isAPName = comm.startsWith('ap:') ||
+      comm.includes('ap bypassed') ||
+      comm.includes('tp-link ap') ||
+      comm.includes('ruijie ap') ||
+      comm.includes('grandstream ap') ||
+      name.includes('eap225') ||
+      name.includes('eap-225') ||
+      name.includes('eap610') ||
+      name.includes('eap-610') ||
+      name.includes('cpe510') ||
+      name.includes('cpe-510') ||
+      name.includes('cpe710') ||
+      name.includes('cpe-710') ||
+      name.includes('ruijie') ||
+      name.includes('grandstream') ||
+      name.includes('tp-link ap') ||
+      name.includes('unifi') ||
+      name.includes('ubiquiti');
     if (isBypassed && isAPName) {
       return <Wifi size={16} color="var(--primary)" style={{ opacity: 0.9 }} />;
     }
@@ -582,7 +585,7 @@ export default function BatchPage() {
     const filteredInUse = selectedBatch.activeVouchers.filter((u: any) => getVoucherName(u).toLowerCase().includes(searchQuery.toLowerCase()));
     const filteredExpired = (selectedBatch.expiredVouchers || []).filter((u: any) => getVoucherName(u).toLowerCase().includes(searchQuery.toLowerCase()));
     const allUsers = [
-      ...selectedBatch.unusedVouchers.map((u: any) => getVoucherName(u)), 
+      ...selectedBatch.unusedVouchers.map((u: any) => getVoucherName(u)),
       ...selectedBatch.activeVouchers.map((u: any) => getVoucherName(u)),
       ...(selectedBatch.expiredVouchers || []).map((u: any) => getVoucherName(u))
     ];
@@ -614,7 +617,7 @@ export default function BatchPage() {
     return (
       <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
         {isLoading && <LoadingSpinner overlay message="Loading batch details..." />}
-        
+
         <div className="no-print">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
             <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); setFilterStatus('active'); }} style={{ padding: '6px' }}>
@@ -633,13 +636,13 @@ export default function BatchPage() {
 
           <div className="glass-card batch-detail-header-card">
             <div className="batch-detail-header-info">
-              <div style={{ 
-                width: '40px', 
-                height: '40px', 
-                borderRadius: '10px', 
-                backgroundColor: 'rgba(var(--primary-rgb), 0.1)', 
-                display: 'flex', 
-                alignItems: 'center', 
+              <div style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: 'rgba(var(--primary-rgb), 0.1)',
+                display: 'flex',
+                alignItems: 'center',
                 justifyContent: 'center',
                 flexShrink: 0
               }}>
@@ -665,22 +668,22 @@ export default function BatchPage() {
               <button className="btn-primary" style={{ padding: '0 16px', height: '40px', borderRadius: '10px', gap: '6px', fontSize: '13px', fontWeight: '750' }} onClick={handlePrintGroup}>
                 <Printer size={15} /> Print/Share PDF ({selectedBatch.unusedCount})
               </button>
-              <button 
+              <button
                 onClick={() => {
                   const groupLabel = selectedBatch.isProfileGroup ? selectedBatch.profile : `${selectedBatch.profile} (${selectedBatch.comment})`;
                   handleDeleteGroup(groupLabel, allUsers);
-                }} 
-                style={{ 
-                  width: '40px', 
-                  height: '40px', 
-                  borderRadius: '10px', 
-                  backgroundColor: 'rgba(239, 68, 68, 0.08)', 
+                }}
+                style={{
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '10px',
+                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
                   border: '1px solid rgba(239, 68, 68, 0.15)',
-                  display: 'flex', 
-                  alignItems: 'center', 
+                  display: 'flex',
+                  alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer'
-                }} 
+                }}
                 disabled={isDeleting}
                 title="Delete Batch"
               >
@@ -731,7 +734,7 @@ export default function BatchPage() {
 
           <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '12px' }}>
             <Search size={15} color="var(--text-muted)" style={{ marginRight: '8px' }} />
-            <input 
+            <input
               style={{ flex: 1, backgroundColor: 'transparent', border: 'none', color: 'var(--foreground)', fontSize: '13px', outline: 'none' }}
               placeholder="Search voucher code..."
               value={searchQuery}
@@ -773,7 +776,8 @@ export default function BatchPage() {
           </div>
         </div>
 
-        <style dangerouslySetInnerHTML={{__html: `
+        <style dangerouslySetInnerHTML={{
+          __html: `
           @page {
             size: A4;
             margin: 0 !important;
@@ -970,8 +974,8 @@ export default function BatchPage() {
         `}} />
         <div className="print-container" style={{ display: 'none' }}>
           {chunkArray(selectedBatch.unusedVouchers, 98).map((pageVouchers: any[], pageIdx: number) => {
-            const batchName = selectedBatch.isProfileGroup 
-              ? selectedBatch.profile 
+            const batchName = selectedBatch.isProfileGroup
+              ? selectedBatch.profile
               : formatBatchTime(selectedBatch.comment);
             const totalUnused = selectedBatch.unusedCount || 0;
             return (
@@ -1036,14 +1040,14 @@ export default function BatchPage() {
                 const name = getVoucherName(u);
                 const isCopied = copiedVoucher === name;
                 return (
-                  <div 
-                    key={name} 
-                    className="glass-card" 
-                    style={{ 
-                      padding: '10px 12px', 
-                      marginBottom: '6px', 
-                      display: 'flex', 
-                      justifyContent: 'space-between', 
+                  <div
+                    key={name}
+                    className="glass-card"
+                    style={{
+                      padding: '10px 12px',
+                      marginBottom: '6px',
+                      display: 'flex',
+                      justifyContent: 'space-between',
                       alignItems: 'center',
                       cursor: 'pointer',
                       borderColor: isCopied ? 'var(--accent)' : 'var(--glass-border)',
@@ -1062,14 +1066,14 @@ export default function BatchPage() {
                 );
               })}
               {filterStatus === 'all' && displayedUnused.length > 5 && (
-                <div 
-                  style={{ 
-                    textAlign: 'center', 
-                    padding: '10px 0', 
-                    fontSize: '12px', 
-                    color: 'var(--text-muted)', 
-                    border: '1.2px dashed var(--glass-border)', 
-                    borderRadius: '10px', 
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: '10px 0',
+                    fontSize: '12px',
+                    color: 'var(--text-muted)',
+                    border: '1.2px dashed var(--glass-border)',
+                    borderRadius: '10px',
                     backgroundColor: 'rgba(255, 255, 255, 0.02)',
                     marginTop: '8px'
                   }}
@@ -1094,21 +1098,21 @@ export default function BatchPage() {
                 const name = getVoucherName(u);
                 const isOnline = !!u.isOnline;
                 return (
-                  <div 
-                    key={name} 
+                  <div
+                    key={name}
                     className={`user-card-compact ${!isOnline ? 'offline' : ''}`}
-                    style={{ 
-                      padding: '12px 16px', 
+                    style={{
+                      padding: '12px 16px',
                       minHeight: '58px',
-                      marginBottom: '6px', 
+                      marginBottom: '6px',
                       borderColor: isOnline ? 'rgba(59,130,246,0.25)' : 'var(--glass-border)'
                     }}
                   >
                     {/* Column 1: Icon & Status dot */}
                     <div className="user-col-icon">
                       {getDeviceIcon(u.deviceName || '', '', false)}
-                      <div className="status-dot" style={{ 
-                        backgroundColor: isOnline ? '#22c55e' : '#f59e0b' 
+                      <div className="status-dot" style={{
+                        backgroundColor: isOnline ? '#22c55e' : '#f59e0b'
                       }} />
                     </div>
 
@@ -1185,13 +1189,13 @@ export default function BatchPage() {
               {displayedExpired.map((u: any) => {
                 const name = getVoucherName(u);
                 return (
-                  <div 
-                    key={name} 
-                    className="user-card-compact offline" 
-                    style={{ 
-                      padding: '12px 16px', 
+                  <div
+                    key={name}
+                    className="user-card-compact offline"
+                    style={{
+                      padding: '12px 16px',
                       minHeight: '58px',
-                      marginBottom: '6px', 
+                      marginBottom: '6px',
                       borderColor: 'rgba(239, 68, 68, 0.15)'
                     }}
                   >
@@ -1275,12 +1279,12 @@ export default function BatchPage() {
                 <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '700', color: 'var(--foreground)' }}>
                   Voucher Info
                 </h4>
-                <button 
+                <button
                   onClick={() => setSelectedVoucherInfo(null)}
-                  style={{ 
-                    background: 'transparent', 
-                    border: 'none', 
-                    color: 'var(--text-muted)', 
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--text-muted)',
                     cursor: 'pointer',
                     padding: '4px',
                     display: 'flex',
@@ -1301,9 +1305,9 @@ export default function BatchPage() {
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Status:</span>
-                  <span style={{ 
-                    fontWeight: '700', 
-                    color: selectedVoucherInfo.isOnline ? '#22c55e' : '#f59e0b' 
+                  <span style={{
+                    fontWeight: '700',
+                    color: selectedVoucherInfo.isOnline ? '#22c55e' : '#f59e0b'
                   }}>
                     {selectedVoucherInfo.isOnline ? 'ONLINE' : 'OFFLINE'}
                   </span>
@@ -1343,7 +1347,7 @@ export default function BatchPage() {
                     {selectedVoucherInfo.expDate ? formatReadableDate(selectedVoucherInfo.expDate) : 'N/A'}
                   </span>
                 </div>
-                
+
                 <hr style={{ border: 'none', height: '1px', backgroundColor: 'var(--glass-border)' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Connection Time:</span>
@@ -1371,8 +1375,8 @@ export default function BatchPage() {
                 </div>
               </div>
 
-              <button 
-                className="btn-primary" 
+              <button
+                className="btn-primary"
                 style={{ marginTop: '10px' }}
                 onClick={() => setSelectedVoucherInfo(null)}
               >
@@ -1437,8 +1441,8 @@ export default function BatchPage() {
           <div
             key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`}
             className="user-card-compact"
-            style={{ 
-              cursor: 'pointer', 
+            style={{
+              cursor: 'pointer',
               padding: '12px 16px',
               minHeight: '58px',
               marginBottom: '6px'
@@ -1448,8 +1452,8 @@ export default function BatchPage() {
             {/* Column 1: Icon & Status dot */}
             <div className="user-col-icon">
               <Layers size={16} color="var(--primary)" style={{ opacity: 0.9 }} />
-              <div className="status-dot" style={{ 
-                backgroundColor: batch.activeCount > 0 ? '#22c55e' : 'var(--text-muted)' 
+              <div className="status-dot" style={{
+                backgroundColor: batch.activeCount > 0 ? '#22c55e' : 'var(--text-muted)'
               }} />
             </div>
 

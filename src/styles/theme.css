@@ -341,7 +341,7 @@ input, textarea {
 /* Compact User Cards - Grid Layout for Perfect Column Alignment */
 .user-card-compact, .user-list-header {
   display: grid;
-  grid-template-columns: 32px 3.5fr 1.2fr 1.5fr auto;
+  grid-template-columns: 32px 1.5fr 0.7fr 1.2fr 1.8fr 32px;
   align-items: center;
   gap: 12px;
 }
@@ -809,7 +809,7 @@ input, textarea {
 /* Responsive Overrides */
 @media (max-width: 768px) {
   .user-card-compact, .user-list-header {
-    grid-template-columns: 32px 3fr 1.2fr 1.5fr auto;
+    grid-template-columns: 32px 1.5fr 0.7fr 1.2fr 1.8fr 32px;
     gap: 8px;
   }
   .batch-card-grid {
@@ -823,7 +823,7 @@ input, textarea {
 
 @media (max-width: 480px) {
   .user-card-compact, .user-list-header {
-    grid-template-columns: 32px 2.2fr 1fr 1.2fr auto;
+    grid-template-columns: 32px 1.3fr 1fr 1.5fr 28px;
     gap: 6px;
   }
   .batch-card-grid {

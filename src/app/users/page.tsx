@@ -1,9 +1,32 @@
 "use client";
  
 import React, { useState, useEffect } from 'react';
-import { removeActiveSessionAPI, formatUptimeAPI, fetchNetworkClientsAPI, fetchIpBindingsAPI } from '@/api';
+import { 
+  removeActiveSessionAPI, 
+  formatUptimeAPI, 
+  fetchNetworkClientsAPI, 
+  fetchIpBindingsAPI, 
+  addIpBindingAPI, 
+  removeIpBindingAPI 
+} from '@/api';
 import { useModal } from '@/context/ModalContext';
-import { RefreshCcw, Search, Smartphone, Tablet, Laptop, Users, XCircle, Ticket, Clock, Tag, Wifi, Info, AlertTriangle, CheckCircle, Database } from 'lucide-react';
+import { 
+  RefreshCcw, 
+  Search, 
+  Smartphone, 
+  Tablet, 
+  Laptop, 
+  Users, 
+  XCircle, 
+  Ticket, 
+  Clock, 
+  Tag, 
+  Wifi, 
+  Info, 
+  AlertTriangle, 
+  CheckCircle, 
+  Database 
+} from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -47,7 +70,7 @@ export default function UsersPage() {
                      name.includes('tp-link ap') ||
                      name.includes('unifi') ||
                      name.includes('ubiquiti');
-    if (isBypassed && isAPName) {
+    if (isBypassed || isAPName) {
       return <Wifi size={16} color="var(--primary)" style={{ opacity: 0.9 }} />;
     }
     if (name.includes('phone') || name.includes('iphone') || name.includes('android') || name.includes('galaxy') || name.includes('redmi') || name.includes('pixel') || name.includes('huawei') || name.includes('oppo') || name.includes('vivo') || name.includes('xiaomi')) {
@@ -73,8 +96,24 @@ export default function UsersPage() {
         const mac = c.macAddress || c.mac;
         const macLower = (mac || '').toLowerCase();
         const binding = bypassedBindings.find((b: any) => (b['mac-address'] || '').toLowerCase() === macLower);
-        const isAP = !!binding;
+        const hasBypassBinding = !!binding;
+        const nameLower = (c.name || '').toLowerCase();
         const comment = binding ? (binding.comment || '') : '';
+        const isAP = hasBypassBinding || 
+                     nameLower.includes('eap225') || 
+                     nameLower.includes('eap-225') || 
+                     nameLower.includes('eap610') || 
+                     nameLower.includes('eap-610') || 
+                     nameLower.includes('cpe510') || 
+                     nameLower.includes('cpe-510') || 
+                     nameLower.includes('cpe710') || 
+                     nameLower.includes('cpe-710') || 
+                     nameLower.includes('ruijie') ||
+                     nameLower.includes('grandstream') ||
+                     nameLower.includes('tp-link ap') ||
+                     nameLower.includes('unifi') ||
+                     nameLower.includes('ubiquiti');
+
         return {
           id: c.id,
           sessionId: c.sessionId,
@@ -83,6 +122,8 @@ export default function UsersPage() {
           mac: mac,
           isOnline: c.isOnline,
           isAP,
+          hasBypassBinding,
+          bindingId: binding ? binding['.id'] : null,
           comment,
           usage: c.isOnline ? formatBytes((parseInt(c.bytesIn, 10) || 0) + (parseInt(c.bytesOut, 10) || 0)) : '—',
           session: c.isOnline ? formatUptimeAPI(c.uptime) : '—',
@@ -95,7 +136,6 @@ export default function UsersPage() {
 
       const seen = new Set<string>();
       const deduplicatedClients = unifiedClients.filter((c: any) => {
-        if (c.isAP) return false;
         if (!c.ip || c.ip === 'N/A') return true;
         if (seen.has(c.ip)) return false;
         seen.add(c.ip);
@@ -103,14 +143,37 @@ export default function UsersPage() {
       });
 
       deduplicatedClients.sort((a: any, b: any) => {
-        if (a.isOnline !== b.isOnline) return a.isOnline ? -1 : 1;
-        if (a.isOnline) {
-          if (a.isAP !== b.isAP) return a.isAP ? 1 : -1;
-          const aHasVoucher = !!a.voucherCode && a.profile !== 'default';
-          const bHasVoucher = !!b.voucherCode && b.profile !== 'default';
-          if (aHasVoucher !== bHasVoucher) return aHasVoucher ? -1 : 1;
+        // 1. Online vs Offline
+        if (a.isOnline !== b.isOnline) {
+          return a.isOnline ? -1 : 1;
         }
-        return a.name.localeCompare(b.name);
+
+        // If both are online
+        if (a.isOnline) {
+          // Standard clients first, APs grouped below standard client listings
+          if (a.isAP !== b.isAP) {
+            return a.isAP ? 1 : -1; // APs go last
+          }
+
+          // If both are standard clients
+          if (!a.isAP && !b.isAP) {
+            const aHasVoucher = !!a.voucherCode && a.profile !== 'default';
+            const bHasVoucher = !!b.voucherCode && b.profile !== 'default';
+            if (aHasVoucher !== bHasVoucher) {
+              return aHasVoucher ? -1 : 1; // Custom profiles first
+            }
+          }
+        } else {
+          // If both are offline, group offline APs below offline standard clients
+          if (a.isAP !== b.isAP) {
+            return a.isAP ? 1 : -1;
+          }
+        }
+
+        // Fallback: Alphabetical
+        const nameA = a.name || '';
+        const nameB = b.name || '';
+        return nameA.localeCompare(nameB);
       });
 
       return deduplicatedClients;
@@ -124,7 +187,7 @@ export default function UsersPage() {
   );
 
   const data = clientsList || [];
-  const onlineCount = data.filter((c: any) => c.isOnline && !c.isAP && !!c.sessionId).length;
+  const onlineCount = data.filter((c: any) => c.isOnline).length;
   const isLoading = !clientsList && !error;
 
   const handleKick = async (client: any) => {
@@ -144,6 +207,68 @@ export default function UsersPage() {
     );
   };
 
+  const handleSetAsAP = async (client: any) => {
+    // Detect model name from hostname
+    let detectedModel = 'TP-Link EAP 225'; // Default
+    const nameLower = (client.name || '').toLowerCase();
+    if (nameLower.includes('eap225') || nameLower.includes('eap-225')) {
+      detectedModel = 'TP-Link EAP 225';
+    } else if (nameLower.includes('eap610') || nameLower.includes('eap-610') || nameLower.includes('610')) {
+      detectedModel = 'TP-Link EAP 610';
+    } else if (nameLower.includes('cpe510') || nameLower.includes('cpe-510') || nameLower.includes('510')) {
+      detectedModel = 'TP-Link CPE 510';
+    } else if (nameLower.includes('cpe710') || nameLower.includes('cpe-710') || nameLower.includes('710')) {
+      detectedModel = 'TP-Link CPE 710';
+    } else if (nameLower.includes('2260')) {
+      detectedModel = 'Ruijie RAP2260';
+    } else if (nameLower.includes('6262')) {
+      detectedModel = 'Ruijie RAP6262';
+    } else if (nameLower.includes('ruijie') || nameLower.includes('ruijy')) {
+      detectedModel = 'Ruijie AP (Other)';
+    } else if (nameLower.includes('unifi') || nameLower.includes('ubiquiti') || nameLower.includes('uap')) {
+      detectedModel = 'UniFi AP';
+    } else if (nameLower.includes('grandstream') || nameLower.includes('gwn')) {
+      detectedModel = 'Grandstream AP';
+    } else if (nameLower.includes('tplink') || nameLower.includes('tp-link')) {
+      detectedModel = 'TP-Link AP (Other)';
+    } else if (client.name && client.name !== 'DHCP Client' && client.name !== 'Active Client' && client.name !== 'Offline Client') {
+      detectedModel = client.name;
+    }
+
+    const comment = `AP: ${detectedModel}`;
+
+    showConfirm(
+      'Set as Access Point',
+      `Are you sure you want to set ${client.name || 'this device'} as an AP? This will add it to the bypassed IP bindings list.`,
+      async () => {
+        try {
+          await addIpBindingAPI(client.mac, client.ip === 'N/A' ? '' : client.ip, comment, 'bypassed');
+          showAlert('Success', 'Device added to IP bindings as bypassed AP.', 'success');
+          mutate();
+        } catch (error: any) {
+          showAlert('Failed to Set AP', error.message || 'Could not save IP binding.', 'error');
+        }
+      }
+    );
+  };
+
+  const handleRemoveAP = async (client: any) => {
+    if (!client.bindingId) return;
+    showConfirm(
+      'Remove AP Bypass',
+      `Are you sure you want to remove the bypass binding for ${client.name || 'this device'}?`,
+      async () => {
+        try {
+          await removeIpBindingAPI(client.bindingId);
+          showAlert('Success', 'Bypass binding removed successfully.', 'success');
+          mutate();
+        } catch (error: any) {
+          showAlert('Failed to Remove', error.message || 'Could not remove binding.', 'error');
+        }
+      }
+    );
+  };
+
   const filteredData = data.filter((item: any) => 
     item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     item.ip.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -154,9 +279,9 @@ export default function UsersPage() {
     <div key={item.id} className={`user-card-compact ${!item.isOnline ? 'offline' : ''}`}>
       {/* Column 1: Icon & Status dot */}
       <div className="user-col-icon">
-        {getDeviceIcon(item.name, item.comment || '', item.isAP)}
+        {getDeviceIcon(item.name, item.comment || '', item.hasBypassBinding)}
         <div className="status-dot" style={{ 
-          backgroundColor: item.isOnline ? ((item.sessionId || item.isAP) ? '#22c55e' : '#eab308') : 'var(--text-muted)' 
+          backgroundColor: item.isOnline ? ((item.sessionId || item.hasBypassBinding) ? '#22c55e' : '#eab308') : 'var(--text-muted)' 
         }} />
       </div>
   
@@ -165,6 +290,41 @@ export default function UsersPage() {
         <span className="user-name" title={item.name} style={(!item.sessionId && !item.isAP) ? { whiteSpace: 'normal', overflow: 'visible', textOverflow: 'clip' } : {}}>
           {item.name}
         </span>
+      </div>
+
+      {/* Column 3: Marks */}
+      <div className="user-col-marks">
+        {item.isAP ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+            <span style={{ 
+              fontSize: '9px', 
+              fontWeight: '700', 
+              padding: '2px 6px', 
+              borderRadius: '4px', 
+              backgroundColor: 'rgba(168, 85, 247, 0.15)',
+              color: '#a855f7',
+              whiteSpace: 'nowrap'
+            }}>
+              [Wifi] AP
+            </span>
+            {!item.hasBypassBinding && (
+              <span style={{
+                fontSize: '8px',
+                fontWeight: '700',
+                padding: '1px 4px',
+                borderRadius: '3px',
+                backgroundColor: 'rgba(234, 179, 8, 0.12)',
+                color: '#eab308',
+                whiteSpace: 'nowrap',
+                textAlign: 'center'
+              }}>
+                Unbound
+              </span>
+            )}
+          </div>
+        ) : (!item.isOnline ? (
+          <span className="badge-offline">Inactive</span>
+        ) : null)}
       </div>
   
       {/* Column 4: Profile */}
@@ -180,7 +340,7 @@ export default function UsersPage() {
       {/* Column 5: Time Left / Usage */}
       <div className="user-col-time">
         {item.isOnline && item.sessionId && (
-          <>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             {item.timeLeft ? (
               <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
                 {item.timeLeft.includes('GB') || item.timeLeft.includes('MB') ? <Database size={10} /> : <Clock size={10} />}
@@ -189,21 +349,15 @@ export default function UsersPage() {
             ) : (
               <span className="badge-unlimited">Unlimited</span>
             )}
-          </>
+            {item.usage && (
+              <span className="badge-traffic">{item.usage}</span>
+            )}
+          </div>
         )}
       </div>
   
       {/* Column 6: Info Button */}
       <div className="user-col-action">
-        {item.isOnline && !item.isAP && !item.sessionId && (
-          <AlertTriangle size={15} color="#eab308" />
-        )}
-        {item.isAP && (
-          <CheckCircle size={15} color="#22c55e" />
-        )}
-        {!item.isOnline && (
-          <XCircle size={15} color="var(--text-muted)" style={{ opacity: 0.6 }} />
-        )}
         <button 
           onClick={(e) => {
             e.stopPropagation();
@@ -220,6 +374,7 @@ export default function UsersPage() {
 
   const onlineUsers = filteredData.filter((item: any) => item.isOnline && !item.isAP && !!item.sessionId);
   const waitingUsers = filteredData.filter((item: any) => item.isOnline && !item.isAP && !item.sessionId);
+  const apDevices = filteredData.filter((item: any) => item.isAP);
   const offlineUsers = filteredData.filter((item: any) => !item.isOnline && !item.isAP);
 
   return (
@@ -296,7 +451,20 @@ export default function UsersPage() {
             </div>
           )}
 
-
+          {/* Section 3: Access Points (APs) */}
+          {apDevices.length > 0 && (
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
+                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c084fc' }} />
+                <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  Access Points ({apDevices.length})
+                </span>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {apDevices.map(renderUserCard)}
+              </div>
+            </div>
+          )}
 
           {/* Section 4: Offline Users */}
           {offlineUsers.length > 0 && (
@@ -347,7 +515,20 @@ export default function UsersPage() {
                 </span>
               </div>
               
-              {selectedClient.isOnline && (
+              {selectedClient.isAP && (
+                <div className="detail-row">
+                  <span className="detail-label">AP Status:</span>
+                  <span className="detail-value">
+                    {selectedClient.hasBypassBinding ? (
+                      <span style={{ color: '#22c55e', fontWeight: '600' }}>Bypassed / Bound</span>
+                    ) : (
+                      <span style={{ color: '#eab308', fontWeight: '600' }}>Not Bypassed (Unbound)</span>
+                    )}
+                  </span>
+                </div>
+              )}
+
+              {selectedClient.isOnline && !selectedClient.isAP && (
                 <>
                   <div className="detail-row">
                     <span className="detail-label">Voucher Code:</span>
@@ -389,8 +570,8 @@ export default function UsersPage() {
               )}
             </div>
             
-            {selectedClient.isOnline && selectedClient.rawSession && (
-              <div className="modal-footer">
+            <div className="modal-footer" style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', width: '100%' }}>
+              {selectedClient.isOnline && selectedClient.rawSession && (
                 <button
                   className="modal-action-btn kick"
                   onClick={() => {
@@ -401,8 +582,32 @@ export default function UsersPage() {
                   <XCircle size={15} />
                   Disconnect Client
                 </button>
-              </div>
-            )}
+              )}
+              {selectedClient.hasBypassBinding && selectedClient.bindingId ? (
+                <button
+                  className="modal-action-btn kick"
+                  style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.2)' }}
+                  onClick={() => {
+                    handleRemoveAP(selectedClient);
+                    setSelectedClient(null);
+                  }}
+                >
+                  <XCircle size={15} />
+                  Remove AP Bypass
+                </button>
+              ) : (
+                <button
+                  className="modal-action-btn primary"
+                  onClick={() => {
+                    handleSetAsAP(selectedClient);
+                    setSelectedClient(null);
+                  }}
+                >
+                  <Wifi size={15} />
+                  {selectedClient.isAP ? 'Bypass AP' : 'Set as AP'}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
