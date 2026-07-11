@@ -629,6 +629,7 @@ export default function BatchPage() {
 
     return (
       <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
+        {isDeleting && <LoadingSpinner overlay message="Deleting vouchers..." />}
         {(isLoading || loadingBatchDetails) && <LoadingSpinner overlay message="Loading batch details..." />}
 
         <div className="no-print">
@@ -1410,9 +1411,19 @@ export default function BatchPage() {
     );
   }
 
+  if (isLoading && batches.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message="Loading voucher batches..." />
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating || loadingBatchDetails) && <LoadingSpinner overlay message="Loading voucher batches..." />}
+      {isDeleting && <LoadingSpinner overlay message="Deleting vouchers..." />}
+      {loadingBatchDetails && <LoadingSpinner overlay message="Loading batch details..." />}
+      {(isLoading || isValidating) && !loadingBatchDetails && <LoadingSpinner overlay message="Loading voucher batches..." />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           BATCH & PRINT
