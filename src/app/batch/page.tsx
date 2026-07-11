@@ -1494,8 +1494,13 @@ export default function BatchPage() {
               <span className="user-name">
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
               </span>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
-                {batch.unusedCount || 0} unused of {batch.originalCount || 0}
+              <span className="batch-count-display">
+                <span className="batch-count-desktop">
+                  {batch.unusedCount || 0} unused of {batch.originalCount || 0}
+                </span>
+                <span className="batch-count-mobile">
+                  ({batch.unusedCount || 0} / {batch.originalCount || 0})
+                </span>
               </span>
             </div>
 

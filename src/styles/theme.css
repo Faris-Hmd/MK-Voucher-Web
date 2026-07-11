@@ -806,6 +806,19 @@ input, textarea {
   }
 }
 
+.batch-count-mobile {
+  display: none;
+}
+.batch-count-desktop {
+  display: inline;
+}
+.batch-count-display {
+  font-size: 10px;
+  color: var(--text-muted);
+  display: block;
+  margin-top: 2px;
+}
+
 /* Responsive Overrides */
 @media (max-width: 768px) {
   .user-card-compact, .user-list-header {
@@ -856,6 +869,12 @@ input, textarea {
   }
   .user-ip {
     font-size: 9px !important;
+  }
+  .batch-count-mobile {
+    display: inline;
+  }
+  .batch-count-desktop {
+    display: none;
   }
 }
 
