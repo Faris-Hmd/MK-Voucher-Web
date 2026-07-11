@@ -288,7 +288,7 @@ export default function BatchPage() {
     if (!selectedBatch) return;
     const originalTitle = document.title;
     const count = selectedBatch.unusedCount || 0;
-    const label = selectedBatch.profile || '';
+    const label = selectedBatch.printLabel || selectedBatch.profile || '';
     const batchName = selectedBatch.isProfileGroup
       ? selectedBatch.profile
       : formatBatchTime(selectedBatch.comment);
@@ -558,7 +558,7 @@ export default function BatchPage() {
         profileMap[p] = {
           profile: p,
           comment: `profile:${p}`,
-          printLabel: p,
+          printLabel: b.printLabel || p,
           originalCount: 0,
           unusedCount: 0,
           activeCount: 0,
@@ -1014,7 +1014,7 @@ export default function BatchPage() {
                           <span>{wifiName}</span>
                         </div>
                         <div className="voucher-code">{name}</div>
-                        <div className="voucher-profile">{selectedBatch.profile}</div>
+                        <div className="voucher-profile">{selectedBatch.printLabel || selectedBatch.profile}</div>
                       </div>
                     );
                   })}
