@@ -28,7 +28,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isApprovalLoading, setIsApprovalLoading] = useState(true);
 
-  const { data: routersList = [], mutate: mutateRouters } = useSWR(
+  const { data: routersList, error: routersError, mutate: mutateRouters } = useSWR(
     user && isApproved ? 'router-profiles' : null,
     fetchRouterProfilesAPI,
     {
@@ -38,6 +38,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   );
 
   const savedRouters = routersList || [];
+  const isRoutersLoading = !!user && isApproved === true && !routersList && !routersError;
+  const isCurrentlyConnecting = isAutoConnecting || isRoutersLoading;
   const [selectedRouterId, setSelectedRouterId] = useState<string | null>(null);
 
   const activeRouter = savedRouters.find(r => 
@@ -176,7 +178,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   // Client-side routing redirects for dedicated Dashboard page
   useEffect(() => {
-    if (isAuthLoading || isAutoConnecting) return;
+    if (isAuthLoading || isCurrentlyConnecting) return;
 
     const hasSelectedRouter = !!selectedRouterId;
     if (hasSelectedRouter) {
@@ -188,7 +190,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         nextRouter.push('/');
       }
     }
-  }, [selectedRouterId, isAuthLoading, isAutoConnecting, pathname, nextRouter]);
+  }, [selectedRouterId, isAuthLoading, isCurrentlyConnecting, pathname, nextRouter]);
 
   // useEffect(() => {
   //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -729,7 +731,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  if (isAutoConnecting) {
+  if (isCurrentlyConnecting) {
     return (
       <ModalProvider>
         <div style={{ 
