@@ -899,7 +899,7 @@ export default function BatchPage() {
             }
 
             .print-header-left, .print-header-right {
-              font-family: var(--font-nunito), 'Nunito', system-ui, -apple-system, sans-serif !important;
+              font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif !important;
               color: #333 !important;
               font-size: 8.5px !important;
               line-height: 1 !important;
@@ -941,9 +941,9 @@ export default function BatchPage() {
               box-sizing: border-box !important;
             }
             
-            /* Use Nunito font for everything in the printed voucher cards */
+            /* Use Geist font for everything in the printed voucher cards */
             .voucher-wifi, .voucher-code, .voucher-profile {
-              font-family: var(--font-nunito), 'Nunito', system-ui, -apple-system, sans-serif !important;
+              font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif !important;
             }
             
             .voucher-wifi {
