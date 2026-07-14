@@ -12,9 +12,10 @@ import Sidebar from './Sidebar';
 import { ModalProvider } from '@/context/ModalContext';
 import { auth, db } from '@/lib/firebase';
 import { onIdTokenChanged, signOut } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import SignIn from './SignIn';
+import SetPasswordScreen from './SetPasswordScreen';
 import useSWR from 'swr';
 
 
@@ -27,6 +28,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [wsStatuses, setWsStatuses] = useState<any[]>([]);
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isApprovalLoading, setIsApprovalLoading] = useState(true);
+  const [userData, setUserData] = useState<any>(null);
+  const [selectedQuota, setSelectedQuota] = useState<string>('free');
+  const [selectedDuration, setSelectedDuration] = useState<string>('1m');
+
+  useEffect(() => {
+    if (userData?.quota) {
+      setSelectedQuota(userData.quota);
+    }
+  }, [userData?.quota]);
 
   const { data: routersList, error: routersError, mutate: mutateRouters } = useSWR(
     user && isApproved ? 'router-profiles' : null,
@@ -127,6 +137,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     if (!user) {
       setIsApproved(null);
       setIsApprovalLoading(false);
+      setUserData(null);
       return;
     }
 
@@ -137,20 +148,55 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     const unsubEmail = onSnapshot(emailRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        setIsApproved(data.approved === true);
+        setUserData(data);
+        const expiresAt = data.expiresAt;
+        let isExpired = false;
+        if (expiresAt) {
+          const expiresAtDate = expiresAt.seconds 
+            ? new Date(expiresAt.seconds * 1000) 
+            : new Date(expiresAt);
+          isExpired = expiresAtDate <= new Date();
+        }
+        setIsApproved(data.approved === true && !isExpired);
         setIsApprovalLoading(false);
       } else {
         // Fallback: try UID doc
         const uidRef = doc(db, 'users', user.uid);
-        const unsubUid = onSnapshot(uidRef, (uidSnap) => {
+        const unsubUid = onSnapshot(uidRef, async (uidSnap) => {
           if (uidSnap.exists()) {
             const data = uidSnap.data();
-            setIsApproved(data.approved === true);
+            setUserData(data);
+            const expiresAt = data.expiresAt;
+            let isExpired = false;
+            if (expiresAt) {
+              const expiresAtDate = expiresAt.seconds 
+                ? new Date(expiresAt.seconds * 1000) 
+                : new Date(expiresAt);
+              isExpired = expiresAtDate <= new Date();
+            }
+            setIsApproved(data.approved === true && !isExpired);
+            setIsApprovalLoading(false);
           } else {
-            // Default to false if not found
+            // Neither doc exists! Create a default unapproved user document immediately in Firestore
+            try {
+              const defaultUserDoc = {
+                uid: user.uid,
+                email: user.email.toLowerCase().trim(),
+                name: user.displayName || user.email.split('@')[0],
+                approved: false,
+                createdAt: serverTimestamp(),
+                expiresAt: null,
+                maxRouters: 1,
+                quota: 'free'
+              };
+              await setDoc(emailRef, defaultUserDoc);
+            } catch (err) {
+              console.error("Error creating default user doc:", err);
+            }
+            setUserData(null);
             setIsApproved(false);
+            setIsApprovalLoading(false);
           }
-          setIsApprovalLoading(false);
         });
         return () => unsubUid();
       }
@@ -181,12 +227,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     if (isAuthLoading || isCurrentlyConnecting) return;
 
     const hasSelectedRouter = !!selectedRouterId;
-    if (hasSelectedRouter) {
-      if (pathname === '/') {
-        nextRouter.push('/vouchers');
-      }
-    } else {
-      if (pathname !== '/' && pathname !== '/register-router') {
+    if (!hasSelectedRouter) {
+      if (pathname !== '/' && pathname !== '/register-router' && pathname !== '/account') {
         nextRouter.push('/');
       }
     }
@@ -597,105 +639,263 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
+  if (userData && userData.hasPassword !== true) {
+    return (
+      <ModalProvider>
+        <SetPasswordScreen email={user.email} />
+      </ModalProvider>
+    );
+  }
+
   if (isApproved === false) {
+    const expiresAt = userData?.expiresAt;
+    let isExpired = false;
+    if (expiresAt) {
+      const expiresAtDate = expiresAt.seconds 
+        ? new Date(expiresAt.seconds * 1000) 
+        : new Date(expiresAt);
+      isExpired = expiresAtDate <= new Date();
+    }
+
+    const isFree = selectedQuota === 'free';
+    const durationText = isFree 
+      ? '1 Month' 
+      : selectedDuration === '1m' ? '1 Month'
+      : selectedDuration === '3m' ? '3 Months'
+      : selectedDuration === '6m' ? '6 Months'
+      : selectedDuration === '12m' ? '12 Months'
+      : '1 Month';
+
+    const activeQuota = selectedQuota;
+    const quotaText = 
+      activeQuota === 'free' ? 'Free Trial (1 Router Limit)' :
+      activeQuota === 'quota1' ? 'Quota 1 (10 Routers Limit)' :
+      activeQuota === 'quota2' ? 'Quota 2 (20 Routers Limit)' :
+      activeQuota === 'custom' ? `Custom (${userData?.maxRouters || 1} Routers Limit)` :
+      `Quota: ${activeQuota}`;
+
+    const waMessage = isExpired 
+      ? `Hello, my subscription has expired for my account:\nEmail: ${user?.email}\nPlan: ${quotaText}\nDuration: ${durationText}\n\nPlease renew my subscription to access the MIKMAN management app.`
+      : `Hello, I'm requesting access approval for my account:\nEmail: ${user?.email}\nRequested Plan: ${quotaText}\nRequested Duration: ${durationText}\n\nPlease approve my account to access the MIKMAN management app.`;
+
     return (
       <ModalProvider>
         <div style={{ 
           flex: 1, 
           display: 'flex', 
           flexDirection: 'column', 
-          backgroundColor: 'var(--background)', 
+          backgroundColor: '#f1f5f9',
           justifyContent: 'center', 
           alignItems: 'center', 
           height: '100dvh',
           padding: '20px'
         }}>
           <div 
-            className="animate-float"
             style={{
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
-              gap: '24px',
-              padding: '40px 32px',
+              gap: '20px',
+              padding: '36px 32px',
               borderRadius: '24px',
-              border: '1px solid var(--glass-border)',
-              background: 'var(--glass-bg)',
-              backdropFilter: 'blur(16px)',
-              boxShadow: 'var(--shadow-lg)',
-              maxWidth: '400px',
+              border: '1px solid rgba(0, 0, 0, 0.06)',
+              background: '#ffffff',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.02)',
+              maxWidth: '380px',
               width: '100%',
-              textAlign: 'center'
+              textAlign: 'center',
+              boxSizing: 'border-box'
             }}
           >
+            {/* App Logo & Branding */}
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              <div style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '10px',
+                backgroundColor: '#3b82f6',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)'
+              }}>
+                <Ticket size={24} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                <h1 style={{ fontSize: '18px', fontWeight: '850', color: '#0f172a', margin: 0, letterSpacing: '-0.5px' }}>
+                  MIKMAN
+                </h1>
+                <p style={{ fontSize: '9.5px', color: '#64748b', fontWeight: '750', textTransform: 'uppercase', letterSpacing: '0.8px', margin: 0 }}>
+                  Cloud Hotspot Manager
+                </p>
+              </div>
+            </div>
+
+            {/* Divider */}
+            <div style={{ width: '100%', height: '1px', backgroundColor: '#e2e8f0' }} />
+
+            {/* Alert Status Icon */}
             <div style={{
-              width: '64px',
-              height: '64px',
+              width: '56px',
+              height: '56px',
               borderRadius: '50%',
-              backgroundColor: 'rgba(245, 158, 11, 0.1)',
-              border: '2px dashed var(--accent)',
+              backgroundColor: isExpired ? 'rgba(239, 68, 68, 0.08)' : 'rgba(245, 158, 11, 0.08)',
+              border: '2px dashed ' + (isExpired ? '#ef4444' : '#f59e0b'),
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: 'var(--accent)'
-            }} className="animate-pulse">
-              <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              color: isExpired ? '#ef4444' : '#f59e0b'
+            }}>
+              {isExpired ? (
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              ) : (
+                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+              )}
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
               <h2 style={{ 
-                color: 'var(--foreground)', 
-                fontSize: '20px', 
-                fontWeight: '800', 
+                color: '#0f172a', 
+                fontSize: '19px', 
+                fontWeight: '850', 
                 margin: 0,
                 letterSpacing: '-0.3px'
               }}>
-                Access Denied
+                {isExpired ? 'Subscription Expired' : 'Access Pending'}
               </h2>
+
               <p style={{ 
-                color: 'var(--text-muted)', 
-                fontSize: '13px', 
+                color: '#64748b', 
+                fontSize: '12.5px', 
                 lineHeight: '1.5',
-                margin: 0 
+                margin: '0 0 4px 0'
               }}>
-                The account <strong style={{ color: 'var(--foreground)' }}>{user?.email}</strong> is not authorized to access this app.
+                {isExpired 
+                  ? `Your subscription for ${user?.email} has expired. Select a plan below to request renewal.`
+                  : `Select your preferred plan and duration to request access approval for ${user?.email}.`
+                }
               </p>
-              <p style={{ 
-                color: 'var(--text-muted)', 
-                fontSize: '12px', 
-                lineHeight: '1.5',
-                margin: 0,
-                marginTop: '4px'
-              }}>
-                If you believe this is a mistake, please contact the administrator to request access approval.
-              </p>
+
+              {/* Plan Selection */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: '6px' }}>
+                <span style={{ fontSize: '10.5px', color: '#475569', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.6px', textAlign: 'left' }}>
+                  1. Select Plan:
+                </span>
+                <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
+                  {[
+                    { id: 'free', label: 'Free Trial', desc: '1 Router' },
+                    { id: 'quota1', label: 'Quota 1', desc: '10 Routers' },
+                    { id: 'quota2', label: 'Quota 2', desc: '20 Routers' }
+                  ].map(p => {
+                    const isSel = selectedQuota === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedQuota(p.id);
+                          if (p.id === 'free') {
+                            setSelectedDuration('1m');
+                          }
+                        }}
+                        style={{
+                          flex: 1,
+                          padding: '10px 4px',
+                          borderRadius: '12px',
+                          border: '1.5px solid ' + (isSel ? '#3b82f6' : '#cbd5e1'),
+                          backgroundColor: isSel ? 'rgba(59, 130, 246, 0.06)' : '#f8fafc',
+                          color: isSel ? '#2563eb' : '#64748b',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                          gap: '2px',
+                          transition: 'all 0.15s ease',
+                          boxSizing: 'border-box'
+                        }}
+                      >
+                        <span style={{ fontSize: '12px', fontWeight: '800' }}>{p.label}</span>
+                        <span style={{ fontSize: '9px', opacity: 0.8 }}>{p.desc}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Duration Selection */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: '10px', marginBottom: '8px' }}>
+                <span style={{ fontSize: '10.5px', color: '#475569', fontWeight: '800', textTransform: 'uppercase', letterSpacing: '0.6px', textAlign: 'left' }}>
+                  2. Select Duration:
+                </span>
+                <div style={{ display: 'flex', gap: '6px', width: '100%' }}>
+                  {[
+                    { id: '1m', label: '1 Month' },
+                    { id: '3m', label: '3 Months' },
+                    { id: '6m', label: '6 Months' },
+                    { id: '12m', label: '12 Months' }
+                  ].map(d => {
+                    const isSel = selectedDuration === d.id;
+                    const isDisabled = selectedQuota === 'free' && d.id !== '1m';
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        disabled={isDisabled}
+                        onClick={() => setSelectedDuration(d.id)}
+                        style={{
+                          flex: 1,
+                          padding: '8px 2px',
+                          borderRadius: '10px',
+                          border: '1.5px solid ' + (isSel ? '#3b82f6' : '#cbd5e1'),
+                          backgroundColor: isSel 
+                            ? 'rgba(59, 130, 246, 0.06)' 
+                            : isDisabled ? '#f1f5f9' : '#f8fafc',
+                          color: isSel 
+                            ? '#2563eb' 
+                            : isDisabled ? '#cbd5e1' : '#64748b',
+                          cursor: isDisabled ? 'not-allowed' : 'pointer',
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          opacity: isDisabled ? 0.5 : 1,
+                          transition: 'all 0.15s ease',
+                          boxSizing: 'border-box'
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
               <a
-                href={`https://wa.me/249966626693?text=${encodeURIComponent(`Hello, I'm requesting access approval for my account:\nEmail: ${user?.email}\n\nPlease approve my account to access the MIKMAN management app.`)}`}
+                href={`https://wa.me/249966626693?text=${encodeURIComponent(waMessage)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
                   width: '100%',
-                  backgroundColor: 'rgba(37, 211, 102, 0.12)',
-                  color: '#25d366',
-                  border: '1px solid rgba(37, 211, 102, 0.3)',
+                  backgroundColor: '#25d366',
+                  color: '#ffffff',
+                  border: 'none',
                   padding: '12px',
                   borderRadius: '12px',
-                  fontSize: '14px',
-                  fontWeight: '600',
+                  fontSize: '14.5px',
+                  fontWeight: '750',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
                   textDecoration: 'none',
+                  boxShadow: '0 4px 12px rgba(37, 211, 102, 0.2)',
+                  transition: 'all 0.15s ease',
                   boxSizing: 'border-box'
                 }}
               >
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="#25d366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-                Request Access via WhatsApp
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" viewBox="0 0 24 24"><path d="M.057 24l1.687-6.163A11.867 11.867 0 0 1 1.63 11.97C1.63 5.37 6.963.037 13.567.037c3.197 0 6.202 1.244 8.46 3.504a11.905 11.905 0 0 1 3.503 8.473c-.005 6.6-5.339 11.933-11.94 11.933-2 0-3.963-.5-5.71-1.45L0 24zM6.643 19.16l.363.216A9.92 9.92 0 0 0 12.03 20.8c5.44 0 9.873-4.432 9.876-9.875 0-2.637-1.026-5.11-2.89-6.982a9.905 9.905 0 0 0-6.987-2.906c-5.447 0-9.88 4.437-9.884 9.88 0 1.71.47 3.376 1.353 4.881l.22.378-1.002 3.655 3.738-.98zm9.957-5.01c-.274-.136-1.62-.8-1.873-.892-.253-.092-.437-.138-.62.137-.183.275-.71 0-.893 1.096-.183.184-.366.207-.64.07-.274-.137-1.157-.427-2.204-1.36-.814-.725-1.364-1.622-1.523-1.896-.16-.274-.017-.423.12-.559.124-.122.274-.32.411-.48.138-.16.183-.275.275-.458.092-.183.046-.344-.023-.48-.069-.138-.62-1.492-.85-2.042-.224-.54-.474-.467-.65-.476-.169-.009-.362-.01-.555-.01s-.51.072-.776.366c-.266.293-1.016 1.007-1.016 2.457 0 1.45 1.054 2.85 1.2 3.048.147.198 2.075 3.17 5.027 4.444.703.303 1.25.485 1.678.62.705.224 1.347.193 1.854.118.566-.084 1.62-.663 1.85-1.3.23-.637.23-1.183.16-1.3-.07-.116-.252-.183-.526-.32z"/></svg>
+                Send Request via WhatsApp
               </a>
 
               <button
@@ -704,24 +904,25 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                     setIsApproved(null);
                   });
                 }}
-                className="btn-primary"
                 style={{
                   width: '100%',
-                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                  color: '#ef4444',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  padding: '12px',
+                  backgroundColor: '#f1f5f9',
+                  color: '#64748b',
+                  border: '1.5px solid #e2e8f0',
+                  padding: '11px',
                   borderRadius: '12px',
-                  fontSize: '14px',
+                  fontSize: '13px',
                   fontWeight: '600',
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '8px',
+                  transition: 'all 0.15s ease',
+                  boxSizing: 'border-box'
                 }}
               >
-                <LogOut size={16} />
+                <LogOut size={15} />
                 Sign Out
               </button>
             </div>
@@ -845,18 +1046,21 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   return (
     <ModalProvider>
       <div className="layout-container" style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
-        <Sidebar 
-          activeRouter={activeRouter}
-          savedRouters={savedRouters}
-          isConnected={isConnected}
-          onConnectRouter={(router) => connectRouter(router, router.useVpn !== false)}
-          theme={theme}
-          toggleTheme={toggleTheme}
-          isRouterConnected={isRouterConnected}
-          onDisconnect={disconnectRouter}
-          user={user}
-          onSignOutRequest={() => setShowLogoutConfirm(true)}
-        />
+        {isRouterConnected && (
+          <Sidebar 
+            activeRouter={activeRouter}
+            savedRouters={savedRouters}
+            isConnected={isConnected}
+            onConnectRouter={(router) => connectRouter(router, router.useVpn !== false)}
+            theme={theme}
+            toggleTheme={toggleTheme}
+            isRouterConnected={isRouterConnected}
+            onDisconnect={disconnectRouter}
+            user={user}
+            onSignOutRequest={() => setShowLogoutConfirm(true)}
+            onProfileClick={() => nextRouter.push('/account')}
+          />
+        )}
         
         <div className="layout-content-wrapper" style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden', position: 'relative' }}>
           <Header
@@ -866,7 +1070,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             health={isRouterConnected ? health : null}
             onDisconnect={disconnectRouter}
             user={user}
-            onProfileClick={() => setShowProfileModal(true)}
+            userData={userData}
+            onProfileClick={() => nextRouter.push('/account')}
             onMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             isMobileMenuOpen={isMobileMenuOpen}
             theme={theme}
@@ -876,7 +1081,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           <main className="layout-main" style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
             <div className="layout-page-inner" style={{ 
               width: '100%', 
-              maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1280px' : (pathname === '/revenue' ? '1280px' : '1000px'), 
+              maxWidth: !isRouterConnected && pathname !== '/register-router' && pathname !== '/account' ? '1280px' : (pathname === '/revenue' ? '1280px' : '1000px'), 
               flex: 1, 
               display: 'flex', 
               flexDirection: 'column', 
@@ -885,18 +1090,19 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             }}>
               <div className="layout-page-content" style={{ 
                 width: '100%', 
-                maxWidth: !isRouterConnected && pathname !== '/register-router' ? '1200px' : (pathname === '/revenue' ? '1200px' : '720px'), 
+                maxWidth: !isRouterConnected && pathname !== '/register-router' && pathname !== '/account' ? '1200px' : (pathname === '/revenue' ? '1200px' : '720px'), 
                 flex: 1, 
                 display: 'flex', 
                 flexDirection: 'column', 
                 transition: 'max-width 0.2s' 
               }}>
-                {!isRouterConnected && pathname !== '/register-router' ? (
+                {!isRouterConnected && pathname !== '/register-router' && pathname !== '/account' ? (
                   <RouterSelection
                     savedRouters={savedRouters}
                     wsStatuses={wsStatuses}
                     onConnectRouter={connectRouter}
                     onUpdateSavedRouters={updateSavedRouters}
+                    userData={userData}
                   />
                 ) : (
                   children
@@ -955,6 +1161,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                   setIsMobileMenuOpen(false);
                   setShowLogoutConfirm(true);
                 }}
+                onProfileClick={() => nextRouter.push('/account')}
               />
             </div>
           </div>
@@ -962,7 +1169,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
         {showProfileModal && user && (
           <div className="modal-overlay" onClick={() => setShowProfileModal(false)}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', position: 'relative' }}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', position: 'relative', maxWidth: '400px', width: '100%', boxSizing: 'border-box' }}>
               <button
                 onClick={() => setShowProfileModal(false)}
                 style={{
@@ -1032,7 +1239,137 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                   </span>
                 </div>
 
-                <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--glass-border)', margin: '8px 0' }} />
+                {/* Account details section */}
+                <div style={{
+                  width: '100%',
+                  backgroundColor: 'var(--secondary)',
+                  border: '1px solid var(--glass-border)',
+                  borderRadius: '12px',
+                  padding: '16px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  textAlign: 'left',
+                  boxSizing: 'border-box'
+                }}>
+                  <h4 style={{ margin: 0, fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
+                    Account Metadata
+                  </h4>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {/* Subscription Plan */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Subscription Plan</span>
+                      <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
+                        {(() => {
+                          const quota = userData?.quota;
+                          const maxRouters = userData?.maxRouters;
+                          if (quota === 'free') return 'Free Trial';
+                          if (quota === 'quota1') return 'Quota 1 (10R)';
+                          if (quota === 'quota2') return 'Quota 2 (20R)';
+                          if (maxRouters) return `Custom (${maxRouters}R)`;
+                          return 'Free';
+                        })()}
+                      </span>
+                    </div>
+
+                    {/* Expiry / Days Left */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Remaining Days</span>
+                      <span style={{ 
+                        fontSize: '12px', 
+                        color: userData?.expiresAt 
+                          ? (() => {
+                              const expiresAt = userData.expiresAt;
+                              try {
+                                const expiresAtDate = expiresAt.seconds 
+                                  ? new Date(expiresAt.seconds * 1000) 
+                                  : new Date(expiresAt);
+                                const diffTime = expiresAtDate.getTime() - Date.now();
+                                const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                                return days > 3 ? 'var(--primary)' : 'var(--danger)';
+                              } catch (e) {
+                                return 'var(--danger)';
+                              }
+                            })()
+                          : '#22c55e', 
+                        fontWeight: '750' 
+                      }}>
+                        {userData?.expiresAt 
+                          ? (() => {
+                              const expiresAt = userData.expiresAt;
+                              try {
+                                const expiresAtDate = expiresAt.seconds 
+                                  ? new Date(expiresAt.seconds * 1000) 
+                                  : new Date(expiresAt);
+                                const diffTime = expiresAtDate.getTime() - Date.now();
+                                const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                                return days > 0 ? `${days} days left` : 'Expired';
+                              } catch (e) {
+                                return 'Expired';
+                              }
+                            })()
+                          : 'Lifetime'}
+                      </span>
+                    </div>
+
+                    {/* User UID */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Account ID</span>
+                      <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--foreground)', fontWeight: '600' }} title={user.uid}>
+                        {user.uid.substring(0, 6)}...{user.uid.substring(user.uid.length - 6)}
+                      </span>
+                    </div>
+
+                    {/* Email Verification status */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Email Status</span>
+                      <span style={{
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        color: user.emailVerified ? '#22c55e' : '#ef4444',
+                        backgroundColor: user.emailVerified ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
+                        padding: '2px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid ' + (user.emailVerified ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)')
+                      }}>
+                        {user.emailVerified ? 'Verified' : 'Unverified'}
+                      </span>
+                    </div>
+
+                    {/* Sign-in Provider */}
+                    {user.providerData?.[0]?.providerId && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sign-in Provider</span>
+                        <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600', textTransform: 'capitalize' }}>
+                          {user.providerData[0].providerId.replace('.com', '')}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Created Date */}
+                    {user.metadata?.creationTime && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Joined Date</span>
+                        <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
+                          {new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Last Login Date */}
+                    {user.metadata?.lastSignInTime && (
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Last Login</span>
+                        <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
+                          {new Date(user.metadata.lastSignInTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--glass-border)', margin: '4px 0' }} />
 
                 {/* Sign Out Button */}
                 <button

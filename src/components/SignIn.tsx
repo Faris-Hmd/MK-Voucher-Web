@@ -1,9 +1,12 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Ticket } from 'lucide-react';
+import { Ticket, Mail, Lock } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
-import { signInWithPopup } from 'firebase/auth';
+import { 
+  signInWithPopup, 
+  signInWithEmailAndPassword
+} from 'firebase/auth';
 
 interface SignInProps {
   onSuccess?: () => void;
@@ -11,7 +14,13 @@ interface SignInProps {
 
 export default function SignIn({ onSuccess }: SignInProps) {
   const [loading, setLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  // Email auth state
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [focusedField, setFocusedField] = useState<'email' | 'password' | null>(null);
 
   const handleGoogleSignIn = async () => {
     setLoading(true);
@@ -23,7 +32,6 @@ export default function SignIn({ onSuccess }: SignInProps) {
       }
     } catch (err: any) {
       console.error("Sign-in error:", err);
-      // Handle closed popup specifically or general error
       if (err.code === 'auth/popup-closed-by-user') {
         setError('Sign-in popup was closed before completing. Please try again.');
       } else {
@@ -31,6 +39,35 @@ export default function SignIn({ onSuccess }: SignInProps) {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleEmailAuth = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email || !password) {
+      setError('Please fill in all fields.');
+      return;
+    }
+    setAuthLoading(true);
+    setError(null);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      if (onSuccess) {
+        onSuccess();
+      }
+    } catch (err: any) {
+      console.error("Email auth error:", err);
+      let errMsg = err.message || 'An error occurred during authentication.';
+      if (err.code === 'auth/wrong-password') {
+        errMsg = 'Incorrect password. Please try again.';
+      } else if (err.code === 'auth/user-not-found') {
+        errMsg = 'No account found with this email. Please sign in with Google first to register.';
+      } else if (err.code === 'auth/invalid-email') {
+        errMsg = 'Please enter a valid email address.';
+      }
+      setError(errMsg);
+    } finally {
+      setAuthLoading(false);
     }
   };
 
@@ -85,30 +122,31 @@ export default function SignIn({ onSuccess }: SignInProps) {
           width: '100%',
           textAlign: 'center',
           zIndex: 1,
-          position: 'relative'
+          position: 'relative',
+          boxSizing: 'border-box'
         }}
       >
         {/* Logo/Icon */}
         <div style={{
-          width: '64px',
-          height: '64px',
-          borderRadius: '16px',
+          width: '56px',
+          height: '56px',
+          borderRadius: '14px',
           backgroundColor: 'var(--primary)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          marginBottom: '24px',
+          marginBottom: '20px',
           boxShadow: '0 8px 16px -4px rgba(var(--primary-rgb), 0.3)'
         }}>
-          <Ticket size={32} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
+          <Ticket size={28} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
         </div>
 
         {/* Title */}
         <h1 style={{
-          fontSize: '24px',
-          fontWeight: 800,
+          fontSize: '23px',
+          fontWeight: 850,
           color: 'var(--foreground)',
-          margin: '0 0 8px',
+          margin: '0 0 6px',
           letterSpacing: '-0.5px'
         }}>
           MIKMAN
@@ -116,69 +154,198 @@ export default function SignIn({ onSuccess }: SignInProps) {
         
         {/* Subtitle */}
         <p style={{
-          fontSize: '14px',
+          fontSize: '13px',
           color: 'var(--text-muted)',
-          margin: '0 0 32px',
+          margin: '0 0 24px',
           lineHeight: 1.5
         }}>
-          Sign in with your Google account to access and manage your hotspot network gateway.
+          Sign in to access and manage your hotspot network gateway.
         </p>
 
         {/* Error message */}
         {error && (
           <div style={{
             width: '100%',
-            backgroundColor: 'rgba(239, 68, 68, 0.1)',
-            border: '1px solid rgba(239, 68, 68, 0.2)',
+            backgroundColor: 'rgba(239, 68, 68, 0.08)',
+            border: '1px solid rgba(239, 68, 68, 0.15)',
             borderRadius: '12px',
             padding: '12px 16px',
-            marginBottom: '24px',
-            fontSize: '13px',
+            marginBottom: '20px',
+            fontSize: '12.5px',
             color: 'var(--danger)',
             textAlign: 'left',
-            lineHeight: 1.4
+            lineHeight: 1.4,
+            boxSizing: 'border-box'
           }}>
             {error}
           </div>
         )}
 
+        {/* Email Auth Form */}
+        <form onSubmit={handleEmailAuth} style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '12px', boxSizing: 'border-box' }}>
+          {/* Email Input */}
+          <div style={{ position: 'relative', width: '100%', textAlign: 'left', boxSizing: 'border-box' }}>
+            <span style={{ 
+              position: 'absolute', 
+              left: '14px', 
+              top: '50%', 
+              transform: 'translateY(-50%)', 
+              color: focusedField === 'email' ? 'var(--primary)' : 'var(--text-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              transition: 'color 0.2s'
+            }}>
+              <Mail size={18} />
+            </span>
+            <input
+              type="email"
+              placeholder="Email Address"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              onFocus={() => setFocusedField('email')}
+              onBlur={() => setFocusedField(null)}
+              disabled={authLoading || loading}
+              style={{
+                width: '100%',
+                padding: '12px 16px 12px 42px',
+                borderRadius: '12px',
+                border: '1.5px solid ' + (focusedField === 'email' ? 'var(--primary)' : 'var(--glass-border)'),
+                backgroundColor: 'var(--input-bg)',
+                color: 'var(--foreground)',
+                fontSize: '14px',
+                fontWeight: '600',
+                outline: 'none',
+                transition: 'all 0.2s ease',
+                boxSizing: 'border-box'
+              }}
+            />
+          </div>
+
+          {/* Password Input */}
+          <div style={{ position: 'relative', width: '100%', textAlign: 'left', boxSizing: 'border-box' }}>
+            <span style={{ 
+              position: 'absolute', 
+              left: '14px', 
+              top: '50%', 
+              transform: 'translateY(-50%)', 
+              color: focusedField === 'password' ? 'var(--primary)' : 'var(--text-muted)',
+              display: 'flex',
+              alignItems: 'center',
+              transition: 'color 0.2s'
+            }}>
+              <Lock size={18} />
+            </span>
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              onFocus={() => setFocusedField('password')}
+              onBlur={() => setFocusedField(null)}
+              disabled={authLoading || loading}
+              style={{
+                width: '100%',
+                padding: '12px 16px 12px 42px',
+                borderRadius: '12px',
+                border: '1.5px solid ' + (focusedField === 'password' ? 'var(--primary)' : 'var(--glass-border)'),
+                backgroundColor: 'var(--input-bg)',
+                color: 'var(--foreground)',
+                fontSize: '14px',
+                fontWeight: '600',
+                outline: 'none',
+                transition: 'all 0.2s ease',
+                boxSizing: 'border-box'
+              }}
+            />
+          </div>
+
+          {/* Submit Button */}
+          <button
+            type="submit"
+            disabled={authLoading || loading}
+            style={{
+              width: '100%',
+              height: '46px',
+              backgroundColor: 'var(--primary)',
+              color: '#ffffff',
+              border: 'none',
+              borderRadius: '12px',
+              fontSize: '14.5px',
+              fontWeight: '750',
+              cursor: (authLoading || loading) ? 'not-allowed' : 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '8px',
+              transition: 'all 0.2s ease',
+              boxSizing: 'border-box',
+              marginTop: '4px',
+              boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.15)'
+            }}
+            onMouseEnter={(e) => {
+              if (!authLoading && !loading) {
+                e.currentTarget.style.backgroundColor = 'var(--primary-hover)';
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (!authLoading && !loading) {
+                e.currentTarget.style.backgroundColor = 'var(--primary)';
+              }
+            }}
+          >
+            {authLoading ? (
+              <div style={{ width: '18px', height: '18px', borderRadius: '50%', border: '2px solid #fff', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} className="animate-spin" />
+            ) : (
+              <span>Sign In</span>
+            )}
+          </button>
+        </form>
+
+        {/* Divider */}
+        <div style={{ display: 'flex', alignItems: 'center', margin: '20px 0', width: '100%' }}>
+          <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--glass-border)' }} />
+          <span style={{ padding: '0 12px', fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: '850', textTransform: 'uppercase', letterSpacing: '0.8px' }}>
+            or continue with
+          </span>
+          <div style={{ flex: 1, height: '1px', backgroundColor: 'var(--glass-border)' }} />
+        </div>
+
         {/* Google Sign In Button */}
         <button
           onClick={handleGoogleSignIn}
-          disabled={loading}
+          disabled={loading || authLoading}
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '12px',
             width: '100%',
-            height: '48px',
-            backgroundColor: '#ffffff',
-            border: '1px solid #dadce0',
+            height: '46px',
+            backgroundColor: 'var(--input-bg)',
+            border: '1.5px solid var(--glass-border)',
             borderRadius: '12px',
-            color: '#3c4043',
-            fontSize: '15px',
+            color: 'var(--foreground)',
+            fontSize: '14px',
             fontWeight: '600',
-            cursor: loading ? 'not-allowed' : 'pointer',
-            transition: 'background-color 0.2s, box-shadow 0.2s',
-            boxShadow: '0 2px 4px 0 rgba(0,0,0,0.05)',
-            position: 'relative'
+            cursor: (loading || authLoading) ? 'not-allowed' : 'pointer',
+            transition: 'all 0.2s ease',
+            boxSizing: 'border-box'
           }}
           onMouseEnter={(e) => {
-            if (!loading) {
-              e.currentTarget.style.backgroundColor = '#f8f9fa';
-              e.currentTarget.style.boxShadow = '0 4px 8px 0 rgba(0,0,0,0.08)';
+            if (!loading && !authLoading) {
+              e.currentTarget.style.backgroundColor = 'rgba(255,255,255,0.03)';
+              e.currentTarget.style.borderColor = 'var(--primary)';
             }
           }}
           onMouseLeave={(e) => {
-            if (!loading) {
-              e.currentTarget.style.backgroundColor = '#ffffff';
-              e.currentTarget.style.boxShadow = '0 2px 4px 0 rgba(0,0,0,0.05)';
+            if (!loading && !authLoading) {
+              e.currentTarget.style.backgroundColor = 'var(--input-bg)';
+              e.currentTarget.style.borderColor = 'var(--glass-border)';
             }
           }}
         >
           {loading ? (
-            <div className="spinner" style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid var(--primary)', borderTopColor: 'transparent' }}></div>
+            <div style={{ width: '18px', height: '18px', borderRadius: '50%', border: '2px solid var(--primary)', borderTopColor: 'transparent', animation: 'spin 0.8s linear infinite' }} className="animate-spin" />
           ) : (
             <>
               {/* SVG Google Icon */}
@@ -188,16 +355,21 @@ export default function SignIn({ onSuccess }: SignInProps) {
                 <path fill="#FBBC05" d="M3.88 10.78a5.54 5.54 0 0 1 0-3.56L1.03 5A9 9 0 0 0 1 9a9 9 0 0 0 .03 4l2.85-2.22z" />
                 <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.78-2.16c-.77.52-1.76.83-3.18.83-2.43 0-4.45-1.32-5.18-3.56l-2.85 2.22C2.52 16 5.5 18 9 18z" />
               </svg>
-              <span>Continue with Google</span>
+              <span>Google</span>
             </>
           )}
         </button>
 
+        {/* Info Mode Link */}
+        <div style={{ marginTop: '24px', fontSize: '13px', color: 'var(--text-muted)' }}>
+          New user? Sign in with <strong style={{ color: 'var(--primary)' }}>Google</strong> to register.
+        </div>
+
         {/* Footer info */}
         <p style={{
-          fontSize: '11px',
+          fontSize: '10.5px',
           color: 'var(--text-muted)',
-          marginTop: '32px',
+          marginTop: '28px',
           marginBottom: 0
         }}>
           Authorized access only. Security protocols active.

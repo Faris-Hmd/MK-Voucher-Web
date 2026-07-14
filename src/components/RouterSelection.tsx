@@ -10,7 +10,8 @@ import { auth } from '@/lib/firebase';
 import {
   Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
   ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
-  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings
+  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings, ArrowUpDown,
+  User as UserIcon
 } from 'lucide-react';
 
 interface RouterSelectionProps {
@@ -18,6 +19,7 @@ interface RouterSelectionProps {
   wsStatuses: any[];
   onConnectRouter: (router: RouterConfig, useVpn: boolean) => Promise<boolean>;
   onUpdateSavedRouters: (updated: RouterConfig[]) => void;
+  userData?: any;
 }
 
 type SelectionView = 'list' | 'add' | 'edit';
@@ -26,7 +28,8 @@ export default function RouterSelection({
   savedRouters,
   wsStatuses,
   onConnectRouter,
-  onUpdateSavedRouters
+  onUpdateSavedRouters,
+  userData
 }: RouterSelectionProps) {
   const nextRouter = useRouter();
   const { showAlert, showConfirm } = useModal();
@@ -51,6 +54,35 @@ export default function RouterSelection({
   const [connectingRouterId, setConnectingRouterId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [ownersList, setOwnersList] = useState('');
+  const [sortBy, setSortBy] = useState<'status' | 'name' | 'users'>('status');
+
+  const sortedRouters = React.useMemo(() => {
+    return [...savedRouters].sort((a, b) => {
+      const statusA = wsStatuses.find(s => s.id === a.id);
+      const statusB = wsStatuses.find(s => s.id === b.id);
+      
+      if (sortBy === 'status') {
+        const isOnlineA = statusA?.status === 'online' ? 1 : 0;
+        const isOnlineB = statusB?.status === 'online' ? 1 : 0;
+        if (isOnlineA !== isOnlineB) {
+          return isOnlineB - isOnlineA; // Online first
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      }
+      
+      if (sortBy === 'users') {
+        const usersA = (statusA?.status === 'online' && statusA?.activeUsers) ? statusA.activeUsers : 0;
+        const usersB = (statusB?.status === 'online' && statusB?.activeUsers) ? statusB.activeUsers : 0;
+        if (usersA !== usersB) {
+          return usersB - usersA; // More users first
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      }
+      
+      // Default: name (A-Z)
+      return (a.name || '').localeCompare(b.name || '');
+    });
+  }, [savedRouters, wsStatuses, sortBy]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -327,6 +359,57 @@ export default function RouterSelection({
               <p className="page-subtitle">Select a Gateway to Connect</p>
             </div>
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <div 
+                  className="sort-trigger-btn"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'var(--secondary)',
+                    border: '1px solid var(--glass-border)',
+                    color: 'var(--foreground)',
+                    borderRadius: '8px',
+                    height: '36px',
+                    boxSizing: 'border-box',
+                    pointerEvents: 'none',
+                    transition: 'background-color 0.2s',
+                  }}
+                >
+                  <span className="sort-icon-mobile" style={{ display: 'none' }}>
+                    <ArrowUpDown size={16} color="var(--primary)" />
+                  </span>
+                  
+                  <span className="sort-text-desktop" style={{ display: 'flex', alignItems: 'center', padding: '0 28px 0 12px', fontSize: '12.5px', fontWeight: '700', gap: '4px' }}>
+                    Sort: {sortBy === 'status' ? 'Status' : sortBy === 'name' ? 'Name' : 'Users'}
+                    <span style={{ position: 'absolute', right: '10px', top: '11px' }}>
+                      <ChevronRight size={14} color="var(--text-muted)" style={{ transform: 'rotate(90deg)' }} />
+                    </span>
+                  </span>
+                </div>
+
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as any)}
+                  style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                    width: '100%',
+                    height: '100%',
+                    opacity: 0,
+                    cursor: 'pointer',
+                    WebkitAppearance: 'none',
+                    MozAppearance: 'none',
+                    appearance: 'none',
+                  }}
+                >
+                  <option value="status">Sort: Status</option>
+                  <option value="name">Sort: Name</option>
+                  <option value="users">Sort: Users</option>
+                </select>
+              </div>
+
               <button
                 onClick={handleRefresh}
                 disabled={isRefreshing || isLoading}
@@ -376,6 +459,87 @@ export default function RouterSelection({
             </div>
           </div>
 
+          {userData && (
+            (() => {
+              const totalRouters = savedRouters.length;
+              const maxRouters = userData.maxRouters || (userData.quota === 'quota1' ? 10 : userData.quota === 'quota2' ? 20 : 1);
+              const onlineRouters = savedRouters.filter(r => wsStatuses.find(s => s.id === r.id)?.status === 'online').length;
+              const offlineRouters = totalRouters - onlineRouters;
+              const usagePercent = Math.min(100, Math.round((totalRouters / maxRouters) * 100));
+
+              return (
+                <div className="glass-card" style={{
+                  padding: '16px 20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  marginBottom: '20px'
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '8px',
+                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#22c55e'
+                      }}>
+                        <Server size={20} />
+                      </div>
+                      <div>
+                        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '750', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                          Infrastructure
+                        </span>
+                        <h4 style={{ margin: 0, fontSize: '14px', fontWeight: '750', color: 'var(--foreground)' }}>
+                          {totalRouters} / {maxRouters} {maxRouters === 1 ? 'Router' : 'Routers'}
+                        </h4>
+                      </div>
+                    </div>
+                    
+                    {/* Active / Inactive Badge */}
+                    <div style={{ display: 'flex', gap: '8px', fontSize: '12px', fontWeight: '600' }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#22c55e' }} title="Online Routers">
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+                        {onlineRouters}
+                      </span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)' }} title="Offline/Unreachable Routers">
+                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', display: 'inline-block' }} />
+                        {offlineRouters}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Progress Bar & Slots */}
+                  <div style={{ paddingTop: '8px', borderTop: '1px solid var(--glass-border)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                      <span>Capacity Usage</span>
+                      <span>{usagePercent}%</span>
+                    </div>
+                    <div style={{
+                      width: '100%',
+                      height: '6px',
+                      borderRadius: '3px',
+                      backgroundColor: 'var(--secondary)',
+                      overflow: 'hidden'
+                    }}>
+                      <div style={{
+                        width: `${usagePercent}%`,
+                        height: '100%',
+                        backgroundColor: 'var(--primary)',
+                        borderRadius: '3px',
+                        transition: 'width 0.3s ease'
+                      }} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()
+          )}
+
           {isLoading ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', gap: '15px' }}>
               <div className="spinner" style={{ width: '32px', height: '32px', borderRadius: '50%', border: '3px solid var(--primary)', borderTopColor: 'transparent' }}></div>
@@ -390,7 +554,7 @@ export default function RouterSelection({
                   <p style={{ fontSize: '12px', margin: 0 }}>Click the "Add Router" button to get started.</p>
                 </div>
               ) : (
-                savedRouters.map(router => {
+                sortedRouters.map(router => {
                   const wsStatus = wsStatuses.find(s => s.id === router.id);
                   const isOnline = wsStatus?.status === 'online';
                   const isConnectingThis = connectingRouterId === router.id;
@@ -406,100 +570,86 @@ export default function RouterSelection({
                         }
                       }}
                       style={{
-                        zIndex: activeDropdownId === router.id ? 10 : 1
+                        zIndex: activeDropdownId === router.id ? 10 : 1,
+                        opacity: isConnectingThis ? 0.85 : (wsStatus ? (isOnline ? 1 : 0.55) : 0.8),
+                        transition: 'opacity 0.25s ease'
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 2 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', flex: 1, gap: '12px' }}>
-                          {routerImg ? (
-                            <img
-                              src={routerImg}
-                              style={{ width: '44px', height: '44px', objectFit: 'contain' }}
-                              alt="Router"
-                            />
-                          ) : (
-                            <div style={{ width: '44px', height: '44px', borderRadius: '12px', backgroundColor: 'var(--input-bg)', display: 'flex', justifyContent: 'center', alignItems: 'center', border: '1.5px solid var(--glass-border)' }}>
-                              <Cpu size={22} color="var(--text-muted)" />
-                            </div>
-                          )}
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', zIndex: 2, gap: '8px' }}>
+                         <div style={{ display: 'flex', alignItems: 'center', flex: 1, gap: '10px', minWidth: 0 }}>
+                          <div style={{ position: 'relative', display: 'inline-flex', flexShrink: 0 }}>
+                            {routerImg ? (
+                              <img
+                                src={routerImg}
+                                style={{ width: '36px', height: '36px', objectFit: 'contain' }}
+                                alt="Router"
+                              />
+                            ) : (
+                              <div style={{ width: '36px', height: '36px', borderRadius: '8px', backgroundColor: 'var(--input-bg)', display: 'flex', justifyContent: 'center', alignItems: 'center', border: '1px solid var(--glass-border)' }}>
+                                <Cpu size={18} color="var(--text-muted)" />
+                              </div>
+                            )}
+                            {isOnline && wsStatus && (
+                              <div style={{
+                                position: 'absolute',
+                                top: '-2px',
+                                right: '-2px',
+                                width: '8px',
+                                height: '8px',
+                                borderRadius: '50%',
+                                backgroundColor: '#22c55e',
+                                border: '1.5px solid var(--card-bg)',
+                                boxShadow: '0 0 4px #22c55e'
+                              }} />
+                            )}
+                          </div>
 
-                          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <h3 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.3px', lineHeight: 1.2 }}>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <h3 style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.3px', lineHeight: 1.2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               {router.name || 'MikroTik Router'}
                             </h3>
-
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                              {isConnectingThis ? (
-                                <div style={{
-                                  padding: '2px 6px',
-                                  borderRadius: '6px',
-                                  backgroundColor: 'rgba(59, 116, 214, 0.15)',
-                                  border: '1px solid rgba(59, 116, 214, 0.35)',
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  color: '#3b74d6',
-                                  fontSize: '9px',
-                                  fontWeight: '700',
-                                  textTransform: 'uppercase',
-                                  letterSpacing: '0.3px'
-                                }}>
-                                  <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />
-                                  <span>Connecting...</span>
-                                </div>
-                              ) : wsStatus ? (
-                                <div style={{
-                                  padding: '2px 6px',
-                                  borderRadius: '6px',
-                                  backgroundColor: isOnline ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
-                                  border: '1px solid ' + (isOnline ? 'rgba(34, 197, 94, 0.35)' : 'rgba(239, 68, 68, 0.35)'),
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  color: isOnline ? '#22c55e' : '#ef4444',
-                                  fontSize: '9px',
-                                  fontWeight: '700',
-                                  textTransform: 'uppercase',
-                                  letterSpacing: '0.3px'
-                                }}>
-                                  <div style={{
-                                    width: '6px',
-                                    height: '6px',
-                                    borderRadius: '50%',
-                                    backgroundColor: isOnline ? '#22c55e' : '#ef4444',
-                                    boxShadow: isOnline ? '0 0 4px #22c55e' : 'none',
-                                    animation: isOnline ? 'pulse 2s ease-in-out infinite' : 'none'
-                                  }} />
-                                  <span>{isOnline ? 'Online' : 'Offline'}</span>
-                                </div>
-                              ) : (
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                  <Loader2 size={10} color="var(--text-muted)" style={{ animation: 'spin 1s linear infinite' }} />
-                                  <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: '500' }}>Checking...</span>
-                                </div>
-                              )}
-                            </div>
                           </div>
                         </div>
 
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }} onClick={(e) => e.stopPropagation()}>
+                          {isConnectingThis && (
+                            <div style={{
+                              padding: '2px 6px',
+                              borderRadius: '6px',
+                              backgroundColor: 'rgba(59, 116, 214, 0.15)',
+                              border: '1px solid rgba(59, 116, 214, 0.35)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              color: '#3b74d6',
+                              fontSize: '9px',
+                              fontWeight: '700',
+                              textTransform: 'uppercase',
+                              letterSpacing: '0.3px',
+                              whiteSpace: 'nowrap'
+                            }}>
+                              <Loader2 size={10} style={{ animation: 'spin 1s linear infinite' }} />
+                              <span>Connecting...</span>
+                            </div>
+                          )}
+
                           <div style={{ position: 'relative' }}>
                             <button
                               onClick={(e) => { e.stopPropagation(); setActiveDropdownId(activeDropdownId === router.id ? null : (router.id || null)); }}
                               style={{ padding: '4px', cursor: 'pointer', background: 'none', border: 'none', display: 'flex', alignItems: 'center' }}
                             >
-                              <MoreVertical size={18} color="var(--text-muted)" />
+                              <MoreVertical size={16} color="var(--text-muted)" />
                             </button>
 
                             {activeDropdownId === router.id && (
                               <div style={{
                                 position: 'absolute',
-                                top: '28px',
+                                top: '24px',
                                 right: 0,
                                 backgroundColor: 'var(--card-bg)',
                                 borderRadius: '8px',
                                 border: '1px solid var(--glass-border)',
-                                width: '120px',
+                                width: '110px',
                                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
                                 zIndex: 100,
                                 display: 'flex',
@@ -511,10 +661,10 @@ export default function RouterSelection({
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '8px',
-                                    padding: '12px',
+                                    padding: '10px 12px',
                                     borderBottom: '1px solid var(--glass-border)',
                                     color: 'var(--foreground)',
-                                    fontSize: '13px',
+                                    fontSize: '12px',
                                     fontWeight: 500,
                                     cursor: 'pointer',
                                     background: 'none',
@@ -525,7 +675,7 @@ export default function RouterSelection({
                                     width: '100%'
                                   }}
                                 >
-                                  <Settings size={14} color="var(--foreground)" />
+                                  <Settings size={13} color="var(--foreground)" />
                                   <span>Settings</span>
                                 </button>
                                 <button
@@ -534,9 +684,9 @@ export default function RouterSelection({
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '8px',
-                                    padding: '12px',
+                                    padding: '10px 12px',
                                     color: '#ef4444',
-                                    fontSize: '13px',
+                                    fontSize: '12px',
                                     fontWeight: 500,
                                     cursor: 'pointer',
                                     background: 'none',
@@ -545,7 +695,7 @@ export default function RouterSelection({
                                     width: '100%'
                                   }}
                                 >
-                                  <Trash2 size={14} color="#ef4444" />
+                                  <Trash2 size={13} color="#ef4444" />
                                   <span>Delete</span>
                                 </button>
                               </div>
@@ -554,85 +704,89 @@ export default function RouterSelection({
                         </div>
                       </div>
 
-                      {/* Telemetry Stats Grid (only when online) - Clean and Minimal */}
-                      {isOnline && wsStatus && (
+                      {/* Telemetry Stats Grid - Always rendered for uniform card sizes */}
+                      <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(4, 1fr)',
+                        gap: '4px',
+                        paddingTop: '8px',
+                        borderTop: '1px solid var(--glass-border)',
+                        marginTop: '2px',
+                        opacity: isOnline ? 1 : 0.5,
+                        transition: 'opacity 0.2s ease'
+                      }}>
+                        {/* Active Users */}
                         <div style={{
-                          display: 'grid',
-                          gridTemplateColumns: 'repeat(4, 1fr)',
-                          gap: '6px',
-                          paddingTop: '10px',
-                          borderTop: '1px solid var(--glass-border)',
-                          marginTop: '4px'
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '3px',
+                          fontSize: '9px',
+                          color: 'var(--text-muted)'
                         }}>
-                          {/* Active Users */}
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            fontSize: '9.5px',
-                            color: 'var(--text-muted)'
-                          }}>
-                            <Users size={12} color="var(--primary)" />
-                            <span>
-                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>{wsStatus.activeUsers || 0}</strong> online
-                            </span>
-                          </div>
-
-                          {/* CPU Load */}
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            fontSize: '9.5px',
-                            color: 'var(--text-muted)'
-                          }}>
-                            <Activity size={12} color="var(--primary)" />
-                            <span>
-                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>{wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : 'N/A'}</strong> CPU
-                            </span>
-                          </div>
-
-                          {/* RAM Usage */}
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            fontSize: '9.5px',
-                            color: 'var(--text-muted)',
-                            minWidth: 0
-                          }}>
-                            <Cpu size={12} color="var(--primary)" />
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
-                                {wsStatus.totalMemory && wsStatus.freeMemory ? (
-                                  `${Math.round((wsStatus.totalMemory - wsStatus.freeMemory) / (1024 * 1024))}M`
-                                ) : (
-                                  'N/A'
-                                )}
-                              </strong>
-                            </span>
-                          </div>
-
-                          {/* Uptime */}
-                          <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '4px',
-                            fontSize: '9.5px',
-                            color: 'var(--text-muted)',
-                            minWidth: 0
-                          }}>
-                            <Clock size={12} color="var(--primary)" />
-                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: 'var(--foreground)' }}>
-                              {formatUptimeAPI(wsStatus.uptime)}
-                            </span>
-                          </div>
+                          <Users size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
+                          <span style={{ whiteSpace: 'nowrap' }}>
+                            <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
+                              {isOnline && wsStatus ? (wsStatus.activeUsers || 0) : '—'}
+                            </strong> {isOnline ? 'online' : 'users'}
+                          </span>
                         </div>
-                      )}
+
+                        {/* CPU Load */}
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '3px',
+                          fontSize: '9px',
+                          color: 'var(--text-muted)'
+                        }}>
+                          <Activity size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
+                          <span style={{ whiteSpace: 'nowrap' }}>
+                            <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
+                              {isOnline && wsStatus && wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : '—'}
+                            </strong> CPU
+                          </span>
+                        </div>
+
+                        {/* RAM Usage */}
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '3px',
+                          fontSize: '9px',
+                          color: 'var(--text-muted)',
+                          minWidth: 0
+                        }}>
+                          <Cpu size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
+                              {isOnline && wsStatus && wsStatus.totalMemory && wsStatus.freeMemory ? (
+                                `${Math.round((wsStatus.totalMemory - wsStatus.freeMemory) / (1024 * 1024))}M`
+                              ) : (
+                                '—'
+                              )}
+                            </strong>
+                          </span>
+                        </div>
+
+                        {/* Uptime */}
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '3px',
+                          fontSize: '9px',
+                          color: 'var(--text-muted)',
+                          minWidth: 0
+                        }}>
+                          <Clock size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: isOnline ? 'var(--foreground)' : 'var(--text-muted)' }}>
+                            {isOnline && wsStatus ? formatUptimeAPI(wsStatus.uptime) : 'offline'}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   );
                 })

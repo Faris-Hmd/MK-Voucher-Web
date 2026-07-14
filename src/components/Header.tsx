@@ -13,6 +13,7 @@ interface HeaderProps {
   health: any;
   onDisconnect: () => void;
   user: User | null;
+  userData?: any;
   onProfileClick: () => void;
   onMenuToggle: () => void;
   isMobileMenuOpen: boolean;
@@ -38,6 +39,7 @@ export default function Header({
   health,
   onDisconnect,
   user,
+  userData,
   onProfileClick,
   onMenuToggle,
   isMobileMenuOpen,
@@ -56,34 +58,57 @@ export default function Header({
     return health.temperature || health['cpu-temperature'];
   };
 
+  const getRemainingDays = (expiresAt: any) => {
+    if (!expiresAt) return null;
+    try {
+      const expiresAtDate = expiresAt.seconds 
+        ? new Date(expiresAt.seconds * 1000) 
+        : new Date(expiresAt);
+      const diffTime = expiresAtDate.getTime() - Date.now();
+      return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    } catch (e) {
+      return null;
+    }
+  };
+
+  const getQuotaName = (quota?: string, maxRouters?: number) => {
+    if (quota === 'free') return 'Free Trial';
+    if (quota === 'quota1') return 'Quota 1';
+    if (quota === 'quota2') return 'Quota 2';
+    if (maxRouters) return `${maxRouters}R`;
+    return 'Free';
+  };
+
   return (
     <>
       <header className="app-header">
         <div className="header-container">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '36px' }}>
-            <button
-              onClick={onMenuToggle}
-              className="mobile-nav"
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '6px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--foreground)',
-                borderRadius: '8px',
-                backgroundColor: isMobileMenuOpen ? 'var(--secondary)' : 'transparent',
-                transition: 'background-color 0.2s',
-                boxSizing: 'border-box',
-                zIndex: 10,
-                marginLeft: '-8px'
-              }}
-              title="Toggle Menu"
-            >
-              <Menu size={22} />
-            </button>
+            {activeRouter && (
+              <button
+                onClick={onMenuToggle}
+                className="mobile-nav"
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  cursor: 'pointer',
+                  padding: '6px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'var(--foreground)',
+                  borderRadius: '8px',
+                  backgroundColor: isMobileMenuOpen ? 'var(--secondary)' : 'transparent',
+                  transition: 'background-color 0.2s',
+                  boxSizing: 'border-box',
+                  zIndex: 10,
+                  marginLeft: '-8px'
+                }}
+                title="Toggle Menu"
+              >
+                <Menu size={22} />
+              </button>
+            )}
 
             <div 
               className="mobile-nav"
@@ -147,6 +172,38 @@ export default function Header({
                 <Moon size={18} color="var(--primary)" />
               )}
             </button>
+
+            {user && (
+              (() => {
+                const days = getRemainingDays(userData?.expiresAt);
+                const planName = getQuotaName(userData?.quota, userData?.maxRouters);
+                return (
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-end',
+                    marginRight: '4px',
+                    lineHeight: 1.2,
+                    userSelect: 'none'
+                  }}>
+                    <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
+                      {planName}
+                    </span>
+                    <span style={{ 
+                      fontSize: '11px', 
+                      fontWeight: '750', 
+                      color: userData?.expiresAt 
+                        ? (days !== null && days > 3 ? 'var(--primary)' : 'var(--danger)')
+                        : '#10b981'
+                    }}>
+                      {userData?.expiresAt 
+                        ? (days !== null && days > 0 ? `${days} d left` : 'Expired')
+                        : 'Lifetime'}
+                    </span>
+                  </div>
+                );
+              })()
+            )}
 
             {user && (
               <button

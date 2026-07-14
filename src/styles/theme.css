@@ -1017,10 +1017,10 @@ input, textarea {
   background-color: var(--card-bg);
   border-radius: 12px;
   border: 1.2px solid var(--glass-border);
-  padding: 12px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   position: relative;
   cursor: pointer;
   transition: border-color 0.2s ease, background-color 0.2s ease;
@@ -1329,6 +1329,31 @@ input, textarea {
   }
   .stat-counter-value {
     font-size: 16px;
+  }
+}
+
+/* Responsive Sort Dropdown styling */
+@media (max-width: 480px) {
+  .sort-trigger-btn {
+    width: 36px !important;
+  }
+  .sort-icon-mobile {
+    display: flex !important;
+  }
+  .sort-text-desktop {
+    display: none !important;
+  }
+}
+
+@media (min-width: 481px) {
+  .sort-trigger-btn {
+    width: auto !important;
+  }
+  .sort-icon-mobile {
+    display: none !important;
+  }
+  .sort-text-desktop {
+    display: flex !important;
   }
 }
 

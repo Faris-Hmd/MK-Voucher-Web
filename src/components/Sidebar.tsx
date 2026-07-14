@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList, TrendingUp } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList, TrendingUp, ArrowRightLeft, User } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
@@ -21,6 +21,7 @@ interface SidebarProps {
   isMobile?: boolean;
   onClose?: () => void;
   onSignOutRequest?: () => void;
+  onProfileClick?: () => void;
 }
 
 export default function Sidebar({
@@ -35,7 +36,8 @@ export default function Sidebar({
   user,
   isMobile = false,
   onClose,
-  onSignOutRequest
+  onSignOutRequest,
+  onProfileClick
 }: SidebarProps) {
   const pathname = usePathname();
   const nextRouter = useNextRouter();
@@ -60,11 +62,7 @@ export default function Sidebar({
 
 
   const handleGatewaysClick = (e: React.MouseEvent) => {
-    if (isRouterConnected) {
-      e.preventDefault();
-      onDisconnect();
-      nextRouter.push('/');
-    }
+    // Navigate naturally to root dashboard page
   };
 
 
@@ -86,13 +84,24 @@ export default function Sidebar({
   const collapsed = isMobile ? false : isCollapsed;
 
   // Global nav items (always visible)
-  const globalItems = [
+  const globalItems: Array<{
+    label: string;
+    icon: any;
+    href: string;
+    onClick?: (e: React.MouseEvent) => void;
+    isActive: boolean;
+  }> = [
     { 
       label: 'Dashboard', 
       icon: LayoutDashboard, 
       href: '/',
-      onClick: handleGatewaysClick,
-      isActive: (pathname === '/' && !isRouterConnected)
+      isActive: (pathname === '/')
+    },
+    { 
+      label: 'Account Details', 
+      icon: User, 
+      href: '/account',
+      isActive: (pathname === '/account')
     },
   ];
 
@@ -352,6 +361,50 @@ export default function Sidebar({
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: 'auto', paddingTop: '10px' }}>
+        {/* Switch Router Button (Only visible when a router is connected) */}
+        {isRouterConnected && (
+          <button
+            onClick={() => {
+              onDisconnect();
+              if (onClose) onClose();
+            }}
+            title={collapsed ? "Switch Router" : undefined}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: collapsed ? 'center' : 'flex-start',
+              gap: collapsed ? '0' : '12px',
+              padding: collapsed ? '7px 10px' : '10px 16px',
+              borderRadius: '10px',
+              color: 'var(--text-muted)',
+              backgroundColor: collapsed ? 'transparent' : 'rgba(var(--primary-rgb), 0.05)',
+              border: collapsed ? 'none' : '1px solid var(--glass-border)',
+              transition: 'all 0.2s ease',
+              fontWeight: '500',
+              fontSize: '13.5px',
+              width: '100%',
+              cursor: 'pointer',
+              boxSizing: 'border-box',
+              textAlign: 'left'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = 'var(--secondary)';
+              e.currentTarget.style.color = 'var(--foreground)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = collapsed ? 'transparent' : 'rgba(var(--primary-rgb), 0.05)';
+              e.currentTarget.style.color = 'var(--text-muted)';
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: collapsed ? '20px' : 'auto' }}>
+              <ArrowRightLeft size={18} color="var(--primary)" />
+            </div>
+            {!collapsed && (
+              <span>Switch Router</span>
+            )}
+          </button>
+        )}
+
         {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
@@ -401,14 +454,30 @@ export default function Sidebar({
             boxSizing: 'border-box',
             width: '100%'
           }}>
-            <div style={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              justifyContent: collapsed ? 'center' : 'flex-start',
-              gap: collapsed ? '0' : '10px',
-              padding: collapsed ? '0' : '0 10px',
-              boxSizing: 'border-box'
-            }}>
+            <div 
+              onClick={() => {
+                if (onProfileClick) onProfileClick();
+                if (isMobile && onClose) onClose();
+              }}
+              title="View Account Details"
+              style={{ 
+                display: 'flex', 
+                alignItems: 'center', 
+                justifyContent: collapsed ? 'center' : 'flex-start',
+                gap: collapsed ? '0' : '10px',
+                padding: collapsed ? '6px 0' : '6px 10px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                boxSizing: 'border-box',
+                transition: 'background-color 0.2s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'var(--secondary)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'transparent';
+              }}
+            >
               <div style={{
                 width: collapsed ? '24px' : '40px',
                 height: collapsed ? '24px' : '40px',
