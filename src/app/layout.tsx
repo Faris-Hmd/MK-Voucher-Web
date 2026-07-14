@@ -1,12 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 
-const nunito = Nunito({
+const geistSans = Geist({
   subsets: ["latin"],
-  variable: "--font-nunito",
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  variable: "--font-geist-sans",
+});
+
+const geistMono = Geist_Mono({
+  subsets: ["latin"],
+  variable: "--font-geist-mono",
 });
 
 export const metadata: Metadata = {
@@ -29,7 +33,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${nunito.variable} ${nunito.className} min-h-full flex flex-col`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} ${geistSans.className} min-h-full flex flex-col`}>
         <ClientLayout>{children}</ClientLayout>
       </body>
     </html>
