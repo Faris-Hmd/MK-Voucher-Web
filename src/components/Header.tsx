@@ -92,12 +92,14 @@ export default function Header({
                   background: 'none',
                   border: 'none',
                   cursor: 'pointer',
-                  padding: '6px',
+                  padding: '8px',
+                  width: '40px',
+                  height: '40px',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                   color: 'var(--foreground)',
-                  borderRadius: '8px',
+                  borderRadius: '10px',
                   backgroundColor: isMobileMenuOpen ? 'var(--secondary)' : 'transparent',
                   transition: 'background-color 0.2s',
                   boxSizing: 'border-box',
@@ -147,7 +149,7 @@ export default function Header({
                 <h1 style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.4px', lineHeight: '1.2' }}>
                   MIKMAN
                 </h1>
-                <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                   {title}
                 </span>
               </div>
@@ -186,7 +188,7 @@ export default function Header({
                     lineHeight: 1.2,
                     userSelect: 'none'
                   }}>
-                    <span style={{ fontSize: '9px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
+                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
                       {planName}
                     </span>
                     <span style={{ 
@@ -212,9 +214,9 @@ export default function Header({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '8px',
+                  width: '38px',
+                  height: '38px',
+                  borderRadius: '10px',
                   overflow: 'hidden',
                   border: '1.5px solid var(--primary)',
                   transition: 'border-color 0.2s',
@@ -248,22 +250,22 @@ export default function Header({
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '4px',
-            padding: '2px 6px',
-            borderRadius: '6px',
+            gap: '5px',
+            padding: '3px 9px',
+            borderRadius: '8px',
             backgroundColor: isConnected ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
             border: '1px solid ' + (isConnected ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)'),
-            height: '22px',
+            height: '26px',
             boxSizing: 'border-box'
           }}>
             <div style={{
-              width: '5px',
-              height: '5px',
+              width: '6px',
+              height: '6px',
               borderRadius: '50%',
               backgroundColor: isConnected ? '#22c55e' : '#ef4444',
               boxShadow: isConnected ? '0 0 5px #22c55e' : '0 0 5px #ef4444'
             }} />
-            <span style={{ fontSize: '9.5px', fontWeight: '700', color: isConnected ? '#22c55e' : '#ef4444' }}>
+            <span style={{ fontSize: '11px', fontWeight: '700', color: isConnected ? '#22c55e' : '#ef4444' }}>
               {activeRouter.name}
             </span>
           </div>
@@ -276,16 +278,16 @@ export default function Header({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  padding: '2px 6px',
-                  borderRadius: '6px',
+                  padding: '3px 9px',
+                  borderRadius: '8px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '22px',
+                  height: '26px',
                   boxSizing: 'border-box',
-                  fontSize: '9.5px',
+                  fontSize: '11px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Cpu size={10} color="var(--primary)" />
+                  <Cpu size={12} color="var(--primary)" />
                   <span>CPU: <strong style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</strong></span>
                 </div>
               )}
@@ -308,7 +310,7 @@ export default function Header({
                     fontSize: '9.5px',
                     color: 'var(--text-muted)'
                   }}>
-                    <Activity size={10} color="var(--primary)" />
+                    <Activity size={12} color="var(--primary)" />
                     <span>RAM: <strong style={{ color: 'var(--foreground)' }}>{Math.round(used / (1024*1024))}/{Math.round(total / (1024*1024))}MB</strong></span>
                   </div>
                 );
@@ -319,16 +321,16 @@ export default function Header({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  padding: '2px 6px',
-                  borderRadius: '6px',
+                  padding: '3px 9px',
+                  borderRadius: '8px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '22px',
+                  height: '26px',
                   boxSizing: 'border-box',
-                  fontSize: '9.5px',
+                  fontSize: '11px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Clock size={10} color="var(--primary)" />
+                  <Clock size={12} color="var(--primary)" />
                   <span>{formatUptimeAPI(resources['uptime'])}</span>
                 </div>
               )}
@@ -338,16 +340,16 @@ export default function Header({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  padding: '2px 6px',
-                  borderRadius: '6px',
+                  padding: '3px 9px',
+                  borderRadius: '8px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '22px',
+                  height: '26px',
                   boxSizing: 'border-box',
-                  fontSize: '9.5px',
+                  fontSize: '11px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Clock size={10} color="#3b82f6" />
+                  <Clock size={12} color="#3b82f6" />
                   <span style={{ fontWeight: '700', color: 'var(--foreground)' }}>{resources['router-time']}</span>
                 </div>
               )}
@@ -369,7 +371,7 @@ export default function Header({
                     fontSize: '9.5px',
                     color: 'var(--text-muted)'
                   }}>
-                    <Thermometer size={10} color="var(--primary)" />
+                    <Thermometer size={12} color="var(--primary)" />
                     <span><strong style={{ color: 'var(--foreground)' }}>{temp}°C</strong></span>
                   </div>
                 );

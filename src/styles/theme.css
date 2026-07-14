@@ -56,6 +56,17 @@ button {
   cursor: pointer;
   border: none;
   background: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* Subtle tactile feedback on touch/press for all buttons */
+button:active {
+  transform: scale(0.97);
+}
+
+a, .router-card, .user-card, .stat-counter-card {
+  -webkit-tap-highlight-color: transparent;
 }
 
 input, textarea {
@@ -210,14 +221,16 @@ input, textarea {
   
   .btn-primary {
     padding: 12px;
-    font-size: 14px;
+    font-size: 15px;
     border-radius: 12px;
+    min-height: 48px;
   }
   
   .btn-secondary {
     padding: 12px;
-    font-size: 14px;
+    font-size: 15px;
     border-radius: 12px;
+    min-height: 48px;
   }
 
   .grid-2col {
@@ -228,6 +241,18 @@ input, textarea {
   .grid-3col {
     grid-template-columns: 1fr;
     gap: 8px;
+  }
+
+  /* Larger, easier-to-tap form controls on phones */
+  .input-field {
+    height: 46px;
+    font-size: 14px;
+    border-radius: 14px;
+  }
+
+  .custom-select-trigger {
+    height: 48px;
+    border-radius: 14px;
   }
 }
 
@@ -289,7 +314,9 @@ input, textarea {
   align-items: center;
   justify-content: center;
   padding: 6px;
-  border-radius: 6px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
   background-color: rgba(239, 68, 68, 0.05);
   border: none;
   cursor: pointer;
@@ -341,14 +368,14 @@ input, textarea {
 /* Compact User Cards - Grid Layout for Perfect Column Alignment */
 .user-card-compact, .user-list-header {
   display: grid;
-  grid-template-columns: 32px 1.5fr 0.7fr 1.2fr 1.8fr 32px;
+  grid-template-columns: 36px 1.5fr 0.7fr 1.2fr 1.8fr 40px;
   align-items: center;
   gap: 12px;
 }
 
 .batch-card-grid {
   display: grid;
-  grid-template-columns: 32px 1.5fr 1fr 32px;
+  grid-template-columns: 36px 1.5fr 1fr 40px;
   align-items: center;
   gap: 12px;
 }
@@ -575,7 +602,9 @@ input, textarea {
   align-items: center;
   justify-content: center;
   padding: 6px;
-  border-radius: 6px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 8px;
   background-color: rgba(255, 255, 255, 0.05);
   color: var(--text-muted);
   border: 1.2px solid var(--glass-border);
@@ -1354,6 +1383,48 @@ input, textarea {
   }
   .sort-text-desktop {
     display: flex !important;
+  }
+}
+
+/* Mobile tap-target & polish refinements */
+@media (max-width: 768px) {
+  /* Comfortable header buttons */
+  .header-action-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+  }
+
+  /* Roomier telemetry sub-bar */
+  .mobile-telemetry-bar {
+    padding: 9px 16px;
+    gap: 7px;
+  }
+
+  /* Larger icon-only action buttons in list rows */
+  .user-card-kick-btn,
+  .user-col-action .info-btn {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 10px;
+  }
+
+  /* Bigger modal action buttons for touch */
+  .modal-action-btn.kick,
+  .modal-action-btn.primary {
+    padding: 11px 16px;
+    font-size: 13px;
+    min-height: 44px;
+  }
+
+  /* Icon-only sort trigger keeps a full tap target */
+  .sort-trigger-btn {
+    min-height: 40px;
+  }
+
+  /* Device tab switcher easier to tap */
+  .device-tab-btn {
+    min-height: 42px;
   }
 }
 
