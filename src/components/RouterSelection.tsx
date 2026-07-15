@@ -367,7 +367,7 @@ export default function RouterSelection({
   };
 
   return (
-    <div className="app-container" style={{ padding: '24px 20px', maxWidth: '1000px', margin: '0 auto', width: '100%' }}>
+    <div className="app-container" style={{ padding: '24px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
       {/* List View */}
       {currentView === 'list' && (
         <>
@@ -401,7 +401,7 @@ export default function RouterSelection({
                   </span>
                   
                   <span className="sort-text-desktop" style={{ display: 'flex', alignItems: 'center', padding: '0 28px 0 12px', fontSize: '12.5px', fontWeight: '700', gap: '4px', position: 'relative', width: '100%', height: '100%' }}>
-                    Sort: {sortBy === 'status' ? 'Status' : sortBy === 'name' ? 'Name' : 'Users'}
+                    {t('dashboard.sort')}: {sortBy === 'status' ? t('dashboard.sortByStatus') : sortBy === 'name' ? t('dashboard.sortByName') : t('dashboard.sortByUsers')}
                     <span style={{ position: 'absolute', right: '10px', top: '10px' }}>
                       <ChevronRight size={14} color="var(--text-muted)" style={{ transform: isSortDropdownOpen ? 'rotate(270deg)' : 'rotate(90deg)', transition: 'transform 0.2s' }} />
                     </span>
@@ -417,7 +417,7 @@ export default function RouterSelection({
                         setIsSortDropdownOpen(false);
                       }}
                     >
-                      Status
+                      {t('dashboard.sortByStatus')}
                     </button>
                     <button 
                       className={`custom-dropdown-item ${sortBy === 'name' ? 'active' : ''}`}
@@ -426,7 +426,7 @@ export default function RouterSelection({
                         setIsSortDropdownOpen(false);
                       }}
                     >
-                      Name
+                      {t('dashboard.sortByName')}
                     </button>
                     <button 
                       className={`custom-dropdown-item ${sortBy === 'users' ? 'active' : ''}`}
@@ -435,7 +435,7 @@ export default function RouterSelection({
                         setIsSortDropdownOpen(false);
                       }}
                     >
-                      Users
+                      {t('dashboard.sortByUsers')}
                     </button>
                   </div>
                 )}
@@ -717,8 +717,9 @@ export default function RouterSelection({
                             {activeDropdownId === router.id && (
                               <div style={{
                                 position: 'absolute',
-                                top: '24px',
-                                right: 0,
+                                top: 0,
+                                right: isRtl ? 'auto' : '24px',
+                                left: isRtl ? '24px' : 'auto',
                                 backgroundColor: 'var(--card-bg)',
                                 borderRadius: '8px',
                                 border: '1px solid var(--glass-border)',
@@ -744,12 +745,14 @@ export default function RouterSelection({
                                     borderLeft: 'none',
                                     borderRight: 'none',
                                     borderTop: 'none',
-                                    textAlign: 'left',
-                                    width: '100%'
+                                    textAlign: isRtl ? 'right' : 'left',
+                                    width: '100%',
+                                    flexDirection: isRtl ? 'row-reverse' : 'row',
+                                    justifyContent: 'flex-start'
                                   }}
                                 >
                                   <Settings size={13} color="var(--foreground)" />
-                                  <span>Settings</span>
+                                  <span>{t('sidebar.settings')}</span>
                                 </button>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setActiveDropdownId(null); handleDeleteRouter(router.id!, e); }}
@@ -764,12 +767,14 @@ export default function RouterSelection({
                                     cursor: 'pointer',
                                     background: 'none',
                                     border: 'none',
-                                    textAlign: 'left',
-                                    width: '100%'
+                                    textAlign: isRtl ? 'right' : 'left',
+                                    width: '100%',
+                                    flexDirection: isRtl ? 'row-reverse' : 'row',
+                                    justifyContent: 'flex-start'
                                   }}
                                 >
                                   <Trash2 size={13} color="#ef4444" />
-                                  <span>Delete</span>
+                                  <span>{t('common.delete')}</span>
                                 </button>
                               </div>
                             )}
@@ -789,49 +794,27 @@ export default function RouterSelection({
                         transition: 'opacity 0.2s ease'
                       }}>
                         {/* Active Users */}
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '3px',
-                          fontSize: '9px',
-                          color: 'var(--text-muted)'
-                        }}>
+                        <div className="telemetry-grid-cell">
                           <Users size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                           <span style={{ whiteSpace: 'nowrap' }}>
                             <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
                               {isOnline && wsStatus ? (wsStatus.activeUsers || 0) : '—'}
-                            </strong> {isOnline ? 'online' : 'users'}
+                            </strong> {isOnline ? (isRtl ? 'نشط' : 'online') : (isRtl ? 'مستخدم' : 'users')}
                           </span>
                         </div>
 
                         {/* CPU Load */}
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '3px',
-                          fontSize: '9px',
-                          color: 'var(--text-muted)'
-                        }}>
+                        <div className="telemetry-grid-cell">
                           <Activity size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                           <span style={{ whiteSpace: 'nowrap' }}>
                             <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
                               {isOnline && wsStatus && wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : '—'}
-                            </strong> CPU
+                            </strong> {t('header.cpu')}
                           </span>
                         </div>
 
                         {/* RAM Usage */}
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '3px',
-                          fontSize: '9px',
-                          color: 'var(--text-muted)',
-                          minWidth: 0
-                        }}>
+                        <div className="telemetry-grid-cell" style={{ minWidth: 0 }}>
                           <Cpu size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
@@ -840,23 +823,15 @@ export default function RouterSelection({
                               ) : (
                                 '—'
                               )}
-                            </strong>
+                            </strong> {t('header.ram')}
                           </span>
                         </div>
 
                         {/* Uptime */}
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          gap: '3px',
-                          fontSize: '9px',
-                          color: 'var(--text-muted)',
-                          minWidth: 0
-                        }}>
+                        <div className="telemetry-grid-cell" style={{ minWidth: 0 }}>
                           <Clock size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: isOnline ? 'var(--foreground)' : 'var(--text-muted)' }}>
-                            {isOnline && wsStatus ? formatUptimeAPI(wsStatus.uptime) : 'offline'}
+                            {isOnline && wsStatus ? formatUptimeAPI(wsStatus.uptime) : (isRtl ? 'غير نشط' : 'offline')}
                           </span>
                         </div>
                       </div>

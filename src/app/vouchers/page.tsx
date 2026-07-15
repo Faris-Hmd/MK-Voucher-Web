@@ -111,6 +111,14 @@ export default function VouchersPage() {
   const selectedProfileObj = profiles.find(p => p.name === selectedProfile);
   const selectedLimit = selectedProfileObj ? getProfileLimit(selectedProfileObj) : null;
 
+  if (isLoading && profiles.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message={t('vouchers.loadingProfiles')} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {(isLoading || isValidating) && <LoadingSpinner overlay message={t('vouchers.loadingProfiles')} />}

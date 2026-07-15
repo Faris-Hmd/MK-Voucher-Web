@@ -9,6 +9,7 @@ import {
   XCircle, Download, ArrowRight, ClipboardList
 } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import { useLanguage } from '@/context/LanguageContext';
 
 // ==========================================
 // 1. PRESENTER
@@ -86,8 +87,17 @@ function RecordsView({ presenter }: RecordsViewProps) {
     onRefresh
   } = presenter;
 
+  const { t, isRtl } = useLanguage();
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
+
+  if (isLoading && records.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message={isRtl ? 'جاري تحميل سجل العمليات...' : 'Loading audit records...'} />
+      </div>
+    );
+  }
 
   const toggleExpand = (id: string) => {
     setExpandedIds(prev => ({ ...prev, [id]: !prev[id] }));

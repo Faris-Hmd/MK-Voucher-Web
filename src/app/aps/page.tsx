@@ -316,6 +316,14 @@ export default function AccessPointsPage() {
     (item.ip || item.ipAddress || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  if (isLoading && bindings.length === 0 && allBindings.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message={t('aps.loadingDevices')} />
+      </div>
+    );
+  }
+
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {(isLoading || isValidating || actionLoading) && <LoadingSpinner overlay message={t('aps.loadingDevices')} />}

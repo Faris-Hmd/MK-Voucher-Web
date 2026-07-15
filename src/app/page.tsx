@@ -92,7 +92,7 @@ export default function Home() {
   const temp = getTemperature();
 
   return (
-    <div style={{ padding: '16px', maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {(isLoading || isStatusValidating) && <LoadingSpinner overlay message={t('header.checkingState')} />}
 
       {/* Header section */}

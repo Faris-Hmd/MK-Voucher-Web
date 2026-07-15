@@ -140,7 +140,8 @@ export default function Sidebar({
         zIndex: 90
       }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%' }}>
+      {/* Fixed Header Section */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', flexShrink: 0 }}>
         {/* Branding Header */}
         <div 
           onClick={() => {
@@ -238,7 +239,24 @@ export default function Sidebar({
             )}
           </button>
         )}
+      </div>
 
+      {/* Scrollable Navigation List */}
+      <div 
+        className="custom-scroll"
+        style={{ 
+          flex: 1, 
+          overflowY: 'auto', 
+          display: 'flex', 
+          flexDirection: 'column', 
+          gap: '4px', 
+          width: '100%',
+          boxSizing: 'border-box',
+          paddingRight: collapsed ? '0' : '4px',
+          scrollbarWidth: 'none',
+          msOverflowStyle: 'none'
+        }}
+      >
         {/* SECTION 1: GLOBAL SETTINGS */}
         {!collapsed && (
           <div style={{ padding: '4px 10px 4px', fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
@@ -362,7 +380,7 @@ export default function Sidebar({
         )}
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: 'auto', paddingTop: '10px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', marginTop: 'auto', paddingTop: '10px', flexShrink: 0 }}>
         {/* Switch Router Button (Only visible when a router is connected) */}
         {isRouterConnected && (
           <button
@@ -375,15 +393,15 @@ export default function Sidebar({
               display: 'flex',
               alignItems: 'center',
               justifyContent: collapsed ? 'center' : 'flex-start',
-              gap: collapsed ? '0' : '12px',
-              padding: collapsed ? '7px 10px' : '10px 16px',
+              gap: collapsed ? '0' : '10px',
+              padding: collapsed ? '7px 10px' : '6px 12px',
               borderRadius: '10px',
               color: 'var(--text-muted)',
               backgroundColor: collapsed ? 'transparent' : 'rgba(var(--primary-rgb), 0.05)',
               border: collapsed ? 'none' : '1px solid var(--glass-border)',
               transition: 'all 0.2s ease',
               fontWeight: '500',
-              fontSize: '13.5px',
+              fontSize: '12.5px',
               width: '100%',
               cursor: 'pointer',
               boxSizing: 'border-box',
@@ -399,7 +417,7 @@ export default function Sidebar({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: collapsed ? '20px' : 'auto' }}>
-              <ArrowRightLeft size={18} color="var(--primary)" />
+              <ArrowRightLeft size={16} color="var(--primary)" />
             </div>
             {!collapsed && (
               <span>{t('sidebar.switchRouter')}</span>
@@ -407,71 +425,25 @@ export default function Sidebar({
           </button>
         )}
 
-        {/* Theme Toggle Button */}
-        <button
-          onClick={toggleTheme}
-          title={collapsed ? (theme === 'dark' ? t('sidebar.lightMode') : t('sidebar.darkMode')) : undefined}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            gap: collapsed ? '0' : '12px',
-            padding: collapsed ? '7px 10px' : '10px 16px',
-            borderRadius: '10px',
-            color: 'var(--text-muted)',
-            backgroundColor: collapsed ? 'transparent' : 'rgba(var(--primary-rgb), 0.05)',
-            border: collapsed ? 'none' : '1px solid var(--glass-border)',
-            transition: 'all 0.2s ease',
-            fontWeight: '500',
-            fontSize: '13.5px',
-            width: '100%',
-            cursor: 'pointer',
-            boxSizing: 'border-box',
-            textAlign: 'left'
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--secondary)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = collapsed ? 'transparent' : 'rgba(var(--primary-rgb), 0.05)';
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: collapsed ? '20px' : 'auto' }}>
-            {theme === 'dark' ? <Sun size={18} color="var(--primary)" /> : <Moon size={18} color="var(--primary)" />}
-          </div>
-          {!collapsed && (
-            <span>{theme === 'dark' ? t('sidebar.lightMode') : t('sidebar.darkMode')}</span>
-          )}
-        </button>
-
-        {/* Profile Info Section */}
-        {user && (
-          <div style={{ 
-            marginTop: collapsed ? '4px' : '6px', 
-            paddingTop: collapsed ? '4px' : '12px', 
-            borderTop: '1px solid var(--glass-border)',
-            display: 'flex', 
-            flexDirection: 'column', 
-            gap: '12px',
-            boxSizing: 'border-box',
-            width: '100%'
-          }}>
-            <div 
-              onClick={() => {
-                if (onProfileClick) onProfileClick();
-                if (isMobile && onClose) onClose();
-              }}
-              title={t('sidebar.accountDetails')}
-              style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                justifyContent: collapsed ? 'center' : 'flex-start',
-                gap: collapsed ? '0' : '10px',
-                padding: collapsed ? '6px 0' : '6px 10px',
-                borderRadius: '8px',
+        {collapsed ? (
+          <>
+            {/* Theme Toggle Button (Collapsed) */}
+            <button
+              onClick={toggleTheme}
+              title={theme === 'dark' ? t('sidebar.lightMode') : t('sidebar.darkMode')}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '7px 10px',
+                borderRadius: '10px',
+                color: 'var(--text-muted)',
+                backgroundColor: 'transparent',
+                border: 'none',
+                transition: 'all 0.2s ease',
+                width: '100%',
                 cursor: 'pointer',
-                boxSizing: 'border-box',
-                transition: 'background-color 0.2s',
+                boxSizing: 'border-box'
               }}
               onMouseEnter={(e) => {
                 e.currentTarget.style.backgroundColor = 'var(--secondary)';
@@ -480,134 +452,277 @@ export default function Sidebar({
                 e.currentTarget.style.backgroundColor = 'transparent';
               }}
             >
-              <div style={{
-                width: collapsed ? '24px' : '40px',
-                height: collapsed ? '24px' : '40px',
-                borderRadius: '50%',
-                overflow: 'hidden',
-                border: '2px solid var(--primary)',
-                backgroundColor: 'var(--card-bg)',
-                flexShrink: 0,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'width 0.25s, height 0.25s'
-              }}>
-                {user.photoURL ? (
-                  <img 
-                    src={user.photoURL} 
-                    alt="Profile" 
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: collapsed ? '10px' : '16px', fontWeight: 'bold' }}>
-                    {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
-                  </div>
-                )}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, width: '20px' }}>
+                {theme === 'dark' ? <Sun size={18} color="var(--primary)" /> : <Moon size={18} color="var(--primary)" />}
               </div>
-              {!collapsed && (
-                <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                  <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.displayName || 'Network Admin'}
-                  </span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {user.email}
-                  </span>
+            </button>
+
+            {/* Profile Info Section (Collapsed) */}
+            {user && (
+              <div style={{ 
+                marginTop: '4px', 
+                paddingTop: '4px', 
+                borderTop: '1px solid var(--glass-border)',
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: '8px',
+                alignItems: 'center',
+                width: '100%'
+              }}>
+                <div 
+                  onClick={() => {
+                    if (onProfileClick) onProfileClick();
+                    if (isMobile && onClose) onClose();
+                  }}
+                  title={t('sidebar.accountDetails')}
+                  style={{ 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'center',
+                    padding: '4px 0',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    boxSizing: 'border-box',
+                    transition: 'background-color 0.2s',
+                    width: '100%'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--secondary)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <div style={{
+                    width: '24px',
+                    height: '24px',
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    border: '2px solid var(--primary)',
+                    backgroundColor: 'var(--card-bg)',
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    {user.photoURL ? (
+                      <img 
+                        src={user.photoURL} 
+                        alt="Profile" 
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>
+                        {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                      </div>
+                    )}
+                  </div>
                 </div>
+
+                <button
+                  onClick={() => {
+                    if (onSignOutRequest) {
+                      onSignOutRequest();
+                    } else if (confirm(t('account.signOutConfirmDesc'))) {
+                      signOut(auth);
+                      onClose?.();
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    borderRadius: '8px',
+                    padding: '6px',
+                    color: '#ef4444',
+                    cursor: 'pointer',
+                    width: '100%',
+                    transition: 'background-color 0.2s'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  title={t('sidebar.signOut')}
+                >
+                  <LogOut size={16} />
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            {/* Profile Info Section (Expanded) */}
+            {user && (
+              <div style={{ 
+                marginTop: '2px', 
+                paddingTop: '6px', 
+                borderTop: '1px solid var(--glass-border)',
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: '8px',
+                boxSizing: 'border-box',
+                width: '100%'
+              }}>
+                <div 
+                  onClick={() => {
+                    if (onProfileClick) onProfileClick();
+                    if (isMobile && onClose) onClose();
+                  }}
+                  title={t('sidebar.accountDetails')}
+                  style={{ 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'flex-start',
+                    gap: '10px',
+                    padding: '4px 8px',
+                    borderRadius: '8px',
+                    cursor: 'pointer',
+                    boxSizing: 'border-box',
+                    transition: 'background-color 0.2s',
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.backgroundColor = 'var(--secondary)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.backgroundColor = 'transparent';
+                  }}
+                >
+                  <div style={{
+                    width: '32px',
+                    height: '32px',
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    border: '2px solid var(--primary)',
+                    backgroundColor: 'var(--card-bg)',
+                    flexShrink: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    {user.photoURL ? (
+                      <img 
+                        src={user.photoURL} 
+                        alt="Profile" 
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '13px', fontWeight: 'bold' }}>
+                        {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {user.displayName || 'Network Admin'}
+                    </span>
+                    <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {user.email}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Compact Controls Row (Expanded) */}
+            <div style={{ display: 'flex', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
+              {/* Theme Toggle Button */}
+              <button
+                onClick={toggleTheme}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  padding: '6px 8px',
+                  borderRadius: '8px',
+                  color: 'var(--text-muted)',
+                  backgroundColor: 'rgba(var(--primary-rgb), 0.05)',
+                  border: '1px solid var(--glass-border)',
+                  transition: 'all 0.2s ease',
+                  fontWeight: '600',
+                  fontSize: '11.5px',
+                  cursor: 'pointer',
+                  boxSizing: 'border-box',
+                  whiteSpace: 'nowrap'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = 'var(--secondary)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = 'rgba(var(--primary-rgb), 0.05)';
+                }}
+              >
+                {theme === 'dark' ? <Sun size={14} color="var(--primary)" /> : <Moon size={14} color="var(--primary)" />}
+                <span>{theme === 'dark' ? t('sidebar.light') || 'Light' : t('sidebar.dark') || 'Dark'}</span>
+              </button>
+
+              {/* Log Out Button */}
+              {user && (
+                <button
+                  onClick={() => {
+                    if (onSignOutRequest) {
+                      onSignOutRequest();
+                    } else if (confirm(t('account.signOutConfirmDesc'))) {
+                      signOut(auth);
+                      onClose?.();
+                    }
+                  }}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                    border: '1px solid rgba(239, 68, 68, 0.2)',
+                    borderRadius: '8px',
+                    padding: '6px 8px',
+                    color: '#ef4444',
+                    fontSize: '11.5px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease',
+                    boxSizing: 'border-box',
+                    whiteSpace: 'nowrap'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.08)'}
+                >
+                  <LogOut size={14} />
+                  <span>{t('sidebar.signOutShort') || 'Sign Out'}</span>
+                </button>
               )}
             </div>
 
-            {collapsed ? (
-              <button
-                onClick={() => {
-                  if (onSignOutRequest) {
-                    onSignOutRequest();
-                  } else if (confirm(t('account.signOutConfirmDesc'))) {
-                    signOut(auth);
-                    onClose?.();
-                  }
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'transparent',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '6px',
-                  color: '#ef4444',
-                  cursor: 'pointer',
-                  width: '100%',
-                  transition: 'background-color 0.2s'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                title={t('sidebar.signOut')}
-              >
-                <LogOut size={16} />
-              </button>
-            ) : (
-              <button
-                onClick={() => {
-                  if (onSignOutRequest) {
-                    onSignOutRequest();
-                  } else if (confirm(t('account.signOutConfirmDesc'))) {
-                    signOut(auth);
-                    onClose?.();
-                  }
-                }}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px',
-                  backgroundColor: 'rgba(239, 68, 68, 0.08)',
-                  border: '1px solid rgba(239, 68, 68, 0.2)',
-                  borderRadius: '8px',
-                  padding: '8px 12px',
-                  color: '#ef4444',
-                  fontSize: '12.5px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  width: '100%',
-                  transition: 'background-color 0.2s'
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)'}
-                onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.08)'}
-              >
-                <LogOut size={14} />
-                <span>{t('sidebar.signOut')}</span>
-              </button>
-            )}
-
             {/* Copyright / Credits */}
-            {!collapsed && (
-              <div style={{
-                textAlign: 'center',
-                fontSize: '10px',
-                color: 'var(--text-muted)',
-                marginTop: '4px',
-                paddingTop: '8px',
-                borderTop: '1px solid var(--glass-border)',
-                lineHeight: '1.4'
-              }}>
-                <div>{t('sidebar.copyright', { year: new Date().getFullYear() })}</div>
-                <a 
-                  href="mailto:farishmd93@gmail.com" 
-                  style={{ 
-                    color: 'var(--primary)', 
-                    textDecoration: 'none',
-                    fontWeight: '600'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.textDecoration = 'underline'}
-                  onMouseLeave={(e) => e.currentTarget.style.textDecoration = 'none'}
-                >
-                  farishmd93@gmail.com
-                </a>
-              </div>
-            )}
-          </div>
+            <div style={{
+              textAlign: 'center',
+              fontSize: '9.5px',
+              color: 'var(--text-muted)',
+              marginTop: '2px',
+              paddingTop: '6px',
+              borderTop: '1px solid var(--glass-border)',
+              lineHeight: '1.3'
+            }}>
+              <div>{t('sidebar.copyright', { year: new Date().getFullYear() })}</div>
+              <a 
+                href="mailto:farishmd93@gmail.com" 
+                style={{ 
+                  color: 'var(--primary)', 
+                  textDecoration: 'none',
+                  fontWeight: '600'
+                }}
+                onMouseEnter={(e) => e.currentTarget.style.textDecoration = 'underline'}
+                onMouseLeave={(e) => e.currentTarget.style.textDecoration = 'none'}
+              >
+                farishmd93@gmail.com
+              </a>
+            </div>
+          </>
         )}
       </div>
     </SidebarContainer>

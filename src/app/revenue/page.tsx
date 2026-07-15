@@ -344,9 +344,7 @@ export default function RevenuePage() {
             let shortLabel = p.data.date;
             if (dateParts.length === 3) {
               const [y, m, d] = dateParts.map(Number);
-              const date = new Date(y, m - 1, d);
-              const dayName = date.toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', { weekday: 'short' });
-              shortLabel = `${dayName} ${dateParts[1]}/${dateParts[2]}`;
+              shortLabel = `${d}/${m}`;
             }
 
             return (
@@ -381,7 +379,7 @@ export default function RevenuePage() {
                     x={p.x}
                     y={height - paddingBottom + 14}
                     textAnchor="middle"
-                    fontSize="8.5px"
+                    fontSize="7.5px"
                     fill="var(--text-muted)"
                   >
                     {shortLabel}
@@ -465,6 +463,14 @@ export default function RevenuePage() {
       </div>
     );
   };
+
+  if (isLoading && !stats) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message={isRtl ? 'جاري حساب إحصائيات الإيرادات...' : 'Calculating revenue analytics...'} />
+      </div>
+    );
+  }
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '32px' }}>
@@ -643,70 +649,65 @@ export default function RevenuePage() {
 
           </div>
 
-          {/* Charts Row: Side-by-side on large screens, stacked on small screens */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '16px' }}>
-            
-            {/* Section 1: Revenue Trends (Weekly/Monthly) */}
-            <div className="glass-card" style={{ padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-                  {isRtl ? 'اتجاهات الإيرادات' : 'Income Trends'}
-                </h3>
-                
-                {/* Tab Selector */}
-                <div style={{ 
-                  display: 'flex', 
-                  backgroundColor: 'rgba(var(--primary-rgb), 0.05)', 
-                  border: '1px solid var(--glass-border)',
-                  borderRadius: '8px', 
-                  padding: '2px' 
-                }}>
-                  <button
-                    onClick={() => setGroupPeriod('week')}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontSize: '11px',
-                      fontWeight: '600',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: groupPeriod === 'week' ? 'var(--primary)' : 'transparent',
-                      color: groupPeriod === 'week' ? '#fff' : 'var(--text-muted)',
-                      transition: 'all 0.2s ease'
-                    }}
-                  >
-                    {isRtl ? 'أسبوعي' : 'Weekly'}
-                  </button>
-                  <button
-                    onClick={() => setGroupPeriod('month')}
-                    style={{
-                      padding: '4px 10px',
-                      borderRadius: '6px',
-                      fontSize: '11px',
-                      fontWeight: '600',
-                      border: 'none',
-                      cursor: 'pointer',
-                      backgroundColor: groupPeriod === 'month' ? 'var(--primary)' : 'transparent',
-                      color: groupPeriod === 'month' ? '#fff' : 'var(--text-muted)',
-                      transition: 'all 0.2s ease'
-                    }}
-                  >
-                    {isRtl ? 'شهري' : 'Monthly'}
-                  </button>
-                </div>
-              </div>
+          {/* Section 2: Daily Revenue Trend (Last 30 Days) */}
+          <div className="glass-card" style={{ padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>
+              {isRtl ? 'الأداء اليومي' : 'Daily Performance'} <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'none', fontWeight: 'normal' }}>{isRtl ? '(آخر ٣٠ يوماً)' : '(Last 30 days)'}</span>
+            </h3>
+            {renderDailyAreaChart()}
+          </div>
 
-              {renderTrendBarChart()}
-            </div>
-
-            {/* Section 2: Daily Revenue Trend (Last 30 Days) */}
-            <div className="glass-card" style={{ padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>
-                {isRtl ? 'الأداء اليومي' : 'Daily Performance'} <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'none', fontWeight: 'normal' }}>{isRtl ? '(آخر ٣٠ يوماً)' : '(Last 30 days)'}</span>
+          {/* Section 1: Revenue Trends (Weekly/Monthly) */}
+          <div className="glass-card" style={{ padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+              <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
+                {isRtl ? 'اتجاهات الإيرادات' : 'Income Trends'}
               </h3>
-              {renderDailyAreaChart()}
+              
+              {/* Tab Selector */}
+              <div style={{ 
+                display: 'flex', 
+                backgroundColor: 'rgba(var(--primary-rgb), 0.05)', 
+                border: '1px solid var(--glass-border)',
+                borderRadius: '8px', 
+                padding: '2px' 
+              }}>
+                <button
+                  onClick={() => setGroupPeriod('week')}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    border: 'none',
+                    cursor: 'pointer',
+                    backgroundColor: groupPeriod === 'week' ? 'var(--primary)' : 'transparent',
+                    color: groupPeriod === 'week' ? '#fff' : 'var(--text-muted)',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  {isRtl ? 'أسبوعي' : 'Weekly'}
+                </button>
+                <button
+                  onClick={() => setGroupPeriod('month')}
+                  style={{
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    fontSize: '11px',
+                    fontWeight: '600',
+                    border: 'none',
+                    cursor: 'pointer',
+                    backgroundColor: groupPeriod === 'month' ? 'var(--primary)' : 'transparent',
+                    color: groupPeriod === 'month' ? '#fff' : 'var(--text-muted)',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  {isRtl ? 'شهري' : 'Monthly'}
+                </button>
+              </div>
             </div>
 
+            {renderTrendBarChart()}
           </div>
 
           {/* Section 3: Profile Comparison (Income Split) */}

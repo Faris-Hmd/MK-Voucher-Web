@@ -29,8 +29,10 @@ import {
 } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function UsersPage() {
+  const { t, isRtl } = useLanguage();
   const { showAlert, showConfirm } = useModal();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedClient, setSelectedClient] = useState<any | null>(null);
@@ -193,15 +195,15 @@ export default function UsersPage() {
   const handleKick = async (client: any) => {
     if (!client.rawSession || !client.rawSession['.id']) return;
     showConfirm(
-      'Disconnect User',
-      `Are you sure you want to disconnect ${client.name || 'this user'}?`,
+      t('users.disconnectTitle'),
+      t('users.disconnectConfirm').replace('{name}', client.name || (isRtl ? 'هذا المستخدم' : 'this user')),
       async () => {
         try {
           await removeActiveSessionAPI(client.rawSession['.id']);
           mutate();
-          showAlert('Disconnected', 'User disconnected successfully.', 'success');
+          showAlert(t('users.disconnected'), t('users.disconnectedMsg'), 'success');
         } catch (error: any) { 
-          showAlert('Disconnect Failed', error.message, 'error'); 
+          showAlert(t('users.disconnectFailed'), error.message, 'error'); 
         }
       }
     );
@@ -238,15 +240,15 @@ export default function UsersPage() {
     const comment = `AP: ${detectedModel}`;
 
     showConfirm(
-      'Set as Access Point',
-      `Are you sure you want to set ${client.name || 'this device'} as an AP? This will add it to the bypassed IP bindings list.`,
+      t('users.setApTitle'),
+      t('users.setApConfirm').replace('{name}', client.name || (isRtl ? 'هذا الجهاز' : 'this device')),
       async () => {
         try {
           await addIpBindingAPI(client.mac, client.ip === 'N/A' ? '' : client.ip, comment, 'bypassed');
-          showAlert('Success', 'Device added to IP bindings as bypassed AP.', 'success');
+          showAlert(t('users.success'), t('users.setApSuccess'), 'success');
           mutate();
         } catch (error: any) {
-          showAlert('Failed to Set AP', error.message || 'Could not save IP binding.', 'error');
+          showAlert(t('users.setApFailed'), error.message || (isRtl ? 'تعذر حفظ الربط.' : 'Could not save IP binding.'), 'error');
         }
       }
     );
@@ -255,15 +257,15 @@ export default function UsersPage() {
   const handleRemoveAP = async (client: any) => {
     if (!client.bindingId) return;
     showConfirm(
-      'Remove AP Bypass',
-      `Are you sure you want to remove the bypass binding for ${client.name || 'this device'}?`,
+      t('users.removeApTitle'),
+      t('users.removeApConfirm').replace('{name}', client.name || (isRtl ? 'هذا الجهاز' : 'this device')),
       async () => {
         try {
           await removeIpBindingAPI(client.bindingId);
-          showAlert('Success', 'Bypass binding removed successfully.', 'success');
+          showAlert(t('users.success'), t('users.removeApSuccess'), 'success');
           mutate();
         } catch (error: any) {
-          showAlert('Failed to Remove', error.message || 'Could not remove binding.', 'error');
+          showAlert(t('users.removeApFailed'), error.message || (isRtl ? 'تعذرت إزالة الربط.' : 'Could not remove binding.'), 'error');
         }
       }
     );
@@ -305,7 +307,7 @@ export default function UsersPage() {
               color: '#a855f7',
               whiteSpace: 'nowrap'
             }}>
-              [Wifi] AP
+              {isRtl ? '[واي فاي] AP' : '[Wifi] AP'}
             </span>
             {!item.hasBypassBinding && (
               <span style={{
@@ -318,12 +320,12 @@ export default function UsersPage() {
                 whiteSpace: 'nowrap',
                 textAlign: 'center'
               }}>
-                Unbound
+                {t('users.unboundBadge')}
               </span>
             )}
           </div>
         ) : (!item.isOnline ? (
-          <span className="badge-offline">Inactive</span>
+          <span className="badge-offline">{t('users.inactiveBadge')}</span>
         ) : null)}
       </div>
   
@@ -347,7 +349,7 @@ export default function UsersPage() {
                 {item.timeLeft}
               </span>
             ) : (
-              <span className="badge-unlimited">Unlimited</span>
+              <span className="badge-unlimited">{t('users.unlimitedBadge')}</span>
             )}
             {item.usage && (
               <span className="badge-traffic">{item.usage}</span>
@@ -363,7 +365,7 @@ export default function UsersPage() {
             e.stopPropagation();
             setSelectedClient(item);
           }}
-          title="View Client Details"
+          title={t('users.viewDetails')}
           className="info-btn"
         >
           <Info size={15} />
@@ -379,15 +381,15 @@ export default function UsersPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading network users..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message={t('users.loadingNetworkUsers')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
-          Connected Users
+          {t('users.headerTitle')}
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--foreground)' }}>
-            <span style={{ color: '#22c55e' }}>{onlineCount} online</span>
-            <span style={{ color: 'var(--text-muted)' }}> / {data.length} total</span>
+            <span style={{ color: '#22c55e' }}>{onlineCount} {t('users.online')}</span>
+            <span style={{ color: 'var(--text-muted)' }}> / {data.length} {t('users.total')}</span>
           </span>
           <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px' }}>
             {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
@@ -397,12 +399,12 @@ export default function UsersPage() {
 
       {data.length > 0 && (
         <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '10px', borderWidth: '1.2px', borderStyle: 'solid', borderColor: 'var(--glass-border)', padding: '0 10px', height: '38px', marginBottom: '16px' }}>
-          <Search size={16} color="var(--text-muted)" style={{ marginRight: '6px' }} />
+          <Search size={16} color="var(--text-muted)" style={{ marginInlineEnd: '6px' }} />
           <input 
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, IP, or profile..."
-            style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none' }}
+            placeholder={t('users.searchByNameIpProfile')}
+            style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none', textAlign: isRtl ? 'right' : 'left' }}
           />
           {searchQuery.length > 0 && (
             <button onClick={() => setSearchQuery('')} style={{ display: 'flex' }}>
@@ -416,7 +418,7 @@ export default function UsersPage() {
         <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
           <Users size={44} color="var(--text-muted)" />
           <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
-            {searchQuery ? 'No matching clients found' : 'No clients found'}
+            {searchQuery ? t('users.noMatchingClients') : t('users.noClientsFound')}
           </p>
         </div>
       ) : (
@@ -427,7 +429,7 @@ export default function UsersPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#22c55e' }} />
                 <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Online Users ({onlineUsers.length})
+                  {t('users.sectionOnline')} ({onlineUsers.length})
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -442,7 +444,7 @@ export default function UsersPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#eab308' }} />
                 <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Waiting (Not Authenticated) ({waitingUsers.length})
+                  {t('users.sectionWaiting')} ({waitingUsers.length})
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -457,7 +459,7 @@ export default function UsersPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#c084fc' }} />
                 <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Access Points ({apDevices.length})
+                  {t('users.sectionAPs')} ({apDevices.length})
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -472,7 +474,7 @@ export default function UsersPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '8px', paddingLeft: '4px' }}>
                 <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', opacity: 0.6 }} />
                 <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                  Offline Users ({offlineUsers.length})
+                  {t('users.sectionOffline')} ({offlineUsers.length})
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -488,25 +490,25 @@ export default function UsersPage() {
         <div className="modal-overlay" onClick={() => setSelectedClient(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Client Details</h3>
+              <h3 className="modal-title">{t('users.modalTitle')}</h3>
               <button className="modal-close-btn" onClick={() => setSelectedClient(null)}>×</button>
             </div>
             
             <div className="modal-body">
               <div className="detail-row">
-                <span className="detail-label">Device Name:</span>
+                <span className="detail-label">{t('users.deviceName')}</span>
                 <span className="detail-value font-semibold">{selectedClient.name}</span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">IP Address:</span>
+                <span className="detail-label">{t('users.ipAddress')}</span>
                 <span className="detail-value monospace">{selectedClient.ip}</span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">MAC Address:</span>
+                <span className="detail-label">{t('users.macAddress')}</span>
                 <span className="detail-value monospace">{selectedClient.mac}</span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">Network Profile:</span>
+                <span className="detail-label">{t('users.networkProfile')}</span>
                 <span className="detail-value">
                   <span className="badge-profile">
                     <Tag size={10} color="var(--text-muted)" />
@@ -517,12 +519,12 @@ export default function UsersPage() {
               
               {selectedClient.isAP && (
                 <div className="detail-row">
-                  <span className="detail-label">AP Status:</span>
+                  <span className="detail-label">{t('users.apStatus')}</span>
                   <span className="detail-value">
                     {selectedClient.hasBypassBinding ? (
-                      <span style={{ color: '#22c55e', fontWeight: '600' }}>Bypassed / Bound</span>
+                      <span style={{ color: '#22c55e', fontWeight: '600' }}>{t('users.bypassed')}</span>
                     ) : (
-                      <span style={{ color: '#eab308', fontWeight: '600' }}>Not Bypassed (Unbound)</span>
+                      <span style={{ color: '#eab308', fontWeight: '600' }}>{t('users.notBypassed')}</span>
                     )}
                   </span>
                 </div>
@@ -531,7 +533,7 @@ export default function UsersPage() {
               {selectedClient.isOnline && !selectedClient.isAP && (
                 <>
                   <div className="detail-row">
-                    <span className="detail-label">Voucher Code:</span>
+                    <span className="detail-label">{t('users.voucherCode')}</span>
                     <span className="detail-value">
                       {selectedClient.voucherCode ? (
                         <span className="badge-voucher">
@@ -539,13 +541,13 @@ export default function UsersPage() {
                           {selectedClient.voucherCode}
                         </span>
                       ) : (
-                        <span className="no-voucher">None</span>
+                        <span className="no-voucher">{t('users.none')}</span>
                       )}
                     </span>
                   </div>
                   <div className="detail-row">
                     <span className="detail-label">
-                      {selectedClient.timeLeft?.includes('GB') || selectedClient.timeLeft?.includes('MB') ? 'Remaining Data:' : 'Remaining Time:'}
+                      {selectedClient.timeLeft?.includes('GB') || selectedClient.timeLeft?.includes('MB') ? t('users.remainingData') : t('users.remainingTime')}
                     </span>
                     <span className="detail-value">
                       {selectedClient.timeLeft ? (
@@ -554,16 +556,16 @@ export default function UsersPage() {
                           {selectedClient.timeLeft}
                         </span>
                       ) : (
-                        <span className="badge-unlimited">Unlimited</span>
+                        <span className="badge-unlimited">{t('users.unlimitedBadge')}</span>
                       )}
                     </span>
                   </div>
                   <div className="detail-row">
-                    <span className="detail-label">Uptime:</span>
+                    <span className="detail-label">{t('users.uptime')}</span>
                     <span className="detail-value">{selectedClient.session || '—'}</span>
                   </div>
                   <div className="detail-row">
-                    <span className="detail-label">Used Traffic:</span>
+                    <span className="detail-label">{t('users.usedTraffic')}</span>
                     <span className="detail-value monospace">{selectedClient.usage}</span>
                   </div>
                 </>
@@ -580,7 +582,7 @@ export default function UsersPage() {
                   }}
                 >
                   <XCircle size={15} />
-                  Disconnect Client
+                  {t('users.disconnectClient')}
                 </button>
               )}
               {selectedClient.hasBypassBinding && selectedClient.bindingId ? (
@@ -593,7 +595,7 @@ export default function UsersPage() {
                   }}
                 >
                   <XCircle size={15} />
-                  Remove AP Bypass
+                  {t('users.removeApBypass')}
                 </button>
               ) : (
                 <button
@@ -604,7 +606,7 @@ export default function UsersPage() {
                   }}
                 >
                   <Wifi size={15} />
-                  {selectedClient.isAP ? 'Bypass AP' : 'Set as AP'}
+                  {selectedClient.isAP ? t('users.bypassAp') : t('users.setAsAp')}
                 </button>
               )}
             </div>

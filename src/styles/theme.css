@@ -1548,15 +1548,16 @@ input, textarea {
   
   /* Gateway header stacking on tablet/mobile screens */
   .gateway-header-container {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
     margin-bottom: 16px;
   }
   
   .gateway-actions-container {
-    width: 100%;
-    justify-content: flex-start;
+    width: auto;
+    justify-content: flex-end;
   }
 }
 
@@ -1661,6 +1662,28 @@ input, textarea {
     left: 6px !important;
   }
 }
+
+/* Telemetry cell styling on Router Selection screen */
+.telemetry-grid-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 480px) {
+  .telemetry-grid-cell {
+    font-size: 8px !important;
+    gap: 1.5px !important;
+  }
+  .telemetry-grid-cell svg {
+    width: 8.5px !important;
+    height: 8.5px !important;
+  }
+}
+
 
 
 

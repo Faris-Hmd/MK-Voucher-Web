@@ -148,6 +148,14 @@ export default function ProfilesPage() {
     setScriptModal(true);
   };
 
+  if (isLoading && profiles.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message={t('profiles.loadingProfiles')} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {(isLoading || isValidating) && <LoadingSpinner overlay message={t('profiles.loadingProfiles')} />}

@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { updateRouterProfileAPI, fetchSingleRouterStatusAPI, provisionHotspotFilesAPI, provisionHotspotServerAPI, provisionWifiSSIDAPI, provisionTimezoneAPI, fetchRouterProfilesAPI } from '@/api';
 import useSWR from 'swr';
+import { useLanguage } from '@/context/LanguageContext';
 import {
   Rocket, Moon, Sun, Server, Globe,
   Settings, Check, AlertTriangle, ShieldCheck, X,
@@ -47,6 +48,8 @@ const TIMEZONE_ORDER = [
 ];
 
 export default function SettingsPage() {
+  const { t, language } = useLanguage();
+  const isRtl = language === 'ar';
   const { data: routers = [], mutate: mutateRouters } = useSWR('router-profiles', fetchRouterProfilesAPI);
   const [activeRouterId, setActiveRouterId] = useState<string | null>(null);
   const [lastLoadedRouterId, setLastLoadedRouterId] = useState<string | null>(null);
@@ -179,25 +182,25 @@ export default function SettingsPage() {
   // Save all Connected Gateway Details to backend in a single call (with live sync)
   const handleSaveGatewayDetails = async () => {
     if (!activeRouter) {
-      showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
+      showAlert(t('settings.modal.noGatewayTitle'), t('settings.modal.noGatewayMsg'), 'warning');
       return;
     }
     if (!activeRouter.id) {
-      showAlert('Invalid Router', 'Could not identify active router ID.', 'error');
+      showAlert(t('settings.modal.invalidRouterTitle'), t('settings.modal.invalidRouterMsg'), 'error');
       return;
     }
     if (!deviceNameEdit.trim()) {
-      showAlert('Invalid Name', 'Device name cannot be empty.', 'warning');
+      showAlert(t('settings.modal.invalidNameTitle'), t('settings.modal.invalidNameMsg'), 'warning');
       return;
     }
     if (!wifiNameEdit.trim()) {
-      showAlert('Invalid SSID', 'Wi-Fi name cannot be empty.', 'warning');
+      showAlert(t('settings.modal.invalidSsidTitle'), t('settings.modal.invalidSsidMsg'), 'warning');
       return;
     }
 
     const parsedOwners = ownersEdit.map(e => e.trim()).filter(Boolean);
     if (parsedOwners.length === 0) {
-      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
+      showAlert(t('settings.modal.ownerRequiredTitle'), t('settings.modal.ownerRequiredMsg'), 'warning');
       return;
     }
 
@@ -225,12 +228,12 @@ export default function SettingsPage() {
             try {
               const wifiRes = await provisionWifiSSIDAPI(activeRouter.id, wifiNameEdit);
               if (wifiRes.success) {
-                provisionUpdates.push('Wi-Fi SSID updated on router.');
+                provisionUpdates.push(t('settings.modal.wifiSSIDSynced'));
               } else {
-                provisionErrors.push(`Wi-Fi SSID failed: ${wifiRes.message}`);
+                provisionErrors.push(t('settings.modal.wifiSSIDFailed').replace('{error}', wifiRes.message || ''));
               }
             } catch (e: any) {
-              provisionErrors.push(`Wi-Fi SSID failed: ${e.message}`);
+              provisionErrors.push(t('settings.modal.wifiSSIDFailed').replace('{error}', e.message || ''));
             }
           }
 
@@ -238,12 +241,12 @@ export default function SettingsPage() {
             try {
               const tzRes = await provisionTimezoneAPI(activeRouter.id, timezoneEdit);
               if (tzRes.success) {
-                provisionUpdates.push('Timezone updated on router.');
+                provisionUpdates.push(t('settings.modal.timezoneSynced'));
               } else {
-                provisionErrors.push(`Timezone failed: ${tzRes.message}`);
+                provisionErrors.push(t('settings.modal.timezoneFailed').replace('{error}', tzRes.message || ''));
               }
             } catch (e: any) {
-              provisionErrors.push(`Timezone failed: ${e.message}`);
+              provisionErrors.push(t('settings.modal.timezoneFailed').replace('{error}', e.message || ''));
             }
           }
         }
@@ -254,24 +257,24 @@ export default function SettingsPage() {
         };
         setLiveSettings(nextLive);
 
-        let finalMsg = 'Gateway profile updated successfully.';
+        let finalMsg = t('settings.modal.detailsSavedMsg');
         if (provisionUpdates.length > 0) {
           finalMsg += '\n' + provisionUpdates.join('\n');
         }
         if (provisionErrors.length > 0) {
-          finalMsg += '\nErrors applying to hardware:\n' + provisionErrors.join('\n');
+          finalMsg += '\n' + t('settings.modal.hardwareErrors') + '\n' + provisionErrors.join('\n');
           alertType = 'warning';
         }
 
-        showAlert('Details Saved', finalMsg, alertType);
+        showAlert(t('settings.modal.detailsSavedTitle'), finalMsg, alertType);
 
         mutateRouters();
       } else {
-        showAlert('Failed to Save', res.message || 'Server error', 'error');
+        showAlert(t('settings.modal.failedToSaveTitle'), res.message || 'Server error', 'error');
       }
     } catch (e: any) {
       console.error(e);
-      showAlert('Save Failed', e.message || 'Network communication failure', 'error');
+      showAlert(t('settings.modal.saveFailedTitle'), e.message || 'Network communication failure', 'error');
     } finally {
       setIsSavingGatewayDetails(false);
     }
@@ -279,22 +282,26 @@ export default function SettingsPage() {
 
   const handleUploadPortalFiles = async () => {
     if (!activeRouter) {
-      showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
+      showAlert(t('settings.modal.noGatewayTitle'), t('settings.modal.noGatewayMsg'), 'warning');
       return;
     }
     const activeRouterId = activeRouter.id;
     if (!activeRouterId) {
-      showAlert('Invalid Router', 'Could not identify active router ID.', 'error');
+      showAlert(t('settings.modal.invalidRouterTitle'), t('settings.modal.invalidRouterMsg'), 'error');
       return;
     }
     if (!routerOnline) {
-      showAlert('Router Offline', 'Cannot upload portal files while the router is offline.', 'warning');
+      showAlert(
+        t('dashboard.routerOffline'),
+        t('settings.modal.cannotUploadOffline'),
+        'warning'
+      );
       return;
     }
 
     showConfirm(
-      'Upload Portal Files',
-      'Are you sure you want to upload the captive portal files to the router? This will write/overwrite the brand files on the MikroTik disk.',
+      t('settings.modal.uploadPortalTitle'),
+      t('settings.modal.uploadPortalMsg'),
       async () => {
         setIsUploadingPortalFiles(true);
         try {
@@ -304,13 +311,13 @@ export default function SettingsPage() {
             supportPhone: supportPhoneEdit
           });
           if (res.success) {
-            showAlert('Files Uploaded', 'Captive portal landing files uploaded successfully to the router.', 'success');
+            showAlert(t('settings.modal.filesUploadedTitle'), t('settings.modal.filesUploadedMsg'), 'success');
           } else {
-            showAlert('Upload Failed', res.message || 'Failed to upload portal files.', 'error');
+            showAlert(t('settings.modal.uploadFailedTitle'), res.message || 'Failed to upload portal files.', 'error');
           }
         } catch (e: any) {
           console.error(e);
-          showAlert('Upload Error', e.message || 'Failed to upload portal files.', 'error');
+          showAlert(t('settings.modal.uploadErrorTitle'), e.message || 'Failed to upload portal files.', 'error');
         } finally {
           setIsUploadingPortalFiles(false);
         }
@@ -320,34 +327,38 @@ export default function SettingsPage() {
 
   const handleSetupHotspotServer = async () => {
     if (!activeRouter) {
-      showAlert('No Connected Gateway', 'Please connect to a gateway first.', 'warning');
+      showAlert(t('settings.modal.noGatewayTitle'), t('settings.modal.noGatewayMsg'), 'warning');
       return;
     }
     const activeRouterId = activeRouter.id;
     if (!activeRouterId) {
-      showAlert('Invalid Router', 'Could not identify active router ID.', 'error');
+      showAlert(t('settings.modal.invalidRouterTitle'), t('settings.modal.invalidRouterMsg'), 'error');
       return;
     }
     if (!routerOnline) {
-      showAlert('Router Offline', 'Cannot setup hotspot server while the router is offline.', 'warning');
+      showAlert(
+        t('dashboard.routerOffline'),
+        t('settings.modal.cannotSetupOffline'),
+        'warning'
+      );
       return;
     }
 
     showConfirm(
-      'Setup Hotspot Server',
-      'Are you sure you want to setup the Hotspot Captive Server on this router? This will configure the local hotspot profile and default settings on the device.',
+      t('settings.modal.setupHotspotTitle'),
+      t('settings.modal.setupHotspotMsg'),
       async () => {
         setIsProvisioningHotspotServer(true);
         try {
           const res = await provisionHotspotServerAPI(activeRouterId);
           if (res.success) {
-            showAlert('Hotspot Server Setup', 'Hotspot captive server provisioned successfully on the router.', 'success');
+            showAlert(t('settings.modal.hotspotSetupTitle'), t('settings.modal.hotspotSetupMsg'), 'success');
           } else {
-            showAlert('Setup Failed', res.message || 'Failed to setup hotspot server.', 'error');
+            showAlert(t('settings.modal.setupFailedTitle'), res.message || 'Failed to setup hotspot server.', 'error');
           }
         } catch (e: any) {
           console.error(e);
-          showAlert('Setup Error', e.message || 'Failed to setup hotspot server.', 'error');
+          showAlert(t('settings.modal.setupErrorTitle'), e.message || 'Failed to setup hotspot server.', 'error');
         } finally {
           setIsProvisioningHotspotServer(false);
         }
@@ -381,7 +392,7 @@ export default function SettingsPage() {
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-          System Settings
+          {t('settings.systemSettings')}
         </h2>
       </div>
 
@@ -398,7 +409,7 @@ export default function SettingsPage() {
           fontSize: '13px',
         }}>
           <Server size={16} className="animate-spin" />
-          <span>Polling live router configuration...</span>
+          <span>{t('settings.pollingLive')}</span>
         </div>
       )}
 
@@ -415,7 +426,7 @@ export default function SettingsPage() {
           fontSize: '13px'
         }}>
           <AlertTriangle size={16} />
-          <span>Router Offline — live configuration unavailable. Changes will not be synced to hardware.</span>
+          <span>{t('settings.routerOffline')}</span>
         </div>
       )}
 
@@ -432,7 +443,7 @@ export default function SettingsPage() {
           fontSize: '13px'
         }}>
           <ShieldCheck size={16} />
-          <span>Connected to Router — showing live configuration settings.</span>
+          <span>{t('settings.routerConnected')}</span>
         </div>
       )}
 
@@ -443,16 +454,16 @@ export default function SettingsPage() {
       {activeRouter && (
         <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Wifi size={18} color="var(--primary)" /> Device & Wireless Setup
+            <Wifi size={18} color="var(--primary)" /> {t('settings.deviceSetup')}
           </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
             {/* Device Name Field */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Device Name</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.deviceName')}</span>
               <input
                 type="text"
-                placeholder="Enter Device Name"
+                placeholder={t('settings.enterDeviceName')}
                 value={deviceNameEdit}
                 onChange={(e) => setDeviceNameEdit(e.target.value)}
                 style={{
@@ -471,10 +482,10 @@ export default function SettingsPage() {
 
             {/* Wi-Fi SSID Field */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Wi-Fi Name (SSID)</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.wifiSSID')}</span>
               <input
                 type="text"
-                placeholder="Enter Wi-Fi SSID"
+                placeholder={t('settings.enterWifiSSID')}
                 value={wifiNameEdit}
                 onChange={(e) => setWifiNameEdit(e.target.value)}
                 style={{
@@ -494,7 +505,7 @@ export default function SettingsPage() {
 
           {/* Hardware Model */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Hardware Model</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.hardwareModel')}</span>
             <div className="custom-select-container" style={{ position: 'relative' }}>
               <button
                 type="button"
@@ -516,7 +527,7 @@ export default function SettingsPage() {
               >
                 <span style={{ fontSize: '13px', fontWeight: '600' }}>
                   {routerModelEdit === 'other'
-                    ? 'Other'
+                    ? t('settings.other')
                     : routerModelEdit === 'hap-lite'
                       ? 'hAP Lite'
                       : routerModelEdit === 'hap-ac2'
@@ -573,7 +584,7 @@ export default function SettingsPage() {
                             padding: '8px 10px',
                             fontSize: '12px',
                             borderRadius: '6px',
-                            textAlign: 'left',
+                            textAlign: isRtl ? 'right' : 'left',
                             width: '100%',
                             backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
                             color: isSelected ? '#fff' : 'var(--foreground)',
@@ -583,7 +594,7 @@ export default function SettingsPage() {
                           }}
                         >
                           {model === 'other'
-                            ? 'Other'
+                            ? t('settings.other')
                             : model === 'hap-lite'
                               ? 'hAP Lite'
                               : model === 'hap-ac2'
@@ -610,7 +621,7 @@ export default function SettingsPage() {
 
           {/* System Timezone */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '12px' }}>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>System Timezone</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.timezone')}</span>
             <div className="custom-select-container" style={{ position: 'relative' }}>
               <button
                 type="button"
@@ -674,7 +685,7 @@ export default function SettingsPage() {
                             padding: '8px 10px',
                             fontSize: '12px',
                             borderRadius: '6px',
-                            textAlign: 'left',
+                            textAlign: isRtl ? 'right' : 'left',
                             width: '100%',
                             backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
                             color: isSelected ? '#fff' : 'var(--foreground)',
@@ -698,8 +709,8 @@ export default function SettingsPage() {
             {/* Portal Landing Files Upload */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>Portal Landing Files</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Upload custom brand landing assets</span>
+                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>{t('settings.portalFiles')}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{t('settings.portalFilesDesc')}</span>
               </div>
               <button
                 type="button"
@@ -732,17 +743,17 @@ export default function SettingsPage() {
                       borderTopColor: '#fff',
                       animation: 'spin 1s linear infinite'
                     }} />
-                    Uploading...
+                    {t('settings.uploading')}
                   </>
-                ) : 'Upload Files'}
+                ) : t('settings.uploadFilesBtn')}
               </button>
             </div>
 
             {/* Hotspot Server Setup */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', borderRadius: '8px', backgroundColor: 'rgba(255, 255, 255, 0.02)', border: '1px solid var(--glass-border)' }}>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>Hotspot Captive Server</span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Enables hotspot profile & user logins</span>
+                <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>{t('settings.hotspotServer')}</span>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{t('settings.hotspotServerDesc')}</span>
               </div>
               <button
                 type="button"
@@ -775,9 +786,9 @@ export default function SettingsPage() {
                       borderTopColor: '#fff',
                       animation: 'spin 1s linear infinite'
                     }} />
-                    Setting Up...
+                    {t('settings.settingUp')}
                   </>
-                ) : 'Setup Server'}
+                ) : t('settings.setupServerBtn')}
               </button>
             </div>
 
@@ -790,13 +801,13 @@ export default function SettingsPage() {
       {activeRouter && (
         <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Shield size={18} color="var(--primary)" /> Security & Access Control
+            <Shield size={18} color="var(--primary)" /> {t('settings.securityAccess')}
           </h3>
 
           {/* Admin Credentials */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Admin Username</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.adminUser')}</span>
               <input
                 type="text"
                 placeholder="admin"
@@ -816,10 +827,10 @@ export default function SettingsPage() {
               />
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Admin Password</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.adminPass')}</span>
               <input
                 type="password"
-                placeholder="Enter Admin Password"
+                placeholder={t('settings.enterAdminPass')}
                 value={passEdit}
                 onChange={(e) => setPassEdit(e.target.value)}
                 style={{
@@ -841,14 +852,14 @@ export default function SettingsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '2px' }}>
               <Users size={15} color="var(--primary)" />
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Authorized Owners</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.authorizedOwners')}</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {ownersEdit.map((owner, index) => (
                 <div key={index} style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                   <input
                     type="email"
-                    placeholder="e.g. owner@example.com"
+                    placeholder={t('settings.ownerPlaceholder')}
                     value={owner}
                     onChange={(e) => {
                       const newOwners = [...ownersEdit];
@@ -910,7 +921,7 @@ export default function SettingsPage() {
                   height: 'auto'
                 }}
               >
-                + Add Owner Email
+                {t('settings.addOwnerBtn')}
               </button>
             </div>
           </div>
@@ -923,16 +934,16 @@ export default function SettingsPage() {
       {activeRouter && (
         <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <h3 style={{ margin: 0, fontSize: '15px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Phone size={18} color="var(--primary)" /> Support Contact Parameters
+            <Phone size={18} color="var(--primary)" /> {t('settings.supportContact')}
           </h3>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px', marginTop: '4px' }}>
             {/* Support Contact Name */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Support Contact Name</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.supportName')}</span>
               <input
                 type="text"
-                placeholder="e.g. Faris Hamad"
+                placeholder={t('settings.supportNamePlaceholder')}
                 value={supportNameEdit}
                 onChange={(e) => setSupportNameEdit(e.target.value)}
                 style={{
@@ -951,10 +962,10 @@ export default function SettingsPage() {
 
             {/* Support Phone Number */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>Support Phone Number</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '700', textTransform: 'uppercase', letterSpacing: '0.4px' }}>{t('settings.supportPhone')}</span>
               <input
                 type="text"
-                placeholder="e.g. +249906677515"
+                placeholder={t('settings.supportPhonePlaceholder')}
                 value={supportPhoneEdit}
                 onChange={(e) => setSupportPhoneEdit(e.target.value)}
                 style={{
@@ -981,8 +992,8 @@ export default function SettingsPage() {
             type="button"
             onClick={() => {
               showConfirm(
-                'Reset to Defaults?',
-                'This will reset SSID, Support Name, and Phone to system-default values. You will need to save changes to commit them.',
+                t('settings.modal.resetDefaultsTitle'),
+                t('settings.modal.resetDefaultsMsg'),
                 () => {
                   setWifiNameEdit('Abdo-Wifi');
                   setSupportNameEdit('فارس حمد');
@@ -1014,7 +1025,7 @@ export default function SettingsPage() {
               e.currentTarget.style.backgroundColor = 'transparent';
             }}
           >
-            Reset to Defaults
+            {t('settings.resetBtn')}
           </button>
 
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -1059,7 +1070,7 @@ export default function SettingsPage() {
                   e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
-                Discard
+                {t('settings.discardBtn')}
               </button>
             )}
 
@@ -1084,7 +1095,7 @@ export default function SettingsPage() {
                 borderColor: 'var(--glass-border)'
               }}
             >
-              {isSavingGatewayDetails ? 'Saving...' : 'Save Changes'}
+              {isSavingGatewayDetails ? t('settings.savingBtn') : t('settings.saveChangesBtn')}
             </button>
           </div>
         </div>
@@ -1167,7 +1178,7 @@ export default function SettingsPage() {
                     }}
                     onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
                   >
-                    Cancel
+                    {t('settings.modal.cancel')}
                   </button>
                   <button
                     style={{
@@ -1185,7 +1196,7 @@ export default function SettingsPage() {
                       if (modal.onConfirm) modal.onConfirm();
                     }}
                   >
-                    Proceed
+                    {t('settings.modal.proceed')}
                   </button>
                 </>
               ) : (
@@ -1202,7 +1213,7 @@ export default function SettingsPage() {
                   }}
                   onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
                 >
-                  OK
+                  {t('settings.modal.ok')}
                 </button>
               )}
             </div>
