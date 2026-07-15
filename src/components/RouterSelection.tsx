@@ -11,7 +11,7 @@ import {
   Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
   ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
   MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings, ArrowUpDown,
-  User as UserIcon, ExternalLink
+  User as UserIcon, ExternalLink, Thermometer
 } from 'lucide-react';
 import Link from 'next/link';
 import { signOut } from 'firebase/auth';
@@ -37,6 +37,19 @@ export default function RouterSelection({
   const nextRouter = useRouter();
   const { showAlert, showConfirm } = useModal();
   const { t, isRtl } = useLanguage();
+
+  const getTemperature = (wsStatus: any) => {
+    if (!wsStatus || !wsStatus.health) return null;
+    const health = wsStatus.health;
+    const temp = health.temperature || health['cpu-temperature'];
+    if (temp !== undefined) return temp;
+    if (Array.isArray(health)) {
+      const tVal = health.find((i: any) => i.name === 'temperature' || i.name === 'cpu-temperature');
+      return tVal ? tVal.value : null;
+    }
+    return null;
+  };
+
   const [currentView, setCurrentView] = useState<SelectionView>('list');
   const [editingRouterId, setEditingRouterId] = useState<string | null>(null);
 
@@ -872,7 +885,7 @@ export default function RouterSelection({
                       {/* Telemetry Stats Grid - Always rendered for uniform card sizes */}
                       <div style={{
                         display: 'grid',
-                        gridTemplateColumns: 'repeat(4, 1fr)',
+                        gridTemplateColumns: 'repeat(5, 1fr)',
                         gap: '4px',
                         paddingTop: '8px',
                         borderTop: '1px solid var(--glass-border)',
@@ -911,6 +924,20 @@ export default function RouterSelection({
                                 '—'
                               )}
                             </strong> {t('header.ram')}
+                          </span>
+                        </div>
+
+                        {/* CPU Temp */}
+                        <div className="telemetry-grid-cell" style={{ minWidth: 0 }}>
+                          <Thermometer size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
+                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
+                              {isOnline && wsStatus && getTemperature(wsStatus) !== null ? (
+                                `${getTemperature(wsStatus)}°C`
+                              ) : (
+                                '—'
+                              )}
+                            </strong> {t('header.temp')}
                           </span>
                         </div>
 
