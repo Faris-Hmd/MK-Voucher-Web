@@ -8,12 +8,14 @@ import {
   EmailAuthProvider, 
   reauthenticateWithCredential, 
   updatePassword, 
-  linkWithCredential 
+  linkWithCredential,
+  signOut
 } from 'firebase/auth';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { 
   User as UserIcon, Lock, Mail, Key, Calendar, ShieldCheck, 
-  AlertCircle, Copy, Check, Eye, EyeOff, Shield, Crown, Clock
+  AlertCircle, Copy, Check, Eye, EyeOff, Shield, Crown, Clock,
+  LogOut
 } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import LoadingSpinner from '@/components/LoadingSpinner';
@@ -241,6 +243,46 @@ export default function AccountPage() {
                 {user.emailVerified ? t('account.approvedAdmin') : t('account.statusUnverified')}
               </span>
             </div>
+
+            <button
+              onClick={async () => {
+                if (window.confirm(t('account.signOutConfirmDesc'))) {
+                  try {
+                    await signOut(auth);
+                  } catch (err) {
+                    console.error('Logout failed:', err);
+                  }
+                }
+              }}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                width: '100%',
+                padding: '10px 16px',
+                marginTop: '12px',
+                borderRadius: '10px',
+                backgroundColor: 'rgba(239, 68, 68, 0.08)',
+                border: '1px solid rgba(239, 68, 68, 0.18)',
+                color: '#ef4444',
+                fontSize: '13px',
+                fontWeight: '750',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)';
+                e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.08)';
+                e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.18)';
+              }}
+            >
+              <LogOut size={15} />
+              {t('account.signOutBtn')}
+            </button>
           </div>
 
           {/* Card 2: Account Details & Metadata */}

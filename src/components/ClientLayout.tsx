@@ -1424,10 +1424,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 </div>
                 <div>
                   <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--foreground)', margin: '0 0 8px 0' }}>
-                    Sign Out
+                    {t('account.signOutConfirmTitle')}
                   </h2>
                   <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5' }}>
-                    Are you sure you want to sign out of your MIKMAN account?
+                    {t('account.signOutConfirmDesc')}
                   </p>
                 </div>
                 <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '8px' }}>
@@ -1448,7 +1448,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                     onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
                     onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button
                     onClick={async () => {
@@ -1477,7 +1477,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                     onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
                     onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
                   >
-                    Sign Out
+                    {t('account.signOutBtn')}
                   </button>
                 </div>
               </div>
