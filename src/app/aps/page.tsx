@@ -6,9 +6,11 @@ import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, Search, Plus, Trash2, Wifi, X, ShieldCheck, Info, Tag, Clock } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function AccessPointsPage() {
   const { showAlert, showConfirm } = useModal();
+  const { t, isRtl } = useLanguage();
   const [addMethod, setAddMethod] = useState<'manual' | 'binding' | 'scan'>('manual');
   const [searchQuery, setSearchQuery] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
@@ -315,13 +317,13 @@ export default function AccessPointsPage() {
   );
 
   return (
-    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating || actionLoading) && <LoadingSpinner overlay message="Processing device configurations..." />}
+    <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
+      {(isLoading || isValidating || actionLoading) && <LoadingSpinner overlay message={t('aps.loadingDevices')} />}
       
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
-          Device Management
+          {t('aps.title')}
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <button 
@@ -345,7 +347,7 @@ export default function AccessPointsPage() {
             }}
           >
             <Plus size={14} color="#fff" />
-            <span style={{ fontSize: '11px', fontWeight: '700', color: '#fff' }}>Add AP</span>
+            <span style={{ fontSize: '11px', fontWeight: '700', color: '#fff' }}>{t('aps.addBypassBtn')}</span>
           </button>
           <button onClick={() => mutate()} disabled={isLoading || isValidating || actionLoading} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer' }}>
             {(isLoading || isValidating || actionLoading) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
@@ -359,7 +361,7 @@ export default function AccessPointsPage() {
         <input 
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search bypassed APs..."
+          placeholder={t('aps.searchPlaceholder')}
           style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none' }}
         />
         {searchQuery.length > 0 && (
@@ -374,7 +376,7 @@ export default function AccessPointsPage() {
         <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column' }}>
           <Wifi size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
           <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13px' }}>
-            {searchQuery ? 'No matching Access Points' : 'No bypassed Access Points configured'}
+            {searchQuery ? t('aps.noScanned') : t('aps.noAps')}
           </p>
           {!searchQuery && (
             <button 
@@ -391,7 +393,7 @@ export default function AccessPointsPage() {
                 cursor: 'pointer'
               }}
             >
-              Configure First AP
+              {t('aps.addBypassBtn')}
             </button>
           )}
         </div>
@@ -420,9 +422,9 @@ export default function AccessPointsPage() {
                     if (comment.startsWith('AP:')) {
                       const apDetails = comment.substring(3).trim();
                       const parts = apDetails.split(' - ');
-                      return parts[1] || parts[0] || 'Access Point';
+                      return parts[1] || parts[0] || t('aps.apBadge');
                     }
-                    return comment || 'AP Bypassed';
+                    return comment || t('aps.bypassedBadge');
                   })()}
                 </span>
                 <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
@@ -435,7 +437,7 @@ export default function AccessPointsPage() {
                 {ap.interface ? (
                   <span className="badge-profile">
                     <Tag size={10} color="var(--text-muted)" />
-                    Port: {ap.interface}
+                    {isRtl ? 'المنفذ' : 'Port'}: {ap.interface}
                   </span>
                 ) : null}
               </div>
@@ -446,7 +448,7 @@ export default function AccessPointsPage() {
                 {ap.isOnline && ap.lastSeen && (
                   <span className="badge-time active">
                     <Clock size={10} />
-                    Seen: {ap.lastSeen}
+                    {isRtl ? 'آخر ظهور' : 'Seen'}: {ap.lastSeen}
                   </span>
                 )}
               </div>
@@ -459,7 +461,7 @@ export default function AccessPointsPage() {
                     setSelectedAp(ap);
                   }}
                   className="info-btn"
-                  title="View AP Details"
+                  title={t('aps.detailsTitle')}
                 >
                   <Info size={15} />
                 </button>
@@ -505,7 +507,7 @@ export default function AccessPointsPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <ShieldCheck size={18} color="var(--primary)" />
                 <h3 style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', margin: 0 }}>
-                  Bypass Access Point
+                  {t('aps.addModalTitle')}
                 </h3>
               </div>
               <button 
@@ -558,7 +560,7 @@ export default function AccessPointsPage() {
                     transition: 'all 0.15s ease'
                   }}
                 >
-                  {method === 'manual' ? 'Manual' : method === 'binding' ? 'IP Binding' : 'Scan Client'}
+                  {method === 'manual' ? (isRtl ? 'يدوي' : 'Manual') : method === 'binding' ? (isRtl ? 'ربط IP' : 'IP Binding') : (isRtl ? 'الأجهزة المتصلة' : 'Scan Client')}
                 </button>
               ))}
             </div>
@@ -568,7 +570,7 @@ export default function AccessPointsPage() {
               {addMethod === 'binding' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
-                    Select IP Binding
+                    {isRtl ? 'اختر ارتباط IP' : 'Select IP Binding'}
                   </label>
                   <div style={{ position: 'relative' }}>
                     {/* Dropdown Toggle Button */}
@@ -584,7 +586,7 @@ export default function AccessPointsPage() {
                         padding: '0 12px',
                         fontSize: '13px',
                         color: 'var(--foreground)',
-                        textAlign: 'left',
+                        textAlign: isRtl ? 'right' : 'left',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -597,10 +599,10 @@ export default function AccessPointsPage() {
                           (() => {
                             const selected = allBindings.find((x: any) => x['.id'] === convertingBindingId);
                             return selected ? (
-                              `${selected.comment || 'Unnamed'} (${selected.address || 'Dynamic'})`
-                            ) : '-- Choose IP Binding --';
+                              `${selected.comment || (isRtl ? 'غير مسمى' : 'Unnamed')} (${selected.address || (isRtl ? 'ديناميكي' : 'Dynamic')})`
+                            ) : (isRtl ? '-- اختر ربط IP --' : '-- Choose IP Binding --');
                           })()
-                        ) : '-- Choose IP Binding --'}
+                        ) : (isRtl ? '-- اختر ربط IP --' : '-- Choose IP Binding --')}
                       </span>
                       <span style={{ fontSize: '10px', opacity: 0.7 }}>▼</span>
                     </button>
@@ -637,7 +639,7 @@ export default function AccessPointsPage() {
                             <input
                               value={bindingSearch}
                               onChange={(e) => setBindingSearch(e.target.value)}
-                              placeholder="Search bindings..."
+                              placeholder={isRtl ? 'البحث عن الارتباطات...' : 'Search bindings...'}
                               style={{
                                 width: '100%',
                                 height: '28px',
@@ -656,7 +658,7 @@ export default function AccessPointsPage() {
                           <div style={{ overflowY: 'auto', flex: 1 }} className="custom-scroll">
                             {filteredAvailableBindings.length === 0 ? (
                               <div style={{ padding: '12px', fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                                No bindings found
+                                {isRtl ? 'لم يتم العثور على ارتباطات' : 'No bindings found'}
                               </div>
                             ) : (
                               filteredAvailableBindings.map((b: any) => (
@@ -684,7 +686,7 @@ export default function AccessPointsPage() {
                                 >
                                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                     <span style={{ fontSize: '12px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '75%' }}>
-                                      {b.comment || 'Unnamed Device'}
+                                      {b.comment || (isRtl ? 'جهاز غير مسمى' : 'Unnamed Device')}
                                     </span>
                                     <span style={{ 
                                       fontSize: '8px', 
@@ -695,11 +697,11 @@ export default function AccessPointsPage() {
                                       color: b.type === 'blocked' ? '#ef4444' : b.type === 'bypassed' ? '#4ade80' : '#60a5fa',
                                       textTransform: 'uppercase'
                                     }}>
-                                      {b.type || 'regular'}
+                                      {b.type || (isRtl ? 'عادي' : 'regular')}
                                     </span>
                                   </div>
                                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9px', color: 'var(--text-muted)' }}>
-                                    <span>{b.address || 'Dynamic'}</span>
+                                    <span>{b.address || (isRtl ? 'ديناميكي' : 'Dynamic')}</span>
                                     <span>{(b['mac-address'] || '').toUpperCase()}</span>
                                   </div>
                                 </div>
@@ -716,7 +718,7 @@ export default function AccessPointsPage() {
               {addMethod === 'scan' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
-                    Select Scan Client
+                    {isRtl ? 'اختر جهاز متصل' : 'Select Scan Client'}
                   </label>
                   <div style={{ position: 'relative' }}>
                     {/* Dropdown Toggle Button */}
@@ -732,7 +734,7 @@ export default function AccessPointsPage() {
                         padding: '0 12px',
                         fontSize: '13px',
                         color: 'var(--foreground)',
-                        textAlign: 'left',
+                        textAlign: isRtl ? 'right' : 'left',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
@@ -745,10 +747,10 @@ export default function AccessPointsPage() {
                           (() => {
                             const selected = networkClients.find((x: any) => (x.mac || x.macAddress || '').toLowerCase() === apMac.toLowerCase());
                             return selected ? (
-                              `${selected.name || 'Unnamed'} (${selected.ip || selected.ipAddress || 'Dynamic'})`
-                            ) : `-- Choose Scan Client --`;
+                              `${selected.name || (isRtl ? 'غير مسمى' : 'Unnamed')} (${selected.ip || selected.ipAddress || (isRtl ? 'ديناميكي' : 'Dynamic')})`
+                            ) : (isRtl ? '-- اختر جهاز متصل --' : `-- Choose Scan Client --`);
                           })()
-                        ) : '-- Choose Scan Client --'}
+                        ) : (isRtl ? '-- اختر جهاز متصل --' : '-- Choose Scan Client --')}
                       </span>
                       <span style={{ fontSize: '10px', opacity: 0.7 }}>▼</span>
                     </button>
@@ -785,7 +787,7 @@ export default function AccessPointsPage() {
                             <input
                               value={scanSearch}
                               onChange={(e) => setScanSearch(e.target.value)}
-                              placeholder="Search scan clients..."
+                              placeholder={isRtl ? 'البحث عن الأجهزة المتصلة...' : 'Search scan clients...'}
                               style={{
                                 width: '100%',
                                 height: '28px',
@@ -804,7 +806,7 @@ export default function AccessPointsPage() {
                           <div style={{ overflowY: 'auto', flex: 1 }} className="custom-scroll">
                             {filteredDropdownClients.length === 0 ? (
                               <div style={{ padding: '12px', fontSize: '11px', color: 'var(--text-muted)', textAlign: 'center' }}>
-                                No clients found
+                                {isRtl ? 'لم يتم العثور على عملاء' : 'No clients found'}
                               </div>
                             ) : (
                               filteredDropdownClients.map((c: any) => {
@@ -837,7 +839,7 @@ export default function AccessPointsPage() {
                                   >
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                       <span style={{ fontSize: '12px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '80%' }}>
-                                        {c.name || 'Unnamed Client'}
+                                        {c.name || (isRtl ? 'عميل غير مسمى' : 'Unnamed Client')}
                                       </span>
                                       <span style={{ 
                                         width: '6px', 
@@ -864,7 +866,7 @@ export default function AccessPointsPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>
-                  MAC Address *
+                  {isRtl ? 'عنوان MAC *' : 'MAC Address *'}
                 </label>
                 <input 
                   required
@@ -886,7 +888,7 @@ export default function AccessPointsPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                  IP Address (Optional)
+                  {isRtl ? 'عنوان IP (اختياري)' : 'IP Address (Optional)'}
                 </label>
                 <input 
                   value={apIp}
@@ -907,7 +909,7 @@ export default function AccessPointsPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                  AP Model *
+                  {isRtl ? 'طراز جهاز البث *' : 'AP Model *'}
                 </label>
                 <select
                   value={apModel}
@@ -928,20 +930,20 @@ export default function AccessPointsPage() {
                   <option value="TP-Link EAP 610" style={{ backgroundColor: 'var(--background)' }}>TP-Link EAP 610</option>
                   <option value="TP-Link CPE 510" style={{ backgroundColor: 'var(--background)' }}>TP-Link CPE 510</option>
                   <option value="TP-Link CPE 710" style={{ backgroundColor: 'var(--background)' }}>TP-Link CPE 710</option>
-                  <option value="TP-Link AP (Other)" style={{ backgroundColor: 'var(--background)' }}>TP-Link AP (Other)</option>
+                  <option value="TP-Link AP (Other)" style={{ backgroundColor: 'var(--background)' }}>{isRtl ? 'تي بي لينك (آخر)' : 'TP-Link AP (Other)'}</option>
                   <option value="Ruijie RAP2260" style={{ backgroundColor: 'var(--background)' }}>Ruijie RAP2260</option>
                   <option value="Ruijie RAP6262" style={{ backgroundColor: 'var(--background)' }}>Ruijie RAP6262</option>
-                  <option value="Ruijie AP (Other)" style={{ backgroundColor: 'var(--background)' }}>Ruijie AP (Other)</option>
+                  <option value="Ruijie AP (Other)" style={{ backgroundColor: 'var(--background)' }}>{isRtl ? 'رويجي (آخر)' : 'Ruijie AP (Other)'}</option>
                   <option value="UniFi AP" style={{ backgroundColor: 'var(--background)' }}>UniFi AP</option>
                   <option value="Grandstream AP" style={{ backgroundColor: 'var(--background)' }}>Grandstream AP</option>
-                  <option value="Other / Custom AP" style={{ backgroundColor: 'var(--background)' }}>Other / Custom AP</option>
+                  <option value="Other / Custom AP" style={{ backgroundColor: 'var(--background)' }}>{isRtl ? 'آخر / مخصص' : 'Other / Custom AP'}</option>
                 </select>
               </div>
 
               {apModel === 'Other / Custom AP' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                    Custom Model Name *
+                    {isRtl ? 'اسم الطراز المخصص *' : 'Custom Model Name *'}
                   </label>
                   <input 
                     required
@@ -964,7 +966,7 @@ export default function AccessPointsPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                  Location / Note (Optional)
+                  {isRtl ? 'الموقع / ملاحظة (اختياري)' : 'Location / Note (Optional)'}
                 </label>
                 <input 
                   value={apComment}
@@ -999,7 +1001,7 @@ export default function AccessPointsPage() {
                     cursor: 'pointer'
                   }}
                 >
-                  Cancel
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
@@ -1015,7 +1017,7 @@ export default function AccessPointsPage() {
                     cursor: 'pointer'
                   }}
                 >
-                  Bypass Device
+                  {t('aps.saveBypassBtn')}
                 </button>
               </div>
             </form>
@@ -1028,63 +1030,63 @@ export default function AccessPointsPage() {
         <div className="modal-overlay" onClick={() => setSelectedAp(null)}>
           <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Access Point Details</h3>
+              <h3 className="modal-title">{isRtl ? 'تفاصيل جهاز البث' : 'Access Point Details'}</h3>
               <button className="modal-close-btn" onClick={() => setSelectedAp(null)}>×</button>
             </div>
             
             <div className="modal-body">
               <div className="detail-row">
-                <span className="detail-label">Status:</span>
+                <span className="detail-label">{isRtl ? 'الحالة:' : 'Status:'}</span>
                 <span className="detail-value font-semibold" style={{ display: 'flex', alignItems: 'center', gap: '6px', color: selectedAp.isOnline ? '#22c55e' : 'var(--text-muted)' }}>
                   <span style={{ display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', backgroundColor: selectedAp.isOnline ? '#22c55e' : 'var(--text-muted)' }} />
-                  {selectedAp.isOnline ? 'Online' : 'Offline'}
+                  {selectedAp.isOnline ? (isRtl ? 'متصل' : 'Online') : (isRtl ? 'غير متصل' : 'Offline')}
                 </span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">AP Model / Device:</span>
+                <span className="detail-label">{isRtl ? 'طراز جهاز البث / الجهاز:' : 'AP Model / Device:'}</span>
                 <span className="detail-value font-semibold">
                   {(() => {
                     const comment = selectedAp.comment || '';
                     if (comment.startsWith('AP:')) {
                       const apDetails = comment.substring(3).trim();
                       const parts = apDetails.split(' - ');
-                      return parts[0] || 'Access Point';
+                      return parts[0] || (isRtl ? 'جهاز بث' : 'Access Point');
                     }
-                    return 'AP Bypassed';
+                    return isRtl ? 'جهاز بث مستثنى' : 'AP Bypassed';
                   })()}
                 </span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">Comment Name:</span>
+                <span className="detail-label">{isRtl ? 'الاسم بالتعليقات:' : 'Comment Name:'}</span>
                 <span className="detail-value">
                   {(() => {
                     const comment = selectedAp.comment || '';
                     if (comment.startsWith('AP:')) {
                       const apDetails = comment.substring(3).trim();
                       const parts = apDetails.split(' - ');
-                      return parts[1] || parts[0] || 'Access Point';
+                      return parts[1] || parts[0] || (isRtl ? 'جهاز بث' : 'Access Point');
                     }
-                    return comment || 'AP Bypassed';
+                    return comment || (isRtl ? 'جهاز بث مستثنى' : 'AP Bypassed');
                   })()}
                 </span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">IP Address:</span>
-                <span className="detail-value monospace">{selectedAp.address || 'Not Assigned / Dynamic'}</span>
+                <span className="detail-label">{isRtl ? 'عنوان IP:' : 'IP Address:'}</span>
+                <span className="detail-value monospace">{selectedAp.address || (isRtl ? 'غير معين / ديناميكي' : 'Not Assigned / Dynamic')}</span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">MAC Address:</span>
+                <span className="detail-label">{isRtl ? 'العنوان الفيزيائي MAC:' : 'MAC Address:'}</span>
                 <span className="detail-value monospace">{(selectedAp['mac-address'] || '').toUpperCase()}</span>
               </div>
               <div className="detail-row">
-                <span className="detail-label">Brand / Vendor:</span>
+                <span className="detail-label">{isRtl ? 'الشركة المصنعة / المورد:' : 'Brand / Vendor:'}</span>
                 <span className="detail-value">
                   {getApBrandBadge(selectedAp.comment || '', selectedAp.comment || '')}
                 </span>
               </div>
               {selectedAp.interface && (
                 <div className="detail-row">
-                  <span className="detail-label">Connected Interface:</span>
+                  <span className="detail-label">{isRtl ? 'المنفذ المتصل:' : 'Connected Interface:'}</span>
                   <span className="detail-value font-semibold" style={{ color: '#c084fc' }}>
                     {selectedAp.interface}
                   </span>
@@ -1092,15 +1094,15 @@ export default function AccessPointsPage() {
               )}
               {selectedAp.lastSeen && (
                 <div className="detail-row">
-                  <span className="detail-label">Last Seen Active:</span>
+                  <span className="detail-label">{isRtl ? 'آخر ظهور نشط:' : 'Last Seen Active:'}</span>
                   <span className="detail-value monospace">
-                    {selectedAp.lastSeen} ago
+                    {selectedAp.lastSeen} {isRtl ? 'مضت' : 'ago'}
                   </span>
                 </div>
               )}
               {selectedAp.uptime && (
                 <div className="detail-row">
-                  <span className="detail-label">Session Uptime:</span>
+                  <span className="detail-label">{isRtl ? 'زمن الجلسة:' : 'Session Uptime:'}</span>
                   <span className="detail-value monospace">
                     {selectedAp.uptime}
                   </span>
@@ -1108,9 +1110,9 @@ export default function AccessPointsPage() {
               )}
               {selectedAp.type && (
                 <div className="detail-row">
-                  <span className="detail-label">Binding Type:</span>
+                  <span className="detail-label">{isRtl ? 'نوع الربط:' : 'Binding Type:'}</span>
                   <span className="detail-value" style={{ textTransform: 'capitalize', fontWeight: 'bold' }}>
-                    {selectedAp.type}
+                    {selectedAp.type === 'blocked' ? (isRtl ? 'محظور' : 'Blocked') : selectedAp.type === 'bypassed' ? (isRtl ? 'مستثنى' : 'Bypassed') : selectedAp.type === 'regular' ? (isRtl ? 'عادي' : 'Regular') : selectedAp.type}
                   </span>
                 </div>
               )}
@@ -1169,7 +1171,7 @@ export default function AccessPointsPage() {
                   }}
                 >
                   <Wifi size={14} />
-                  Add to AP
+                  {t('aps.bypassDeviceBtn')}
                 </button>
               )}
               <button
@@ -1180,7 +1182,7 @@ export default function AccessPointsPage() {
                 }}
               >
                 <Trash2 size={14} />
-                {selectedAp.comment?.startsWith('AP:') ? 'Remove AP Bypass' : selectedAp.type === 'bypassed' ? 'Remove Bypass' : 'Remove Binding'}
+                {selectedAp.comment?.startsWith('AP:') ? (isRtl ? 'حذف جهاز البث' : 'Remove AP Bypass') : selectedAp.type === 'bypassed' ? (isRtl ? 'إلغاء الاستثناء' : 'Remove Bypass') : (isRtl ? 'حذف الربط' : 'Remove Binding')}
               </button>
             </div>
           </div>

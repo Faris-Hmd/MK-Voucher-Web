@@ -13,6 +13,9 @@ import {
   MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings, ArrowUpDown,
   User as UserIcon
 } from 'lucide-react';
+import Link from 'next/link';
+import { signOut } from 'firebase/auth';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface RouterSelectionProps {
   savedRouters: RouterConfig[];
@@ -33,6 +36,7 @@ export default function RouterSelection({
 }: RouterSelectionProps) {
   const nextRouter = useRouter();
   const { showAlert, showConfirm } = useModal();
+  const { t, isRtl } = useLanguage();
   const [currentView, setCurrentView] = useState<SelectionView>('list');
   const [editingRouterId, setEditingRouterId] = useState<string | null>(null);
 
@@ -55,6 +59,8 @@ export default function RouterSelection({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [ownersList, setOwnersList] = useState('');
   const [sortBy, setSortBy] = useState<'status' | 'name' | 'users'>('status');
+  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
+  const sortDropdownRef = React.useRef<HTMLDivElement>(null);
 
   const sortedRouters = React.useMemo(() => {
     return [...savedRouters].sort((a, b) => {
@@ -107,6 +113,18 @@ export default function RouterSelection({
     };
     window.addEventListener('click', handleGlobalClick);
     return () => window.removeEventListener('click', handleGlobalClick);
+  }, []);
+
+  useEffect(() => {
+    function handleClickOutside(event: MouseEvent) {
+      if (sortDropdownRef.current && !sortDropdownRef.current.contains(event.target as Node)) {
+        setIsSortDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
   const getRouterImage = (router: RouterConfig) => {
@@ -353,15 +371,16 @@ export default function RouterSelection({
       {/* List View */}
       {currentView === 'list' && (
         <>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+          <div className="gateway-header-container">
             <div>
-              <h2 className="page-title">Dashboard</h2>
-              <p className="page-subtitle">Select a Gateway to Connect</p>
+              <h2 className="page-title">{t('dashboard.dashboardTitle')}</h2>
+              <p className="page-subtitle">{t('dashboard.selectGatewayTitle')}</p>
             </div>
-            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <div 
+            <div className="gateway-actions-container">
+              <div ref={sortDropdownRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                <button 
                   className="sort-trigger-btn"
+                  onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -372,61 +391,60 @@ export default function RouterSelection({
                     borderRadius: '8px',
                     height: '36px',
                     boxSizing: 'border-box',
-                    pointerEvents: 'none',
+                    cursor: 'pointer',
                     transition: 'background-color 0.2s',
+                    padding: 0,
                   }}
                 >
                   <span className="sort-icon-mobile" style={{ display: 'none' }}>
                     <ArrowUpDown size={16} color="var(--primary)" />
                   </span>
                   
-                  <span className="sort-text-desktop" style={{ display: 'flex', alignItems: 'center', padding: '0 28px 0 12px', fontSize: '12.5px', fontWeight: '700', gap: '4px' }}>
+                  <span className="sort-text-desktop" style={{ display: 'flex', alignItems: 'center', padding: '0 28px 0 12px', fontSize: '12.5px', fontWeight: '700', gap: '4px', position: 'relative', width: '100%', height: '100%' }}>
                     Sort: {sortBy === 'status' ? 'Status' : sortBy === 'name' ? 'Name' : 'Users'}
-                    <span style={{ position: 'absolute', right: '10px', top: '11px' }}>
-                      <ChevronRight size={14} color="var(--text-muted)" style={{ transform: 'rotate(90deg)' }} />
+                    <span style={{ position: 'absolute', right: '10px', top: '10px' }}>
+                      <ChevronRight size={14} color="var(--text-muted)" style={{ transform: isSortDropdownOpen ? 'rotate(270deg)' : 'rotate(90deg)', transition: 'transform 0.2s' }} />
                     </span>
                   </span>
-                </div>
+                </button>
 
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as any)}
-                  style={{
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    width: '100%',
-                    height: '100%',
-                    opacity: 0,
-                    cursor: 'pointer',
-                    WebkitAppearance: 'none',
-                    MozAppearance: 'none',
-                    appearance: 'none',
-                  }}
-                >
-                  <option value="status">Sort: Status</option>
-                  <option value="name">Sort: Name</option>
-                  <option value="users">Sort: Users</option>
-                </select>
+                {isSortDropdownOpen && (
+                  <div className="custom-dropdown-menu">
+                    <button 
+                      className={`custom-dropdown-item ${sortBy === 'status' ? 'active' : ''}`}
+                      onClick={() => {
+                        setSortBy('status');
+                        setIsSortDropdownOpen(false);
+                      }}
+                    >
+                      Status
+                    </button>
+                    <button 
+                      className={`custom-dropdown-item ${sortBy === 'name' ? 'active' : ''}`}
+                      onClick={() => {
+                        setSortBy('name');
+                        setIsSortDropdownOpen(false);
+                      }}
+                    >
+                      Name
+                    </button>
+                    <button 
+                      className={`custom-dropdown-item ${sortBy === 'users' ? 'active' : ''}`}
+                      onClick={() => {
+                        setSortBy('users');
+                        setIsSortDropdownOpen(false);
+                      }}
+                    >
+                      Users
+                    </button>
+                  </div>
+                )}
               </div>
 
               <button
                 onClick={handleRefresh}
                 disabled={isRefreshing || isLoading}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: 'var(--secondary)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--foreground)',
-                  borderRadius: '8px',
-                  width: '36px',
-                  height: '36px',
-                  cursor: 'pointer',
-                  boxSizing: 'border-box',
-                  transition: 'background-color 0.2s',
-                }}
+                className="gateway-refresh-btn"
                 title="Refresh Gateways"
               >
                 <RefreshCw size={16} className={isRefreshing ? "spinner" : ""} />
@@ -434,27 +452,13 @@ export default function RouterSelection({
 
               <button
                 onClick={() => nextRouter.push('/register-router')}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  backgroundColor: 'var(--primary)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: '8px',
-                  padding: '8px 14px',
-                  fontSize: '12.5px',
-                  fontWeight: '700',
-                  cursor: 'pointer',
-                  transition: 'opacity 0.2s',
-                  height: '36px',
-                  boxSizing: 'border-box'
-                }}
+                className="gateway-add-btn"
                 onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
                 onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
               >
                 <Plus size={16} />
-                <span>Add Router</span>
+                <span className="add-router-text-long">{t('dashboard.addRouterLong')}</span>
+                <span className="add-router-text-short">{t('dashboard.addRouterShort')}</span>
               </button>
             </div>
           </div>
@@ -467,62 +471,131 @@ export default function RouterSelection({
               const offlineRouters = totalRouters - onlineRouters;
               const usagePercent = Math.min(100, Math.round((totalRouters / maxRouters) * 100));
 
+              const currentUser = auth.currentUser;
+
+              const getRemainingDays = (expiresAt: any) => {
+                if (!expiresAt) return null;
+                try {
+                  const expiresAtDate = expiresAt.seconds 
+                    ? new Date(expiresAt.seconds * 1000) 
+                    : new Date(expiresAt);
+                  const diffTime = expiresAtDate.getTime() - Date.now();
+                  return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                } catch (e) {
+                  return null;
+                }
+              };
+
+              const getQuotaName = (quota?: string, maxRouters?: number) => {
+                if (quota === 'free') return t('dashboard.planFree');
+                if (quota === 'quota1') return t('dashboard.planQuota1');
+                if (quota === 'quota2') return t('dashboard.planQuota2');
+                if (maxRouters) return t('dashboard.planCustom').replace('{count}', String(maxRouters));
+                return t('dashboard.planFree');
+              };
+
+              const days = getRemainingDays(userData?.expiresAt);
+              const planName = getQuotaName(userData?.quota, userData?.maxRouters);
+
               return (
-                <div className="glass-card" style={{
-                  padding: '16px 20px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: '12px',
-                  marginBottom: '20px'
-                }}>
+                <div className="glass-card gateway-info-panel">
+                  {/* Row 1: Account & Plan Info */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                       <div style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '8px',
-                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        backgroundColor: 'rgba(59, 116, 214, 0.1)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        color: '#22c55e'
+                        color: 'var(--primary)',
+                        overflow: 'hidden'
                       }}>
-                        <Server size={20} />
+                        {currentUser?.photoURL ? (
+                          <img 
+                            src={currentUser.photoURL} 
+                            alt="Profile" 
+                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                            referrerPolicy="no-referrer"
+                          />
+                        ) : (
+                          <UserIcon size={14} />
+                        )}
                       </div>
-                      <div>
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '750', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                          Infrastructure
-                        </span>
-                        <h4 style={{ margin: 0, fontSize: '14px', fontWeight: '750', color: 'var(--foreground)' }}>
-                          {totalRouters} / {maxRouters} {maxRouters === 1 ? 'Router' : 'Routers'}
-                        </h4>
+                      <div style={{ lineHeight: 1.15 }}>
+                        <div style={{ fontSize: '12px', fontWeight: '750', color: 'var(--foreground)' }}>
+                          {currentUser?.email || t('dashboard.myAccount')}
+                        </div>
+                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span>{planName}</span>
+                          <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: 'var(--text-muted)' }} />
+                          <span style={{ 
+                            fontWeight: '600', 
+                            color: userData?.expiresAt 
+                              ? (days !== null && days > 3 ? 'var(--primary)' : 'var(--danger)')
+                              : '#22c55e'
+                          }}>
+                            {userData?.expiresAt 
+                              ? (days !== null && days > 0 ? t('dashboard.daysLeft').replace('{days}', String(days)) : t('dashboard.expired'))
+                              : t('dashboard.lifetime')}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                    
-                    {/* Active / Inactive Badge */}
-                    <div style={{ display: 'flex', gap: '8px', fontSize: '12px', fontWeight: '600' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: '#22c55e' }} title="Online Routers">
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
-                        {onlineRouters}
-                      </span>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--text-muted)' }} title="Offline/Unreachable Routers">
-                        <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', display: 'inline-block' }} />
-                        {offlineRouters}
-                      </span>
-                    </div>
+
+                    <Link 
+                      href="/account" 
+                      className="info-action-link"
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: '700',
+                        color: 'var(--primary)',
+                        textDecoration: 'none',
+                        padding: '4px 8px',
+                        borderRadius: '5px',
+                        backgroundColor: 'rgba(59, 116, 214, 0.08)',
+                        transition: 'background-color 0.2s',
+                        lineHeight: 1.2
+                      }}
+                    >
+                      {t('dashboard.manage')}
+                    </Link>
                   </div>
 
-                  {/* Progress Bar & Slots */}
-                  <div style={{ paddingTop: '8px', borderTop: '1px solid var(--glass-border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>
-                      <span>Capacity Usage</span>
-                      <span>{usagePercent}%</span>
+                  {/* Divider */}
+                  <div style={{ borderTop: '1px solid var(--glass-border)', margin: '2px 0' }} />
+
+                  {/* Row 2: Routers Info */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: 'var(--foreground)' }}>
+                        <Server size={13} style={{ color: 'var(--text-muted)' }} />
+                        <span style={{ fontWeight: '750' }}>{t('dashboard.routers')}:</span>
+                        <span style={{ fontWeight: '500', color: 'var(--text-muted)' }}>
+                          {t('dashboard.routersActive').replace('{total}', String(totalRouters)).replace('{max}', String(maxRouters))}
+                        </span>
+                      </div>
+                      
+                      <div style={{ display: 'flex', gap: '6px', fontSize: '10.5px', fontWeight: '600' }}>
+                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#22c55e' }} title="Online Routers">
+                          <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+                          {t('dashboard.routersOnlineCount').replace('{count}', String(onlineRouters))}
+                        </span>
+                        {offlineRouters > 0 && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: 'var(--text-muted)' }} title="Offline Routers">
+                            <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', display: 'inline-block' }} />
+                            {t('dashboard.routersOfflineCount').replace('{count}', String(offlineRouters))}
+                          </span>
+                        )}
+                      </div>
                     </div>
+
                     <div style={{
                       width: '100%',
-                      height: '6px',
-                      borderRadius: '3px',
+                      height: '4px',
+                      borderRadius: '2px',
                       backgroundColor: 'var(--secondary)',
                       overflow: 'hidden'
                     }}>
@@ -530,7 +603,7 @@ export default function RouterSelection({
                         width: `${usagePercent}%`,
                         height: '100%',
                         backgroundColor: 'var(--primary)',
-                        borderRadius: '3px',
+                        borderRadius: '2px',
                         transition: 'width 0.3s ease'
                       }} />
                     </div>

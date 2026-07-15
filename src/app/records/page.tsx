@@ -352,7 +352,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
                   </div>
 
                   {/* Column 2: Operation & Target */}
-                  <div className="user-col-info">
+                  <div className="user-col-info user-col-info-expanded">
                     <span className="user-name" style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>
                       {actionText}: <span style={{ color: 'var(--primary)' }}>{displayName}</span>
                     </span>

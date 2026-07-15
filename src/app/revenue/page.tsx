@@ -19,8 +19,10 @@ import {
   ArrowRight
 } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import { useLanguage } from '@/context/LanguageContext';
 
 export default function RevenuePage() {
+  const { t, isRtl } = useLanguage();
   const { showAlert } = useModal();
   const [routerId, setRouterId] = useState<string>('');
   const [groupPeriod, setGroupPeriod] = useState<'week' | 'month'>('week');
@@ -96,7 +98,7 @@ export default function RevenuePage() {
       return (
         <div style={{ height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', gap: '8px' }}>
           <BarChart2 size={32} style={{ opacity: 0.5 }} />
-          <span style={{ fontSize: '12px' }}>No revenue trend logs found</span>
+          <span style={{ fontSize: '12px' }}>{isRtl ? 'لم يتم العثور على سجلات اتجاه الإيرادات' : 'No revenue trend logs found'}</span>
         </div>
       );
     }
@@ -236,7 +238,7 @@ export default function RevenuePage() {
               {trendData[hoveredTrendIndex].revenue.toLocaleString()} SDG
             </span>
             <span style={{ fontSize: '10px', color: 'var(--primary)', fontWeight: '600' }}>
-              {trendData[hoveredTrendIndex].count} Voucher{trendData[hoveredTrendIndex].count !== 1 ? 's' : ''}
+              {trendData[hoveredTrendIndex].count} {isRtl ? 'كرت' : (trendData[hoveredTrendIndex].count !== 1 ? 'Vouchers' : 'Voucher')}
             </span>
           </div>
         )}
@@ -250,7 +252,7 @@ export default function RevenuePage() {
       return (
         <div style={{ height: '180px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', gap: '8px' }}>
           <TrendingUp size={32} style={{ opacity: 0.5 }} />
-          <span style={{ fontSize: '12px' }}>No daily income logs found</span>
+          <span style={{ fontSize: '12px' }}>{isRtl ? 'لم يتم العثور على سجلات الدخل اليومي' : 'No daily income logs found'}</span>
         </div>
       );
     }
@@ -343,7 +345,7 @@ export default function RevenuePage() {
             if (dateParts.length === 3) {
               const [y, m, d] = dateParts.map(Number);
               const date = new Date(y, m - 1, d);
-              const dayName = date.toLocaleDateString('en-US', { weekday: 'short' });
+              const dayName = date.toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', { weekday: 'short' });
               shortLabel = `${dayName} ${dateParts[1]}/${dateParts[2]}`;
             }
 
@@ -421,8 +423,8 @@ export default function RevenuePage() {
                 if (parts.length === 3) {
                   const [y, m, d] = parts.map(Number);
                   const date = new Date(y, m - 1, d);
-                  const dayName = date.toLocaleDateString('en-US', { weekday: 'long' });
-                  return `${dayName}, ${dateStr}`;
+                  const dayName = date.toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', { weekday: 'long' });
+                  return `${dayName}، ${dateStr}`;
                 }
                 return dateStr;
               })()}
@@ -431,7 +433,7 @@ export default function RevenuePage() {
               {dailyData[hoveredDailyIndex].revenue.toLocaleString()} SDG
             </span>
             <span style={{ fontSize: '10px', color: 'var(--primary)', fontWeight: '600' }}>
-              {dailyData[hoveredDailyIndex].count} Voucher{dailyData[hoveredDailyIndex].count !== 1 ? 's' : ''}
+              {dailyData[hoveredDailyIndex].count} {isRtl ? 'كرت' : (dailyData[hoveredDailyIndex].count !== 1 ? 'Vouchers' : 'Voucher')}
             </span>
             {Object.keys(dailyData[hoveredDailyIndex].profiles).length > 0 && (
               <div style={{
@@ -466,26 +468,26 @@ export default function RevenuePage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '32px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message="Calculating revenue analytics..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message={isRtl ? 'جاري حساب إحصائيات الإيرادات...' : 'Calculating revenue analytics...'} />}
 
       {/* Screen Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
-          Revenue Dashboard
+          {isRtl ? 'لوحة الإيرادات' : 'Revenue Dashboard'}
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           {stats && (
             <span style={{ fontSize: '11px', fontWeight: '600', color: 'var(--foreground)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Calendar size={12} color="var(--primary)" />
               <span>
-                {datePreset === 'all' ? 'All Time' : `${startDate || '...'} to ${endDate || '...'}`}
+                {datePreset === 'all' ? (isRtl ? 'كل الوقت' : 'All Time') : `${startDate || '...'} ${isRtl ? 'إلى' : 'to'} ${endDate || '...'}`}
               </span>
             </span>
           )}
           <button 
             onClick={() => mutate()} 
             disabled={isLoading || isValidating} 
-            title="Refresh Data"
+            title={isRtl ? 'تحديث البيانات' : 'Refresh Data'}
             style={{ 
               padding: '6px', 
               borderRadius: '8px', 
@@ -522,7 +524,7 @@ export default function RevenuePage() {
       }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
           <span style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Calendar size={13} color="var(--primary)" /> Filter Period:
+            <Calendar size={13} color="var(--primary)" /> {isRtl ? 'تصفية الفترة:' : 'Filter Period:'}
           </span>
           <div style={{ 
             display: 'flex', 
@@ -532,11 +534,11 @@ export default function RevenuePage() {
             padding: '2px' 
           }}>
             {(['all', '7d', '30d', 'thisMonth', 'custom'] as const).map((preset) => {
-              const label = preset === 'all' ? 'All Time' 
-                          : preset === '7d' ? '7 Days' 
-                          : preset === '30d' ? '30 Days' 
-                          : preset === 'thisMonth' ? 'This Month' 
-                          : 'Custom';
+              const label = preset === 'all' ? (isRtl ? 'كل الوقت' : 'All Time') 
+                          : preset === '7d' ? (isRtl ? '٧ أيام' : '7 Days') 
+                          : preset === '30d' ? (isRtl ? '٣٠ يوماً' : '30 Days') 
+                          : preset === 'thisMonth' ? (isRtl ? 'هذا الشهر' : 'This Month') 
+                          : (isRtl ? 'مخصص' : 'Custom');
               const active = datePreset === preset;
               return (
                 <button
@@ -564,7 +566,7 @@ export default function RevenuePage() {
         {datePreset === 'custom' && (
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>From:</span>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{isRtl ? 'من:' : 'From:'}</span>
               <input 
                 type="date" 
                 value={startDate}
@@ -581,7 +583,7 @@ export default function RevenuePage() {
               />
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>To:</span>
+              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{isRtl ? 'إلى:' : 'To:'}</span>
               <input 
                 type="date" 
                 value={endDate}
@@ -603,7 +605,7 @@ export default function RevenuePage() {
 
       {error ? (
         <div style={{ padding: '24px', textAlign: 'center', backgroundColor: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '12px', marginTop: '20px' }}>
-          <p style={{ color: '#ef4444', fontSize: '13px', margin: 0 }}>Failed to sync revenue database. Please retry.</p>
+          <p style={{ color: '#ef4444', fontSize: '13px', margin: 0 }}>{isRtl ? 'فشل في مزامنة قاعدة بيانات الإيرادات. يرجى إعادة المحاولة.' : 'Failed to sync revenue database. Please retry.'}</p>
         </div>
       ) : stats ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
@@ -614,28 +616,28 @@ export default function RevenuePage() {
             {/* Metric 1: Total Revenue */}
             <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', borderRadius: '12px' }}>
               <span style={{ fontSize: '10px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                Total Revenue
+                {isRtl ? 'إجمالي الإيرادات' : 'Total Revenue'}
               </span>
               <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--foreground)', fontFamily: 'monospace' }}>
                 {stats.totalRevenue.toLocaleString()} <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>SDG</span>
               </span>
               <span style={{ fontSize: '10px', color: '#22c55e', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '2px', marginTop: '2px' }}>
                 <TrendingUp size={12} />
-                <span>All time accumulated</span>
+                <span>{isRtl ? 'تراكمي لجميع الأوقات' : 'All time accumulated'}</span>
               </span>
             </div>
 
             {/* Metric 2: Total Vouchers */}
             <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '4px', borderRadius: '12px' }}>
               <span style={{ fontSize: '10px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px' }}>
-                Vouchers Logged
+                {isRtl ? 'الكروت المسجلة' : 'Vouchers Logged'}
               </span>
               <span style={{ fontSize: '20px', fontWeight: '800', color: 'var(--foreground)', fontFamily: 'monospace' }}>
                 {stats.totalVouchers}
               </span>
               <span style={{ fontSize: '10px', color: 'var(--primary)', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '2px', marginTop: '2px' }}>
                 <Ticket size={12} />
-                <span>Active integrations</span>
+                <span>{isRtl ? 'عمليات الربط النشطة' : 'Active integrations'}</span>
               </span>
             </div>
 
@@ -648,7 +650,7 @@ export default function RevenuePage() {
             <div className="glass-card" style={{ padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                 <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-                  Income Trends
+                  {isRtl ? 'اتجاهات الإيرادات' : 'Income Trends'}
                 </h3>
                 
                 {/* Tab Selector */}
@@ -673,7 +675,7 @@ export default function RevenuePage() {
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    Weekly
+                    {isRtl ? 'أسبوعي' : 'Weekly'}
                   </button>
                   <button
                     onClick={() => setGroupPeriod('month')}
@@ -689,7 +691,7 @@ export default function RevenuePage() {
                       transition: 'all 0.2s ease'
                     }}
                   >
-                    Monthly
+                    {isRtl ? 'شهري' : 'Monthly'}
                   </button>
                 </div>
               </div>
@@ -700,7 +702,7 @@ export default function RevenuePage() {
             {/* Section 2: Daily Revenue Trend (Last 30 Days) */}
             <div className="glass-card" style={{ padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>
-                Daily Performance <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'none', fontWeight: 'normal' }}>(Last 30 days)</span>
+                {isRtl ? 'الأداء اليومي' : 'Daily Performance'} <span style={{ fontSize: '9px', color: 'var(--text-muted)', textTransform: 'none', fontWeight: 'normal' }}>{isRtl ? '(آخر ٣٠ يوماً)' : '(Last 30 days)'}</span>
               </h3>
               {renderDailyAreaChart()}
             </div>
@@ -710,10 +712,10 @@ export default function RevenuePage() {
           {/* Section 3: Profile Comparison (Income Split) */}
           <div className="glass-card" style={{ padding: '16px', borderRadius: '12px' }}>
             <h3 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--foreground)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '16px' }}>
-              Profile Revenue Split
+              {isRtl ? 'توزيع إيرادات الباقات' : 'Profile Revenue Split'}
             </h3>
             {profileData.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '12px', textAlign: 'center', padding: '16px' }}>No profile details available</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '12px', textAlign: 'center', padding: '16px' }}>{isRtl ? 'لا توجد تفاصيل للباقات المتاحة' : 'No profile details available'}</p>
             ) : (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '12px' }}>
                 {profileData.map((item, idx) => (
@@ -726,7 +728,7 @@ export default function RevenuePage() {
                         </span>
                       </div>
                       <span style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-muted)' }}>
-                        {item.count} voucher{item.count !== 1 ? 's' : ''}
+                        {item.count} {isRtl ? 'كرت' : (item.count !== 1 ? 'vouchers' : 'voucher')}
                       </span>
                     </div>
                     
@@ -741,8 +743,8 @@ export default function RevenuePage() {
                     </div>
 
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '9.5px', color: 'var(--text-muted)' }}>
-                      <span>Income Share: {item.percentage}%</span>
-                      <span>Avg: {(Math.round((item.revenue / item.count) * 100) / 100).toLocaleString()} SDG/voucher</span>
+                      <span>{isRtl ? 'حصة الدخل:' : 'Income Share:'} {item.percentage}%</span>
+                      <span>{isRtl ? 'المعدل:' : 'Avg:'} {(Math.round((item.revenue / item.count) * 100) / 100).toLocaleString()} {isRtl ? 'ج.س/كرت' : 'SDG/voucher'}</span>
                     </div>
                   </div>
                 ))}
@@ -754,7 +756,7 @@ export default function RevenuePage() {
         <div style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: '40px', marginTop: '40px', display: 'flex', flexDirection: 'column', backgroundColor: 'var(--card-bg)', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
           <TrendingUp size={44} color="var(--text-muted)" style={{ opacity: 0.5 }} />
           <p style={{ marginTop: '12px', color: 'var(--text-muted)', textAlign: 'center', fontSize: '13.5px', fontWeight: '500' }}>
-            Connect a router to view revenue statistics.
+            {isRtl ? 'قم بتوصيل راوتر لعرض إحصائيات الإيرادات.' : 'Connect a router to view revenue statistics.'}
           </p>
         </div>
       )}

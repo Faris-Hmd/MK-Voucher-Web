@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ShieldCheck, Copy, Check, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, Copy, Check, ChevronDown, Terminal, X } from 'lucide-react';
 import { generateCloudScriptAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { auth } from '@/lib/firebase';
 
 type RouterModel = 'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ac3' | 'hap-ax3' | 'hap-ax-lite' | 'chr' | 'other';
@@ -61,9 +62,34 @@ const TIMEZONE_ORDER = [
   'UTC',
 ];
 
+const getTimezoneLabel = (tz: string, isRtl: boolean) => {
+  if (isRtl) {
+    const RTL_TIMEZONE_LABELS: Record<string, string> = {
+      'Asia/Riyadh': 'الرياض (المملكة العربية السعودية)',
+      'Asia/Dubai': 'دبي (الإمارات العربية المتحدة)',
+      'Asia/Kuwait': 'الكويت',
+      'Asia/Qatar': 'قطر',
+      'Asia/Bahrain': 'البحرين',
+      'Asia/Muscat': 'مسقط (عمان)',
+      'Asia/Amman': 'عمان (الأردن)',
+      'Asia/Beirut': 'بيروت (لبنان)',
+      'Asia/Damascus': 'دمشق (سوريا)',
+      'Asia/Baghdad': 'بغداد (العراق)',
+      'Africa/Khartoum': 'الخرطوم (السودان)',
+      'Africa/Cairo': 'القاهرة (مصر)',
+      'Europe/London': 'لندن (GMT)',
+      'Europe/Istanbul': 'إسطنبول',
+      'UTC': 'التوقيت العالمي الموحد (UTC)',
+    };
+    return RTL_TIMEZONE_LABELS[tz] || tz;
+  }
+  return TIMEZONE_LABELS[tz] || tz;
+};
+
 export default function RegisterRouterPage() {
   const router = useRouter();
   const { showAlert } = useModal();
+  const { t, isRtl } = useLanguage();
   const [isLoading, setIsLoading] = useState(false);
 
   const [deviceName, setDeviceName] = useState('');
@@ -81,18 +107,19 @@ export default function RegisterRouterPage() {
     }
   }, []);
 
-  // Script state — no modal, just inline copy button
+  // Script state — with modal popup and inline fallback
   const [generatedScript, setGeneratedScript] = useState('');
   const [copied, setCopied] = useState(false);
+  const [showScriptModal, setShowScriptModal] = useState(false);
 
   const handleGenerateScript = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!deviceName.trim()) {
-      showAlert('Required Field', 'Please fill out the Device Label.', 'warning');
+      showAlert(t('registerRouter.requiredFieldTitle'), t('registerRouter.requiredFieldDesc'), 'warning');
       return;
     }
     if (!ownerEmail.trim()) {
-      showAlert('Required Field', 'Please enter the owner email.', 'warning');
+      showAlert(t('registerRouter.requiredFieldTitle'), t('registerRouter.ownerRequiredDesc'), 'warning');
       return;
     }
 
@@ -115,12 +142,13 @@ export default function RegisterRouterPage() {
       });
       if (data && data.script) {
         setGeneratedScript(data.script);
+        setShowScriptModal(true);
       } else {
         throw new Error('No script content returned from server.');
       }
     } catch (e: any) {
       console.error(e);
-      showAlert('Generation Failed', `Failed to generate terminal script: ${e.message}`, 'error');
+      showAlert(t('registerRouter.generationFailed'), t('registerRouter.generationFailedDesc', { error: e.message }), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -130,7 +158,8 @@ export default function RegisterRouterPage() {
     const handleCopySuccess = () => {
       setCopied(true);
       setTimeout(() => {
-        showAlert('Copied', 'Script copied to clipboard! Returning to active gateways list.', 'success');
+        showAlert(t('registerRouter.copySuccessTitle'), t('registerRouter.copySuccessDesc'), 'success');
+        setShowScriptModal(false);
         router.push('/');
       }, 300);
     };
@@ -144,9 +173,9 @@ export default function RegisterRouterPage() {
       textArea.select();
       try {
         if (document.execCommand('copy')) handleCopySuccess();
-        else showAlert('Copy Failed', 'Please copy the text manually.', 'warning');
+        else showAlert(t('registerRouter.copyFailed'), t('registerRouter.copyFailedDesc'), 'warning');
       } catch {
-        showAlert('Copy Failed', 'Please copy the text manually.', 'warning');
+        showAlert(t('registerRouter.copyFailed'), t('registerRouter.copyFailedDesc'), 'warning');
       }
       document.body.removeChild(textArea);
     };
@@ -179,14 +208,14 @@ export default function RegisterRouterPage() {
             color: 'var(--text-muted)'
           }}
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={20} style={{ transform: isRtl ? 'rotate(180deg)' : 'none' }} />
         </button>
         <div>
           <h2 style={{ fontSize: '20px', fontWeight: '800', margin: 0, color: 'var(--foreground)', letterSpacing: '-0.4px' }}>
-            Register New Router
+            {t('registerRouter.title')}
           </h2>
           <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '2px 0 0' }}>
-            Create a cloud management profile &amp; generate a connection script
+            {t('registerRouter.subtitle')}
           </p>
         </div>
       </div>
@@ -195,11 +224,11 @@ export default function RegisterRouterPage() {
 
         {/* Device Label */}
         <div>
-          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Device Label / Profile Name</label>
+          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('registerRouter.deviceLabel')}</label>
           <input
             type="text"
             className="input-field"
-            placeholder="e.g. Living Room AP"
+            placeholder={t('registerRouter.deviceLabelPlaceholder')}
             value={deviceName}
             onChange={e => setDeviceName(e.target.value)}
             required
@@ -209,7 +238,7 @@ export default function RegisterRouterPage() {
 
         {/* Hardware Model — dropdown matching settings style */}
         <div>
-          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Hardware Model</label>
+          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('registerRouter.hardwareModel')}</label>
           <div style={{ position: 'relative' }}>
             <button
               type="button"
@@ -228,7 +257,9 @@ export default function RegisterRouterPage() {
                 height: '40px',
               }}
             >
-              <span style={{ fontSize: '13px', fontWeight: '600' }}>{MODEL_LABELS[routerModel]}</span>
+              <span style={{ fontSize: '13px', fontWeight: '600' }}>
+                {routerModel === 'other' ? (isRtl ? 'أخرى' : 'Other') : MODEL_LABELS[routerModel]}
+              </span>
               <ChevronDown
                 size={16}
                 style={{
@@ -261,7 +292,7 @@ export default function RegisterRouterPage() {
                           padding: '8px 10px',
                           fontSize: '12px',
                           borderRadius: '6px',
-                          textAlign: 'left',
+                          textAlign: isRtl ? 'right' : 'left',
                           width: '100%',
                           backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
                           color: isSelected ? '#fff' : 'var(--foreground)',
@@ -270,7 +301,7 @@ export default function RegisterRouterPage() {
                           display: 'block',
                         }}
                       >
-                        {MODEL_LABELS[model]}
+                        {model === 'other' ? (isRtl ? 'أخرى' : 'Other') : MODEL_LABELS[model]}
                       </button>
                     );
                   })}
@@ -282,7 +313,7 @@ export default function RegisterRouterPage() {
 
         {/* System Timezone — dropdown matching Hardware Model style */}
         <div>
-          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>System Timezone</label>
+          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('registerRouter.timezone')}</label>
           <div style={{ position: 'relative' }}>
             <button
               type="button"
@@ -301,7 +332,7 @@ export default function RegisterRouterPage() {
                 height: '40px',
               }}
             >
-              <span style={{ fontSize: '13px', fontWeight: '600' }}>{TIMEZONE_LABELS[timezone] || timezone}</span>
+              <span style={{ fontSize: '13px', fontWeight: '600' }}>{getTimezoneLabel(timezone, isRtl)}</span>
               <ChevronDown
                 size={16}
                 style={{
@@ -334,7 +365,7 @@ export default function RegisterRouterPage() {
                           padding: '8px 10px',
                           fontSize: '12px',
                           borderRadius: '6px',
-                          textAlign: 'left',
+                          textAlign: isRtl ? 'right' : 'left',
                           width: '100%',
                           backgroundColor: isSelected ? 'var(--primary)' : 'transparent',
                           color: isSelected ? '#fff' : 'var(--foreground)',
@@ -343,7 +374,7 @@ export default function RegisterRouterPage() {
                           display: 'block',
                         }}
                       >
-                        {TIMEZONE_LABELS[tz] || tz}
+                        {getTimezoneLabel(tz, isRtl)}
                       </button>
                     );
                   })}
@@ -355,18 +386,18 @@ export default function RegisterRouterPage() {
 
         {/* Owner Email (single) */}
         <div>
-          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Owner Email</label>
+          <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('registerRouter.ownerEmail')}</label>
           <input
             type="email"
             className="input-field"
-            placeholder="owner@example.com"
+            placeholder={t('registerRouter.ownerEmailPlaceholder')}
             value={ownerEmail}
             onChange={e => setOwnerEmail(e.target.value)}
             required
             style={{ width: '100%' }}
           />
           <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '4px' }}>
-            Additional owners can be added from Settings after registration.
+            {t('registerRouter.ownerEmailHelp')}
           </p>
         </div>
 
@@ -374,7 +405,7 @@ export default function RegisterRouterPage() {
         {/* Admin Credentials */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
           <div>
-            <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Admin Username</label>
+            <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('registerRouter.adminUser')}</label>
             <input
               type="text"
               className="input-field"
@@ -385,11 +416,11 @@ export default function RegisterRouterPage() {
             />
           </div>
           <div>
-            <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Admin Password</label>
+            <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('registerRouter.adminPass')}</label>
             <input
               type="password"
               className="input-field"
-              placeholder="Leave empty if none"
+              placeholder={t('registerRouter.adminPassPlaceholder')}
               value={pass}
               onChange={e => setPass(e.target.value)}
               style={{ width: '100%' }}
@@ -405,13 +436,13 @@ export default function RegisterRouterPage() {
             style={{ width: '100%', gap: '8px', display: 'flex', justifyContent: 'center', alignItems: 'center', height: '48px', borderRadius: '12px' }}
             disabled={isLoading}
           >
-            {isLoading ? 'Communicating with VPS...' : 'Generate Terminal Script'}
+            {isLoading ? t('registerRouter.submitting') : t('registerRouter.generateBtn')}
           </button>
         </div>
       </form>
 
-      {/* Inline Copy Button — shown after script is generated, no modal */}
-      {generatedScript && (
+      {/* Inline Copy Button — fallback after script is generated if modal is closed */}
+      {generatedScript && !showScriptModal && (
         <div
           className="glass-card"
           style={{
@@ -421,17 +452,18 @@ export default function RegisterRouterPage() {
             alignItems: 'center',
             justifyContent: 'space-between',
             gap: '12px',
-            borderLeft: '4px solid var(--primary)',
+            borderLeft: isRtl ? 'none' : '4px solid var(--primary)',
+            borderRight: isRtl ? '4px solid var(--primary)' : 'none',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <ShieldCheck size={20} color="var(--primary)" />
             <div>
               <p style={{ margin: 0, fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>
-                RouterOS Script Ready
+                {t('registerRouter.scriptReady')}
               </p>
               <p style={{ margin: '2px 0 0', fontSize: '11px', color: 'var(--text-muted)' }}>
-                Copy and paste into WinBox Terminal or SSH session.
+                {t('registerRouter.scriptReadyDesc')}
               </p>
             </div>
           </div>
@@ -455,8 +487,123 @@ export default function RegisterRouterPage() {
             }}
           >
             {copied ? <Check size={15} /> : <Copy size={15} />}
-            {copied ? 'Copied!' : 'Copy Script'}
+            {copied ? t('registerRouter.copied') : t('registerRouter.copyScript')}
           </button>
+        </div>
+      )}
+
+      {/* Script Copy Popup Modal */}
+      {showScriptModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(0, 0, 0, 0.75)',
+          backdropFilter: 'blur(12px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '20px',
+        }}>
+          <div 
+            className="glass-card" 
+            style={{
+              maxWidth: '560px',
+              width: '100%',
+              backgroundColor: 'var(--card-bg)',
+              border: '1px solid var(--glass-border)',
+              borderRadius: '20px',
+              padding: '24px',
+              boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              color: 'var(--foreground)',
+              animation: 'fadeIn 0.2s ease-out',
+            }}
+          >
+            {/* Modal Header */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Terminal size={22} color="var(--primary)" />
+                <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '800', letterSpacing: '-0.4px' }}>
+                  {t('registerRouter.gatewayScriptTitle')}
+                </h3>
+              </div>
+              <button 
+                onClick={() => setShowScriptModal(false)}
+                style={{ 
+                  background: 'transparent', 
+                  border: 'none', 
+                  color: 'var(--text-muted)', 
+                  cursor: 'pointer',
+                  padding: '4px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  borderRadius: '50%',
+                  transition: 'background-color 0.2s',
+                }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div>
+              <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--foreground)', fontWeight: '600', lineHeight: '1.5' }}>
+                {t('registerRouter.modalInstruction')}
+              </p>
+              <p style={{ margin: '8px 0 0', fontSize: '12px', color: 'var(--text-muted)', lineHeight: '1.5' }}>
+                {t('registerRouter.modalWinboxHelp')}
+              </p>
+            </div>
+
+            {/* Modal Actions */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
+              <button
+                type="button"
+                onClick={() => setShowScriptModal(false)}
+                style={{
+                  padding: '10px 20px',
+                  borderRadius: '10px',
+                  border: '1.5px solid var(--glass-border)',
+                  backgroundColor: 'var(--secondary)',
+                  color: 'var(--foreground)',
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s',
+                }}
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={copyScript}
+                style={{
+                  padding: '10px 24px',
+                  borderRadius: '10px',
+                  border: 'none',
+                  backgroundColor: copied ? 'var(--accent)' : 'var(--primary)',
+                  color: '#fff',
+                  fontSize: '13px',
+                  fontWeight: '700',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  cursor: 'pointer',
+                  transition: 'background-color 0.2s',
+                }}
+              >
+                {copied ? <Check size={16} /> : <Copy size={16} />}
+                {copied ? t('registerRouter.copied') : t('registerRouter.copyScript')}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

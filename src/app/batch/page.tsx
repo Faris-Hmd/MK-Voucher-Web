@@ -8,6 +8,8 @@ import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 import { jsPDF } from 'jspdf';
 
+import { useLanguage } from '@/context/LanguageContext';
+
 const chunkArray = <T,>(arr: T[], size: number): T[][] => {
   const chunks: T[][] = [];
   for (let i = 0; i < arr.length; i += size) {
@@ -16,9 +18,9 @@ const chunkArray = <T,>(arr: T[], size: number): T[][] => {
   return chunks;
 };
 
-const getRemainingTimeStr = (remainingSeconds: number | null | undefined) => {
+const getRemainingTimeStr = (remainingSeconds: number | null | undefined, t: any) => {
   if (remainingSeconds === undefined || remainingSeconds === null) return '';
-  if (remainingSeconds <= 0) return 'Expired';
+  if (remainingSeconds <= 0) return t('batch.remainExpired');
 
   const totalMinutes = Math.floor(remainingSeconds / 60);
   const totalHours = Math.floor(totalMinutes / 60);
@@ -28,15 +30,16 @@ const getRemainingTimeStr = (remainingSeconds: number | null | undefined) => {
   const remainingMinutes = totalMinutes % 60;
 
   if (totalDays > 0) {
-    return `${totalDays}d ${remainingHours}h remain`;
+    return t('batch.daysHoursRemain').replace('{days}', String(totalDays)).replace('{hours}', String(remainingHours));
   }
   if (totalHours > 0) {
-    return `${totalHours}h ${remainingMinutes}m remain`;
+    return t('batch.hoursMinsRemain').replace('{hours}', String(totalHours)).replace('{mins}', String(remainingMinutes));
   }
-  return `${totalMinutes}m remain`;
+  return t('batch.minsRemain').replace('{mins}', String(totalMinutes));
 };
 
 export default function BatchPage() {
+  const { t, isRtl } = useLanguage();
   const { showAlert, showConfirm } = useModal();
   const [selectedBatch, setSelectedBatch] = useState<any | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,7 +83,7 @@ export default function BatchPage() {
       const data = await fetchVoucherBatchDetailAPI(batch.profile, batch.comment);
       setSelectedBatch(data);
     } catch (e: any) {
-      showAlert('Error', 'Failed to load batch details: ' + e.message, 'error');
+      showAlert(t('batch.errorTitle'), t('batch.failedLoadDetails') + e.message, 'error');
     } finally {
       setLoadingBatchDetails(false);
     }
@@ -148,7 +151,7 @@ export default function BatchPage() {
     const diffMs = now.getTime() - dateObj.getTime();
 
     if (diffMs < 0) {
-      return 'created just now';
+      return t('batch.createdJustNow');
     }
 
     const diffMins = Math.floor(diffMs / (1000 * 60));
@@ -156,11 +159,11 @@ export default function BatchPage() {
     const diffDays = Math.floor(diffHours / 24);
 
     if (diffDays > 0) {
-      return `created ${diffDays} day${diffDays !== 1 ? 's' : ''} ago`;
+      return t('batch.createdDaysAgo').replace('{count}', String(diffDays));
     } else if (diffHours > 0) {
-      return `created ${diffHours} hour${diffHours !== 1 ? 's' : ''} ago`;
+      return t('batch.createdHoursAgo').replace('{count}', String(diffHours));
     } else {
-      return `created ${Math.max(1, diffMins)} min${diffMins !== 1 ? 's' : ''} ago`;
+      return t('batch.createdMinsAgo').replace('{count}', String(Math.max(1, diffMins)));
     }
   };
 
@@ -279,17 +282,17 @@ export default function BatchPage() {
 
   const handleDeleteGroup = async (prof: string, userNames: string[]) => {
     showConfirm(
-      'Delete Vouchers',
-      `Are you sure you want to delete all ${userNames.length} vouchers in profile ${prof}?`,
+      t('batch.deleteBatch'),
+      t('batch.deleteGroupConfirm').replace('{count}', String(userNames.length)).replace('{profile}', prof),
       async () => {
         setIsDeleting(true);
         try {
           await deleteVouchersAPI(userNames);
           setSelectedBatch(null);
           mutate();
-          showAlert('Deleted', 'Vouchers deleted successfully.', 'success');
+          showAlert(t('batch.deletedTitle'), t('batch.deletedSuccessMsg'), 'success');
         } catch (e) {
-          showAlert('Delete Failed', 'Failed to delete group', 'error');
+          showAlert(t('batch.deleteFailedTitle'), t('batch.deleteFailedMsg'), 'error');
         } finally {
           setIsDeleting(false);
         }
@@ -628,18 +631,18 @@ export default function BatchPage() {
     });
 
     return (
-      <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-        {isDeleting && <LoadingSpinner overlay message="Deleting vouchers..." />}
-        {(isLoading || loadingBatchDetails) && <LoadingSpinner overlay message="Loading batch details..." />}
+      <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
+        {isDeleting && <LoadingSpinner overlay message={t('batch.deletingVouchers')} />}
+        {(isLoading || loadingBatchDetails) && <LoadingSpinner overlay message={t('batch.loadingBatchDetails')} />}
 
         <div className="no-print">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '16px' }}>
             <button onClick={() => { setSelectedBatch(null); setSearchQuery(''); setFilterStatus('active'); }} style={{ padding: '6px' }}>
-              <ArrowLeft size={20} color="var(--primary)" />
+              <ArrowLeft size={20} color="var(--primary)" style={{ transform: isRtl ? 'rotate(180deg)' : 'none' }} />
             </button>
             <div style={{ flex: 1 }}>
               <h2 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--foreground)' }}>
-                {selectedBatch.isProfileGroup ? 'Profile Details' : 'Batch Details'}
+                {selectedBatch.isProfileGroup ? t('batch.profileDetails') : t('batch.batchDetails')}
               </h2>
               <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{selectedBatch.profile}</span>
             </div>
@@ -688,7 +691,7 @@ export default function BatchPage() {
 
             <div className="batch-detail-header-actions">
               <button className="btn-primary" style={{ padding: '0 16px', height: '40px', borderRadius: '10px', gap: '6px', fontSize: '13px', fontWeight: '750' }} onClick={handlePrintGroup}>
-                <Printer size={15} /> Print/Share PDF ({selectedBatch.unusedCount})
+                <Printer size={15} /> {t('batch.printSharePdf').replace('{count}', String(selectedBatch.unusedCount))}
               </button>
               <button
                 onClick={() => {
@@ -707,7 +710,7 @@ export default function BatchPage() {
                   cursor: 'pointer'
                 }}
                 disabled={isDeleting}
-                title="Delete Batch"
+                title={t('batch.deleteBatch')}
               >
                 <Trash2 size={16} color="#ef4444" />
               </button>
@@ -717,7 +720,7 @@ export default function BatchPage() {
           <div className="batch-stats-grid">
             <div className="stat-counter-card total">
               <div className="stat-counter-info">
-                <span className="stat-counter-label">Total</span>
+                <span className="stat-counter-label">{t('batch.totalLabel')}</span>
                 <span className="stat-counter-value">{selectedBatch.originalCount}</span>
               </div>
               <div className="stat-counter-icon-wrapper">
@@ -726,7 +729,7 @@ export default function BatchPage() {
             </div>
             <div className="stat-counter-card unused">
               <div className="stat-counter-info">
-                <span className="stat-counter-label">Unused</span>
+                <span className="stat-counter-label">{t('batch.unusedLabel')}</span>
                 <span className="stat-counter-value">{selectedBatch.unusedCount}</span>
               </div>
               <div className="stat-counter-icon-wrapper">
@@ -735,7 +738,7 @@ export default function BatchPage() {
             </div>
             <div className="stat-counter-card active">
               <div className="stat-counter-info">
-                <span className="stat-counter-label">Active</span>
+                <span className="stat-counter-label">{t('batch.activeLabel')}</span>
                 <span className="stat-counter-value">{selectedBatch.activeCount}</span>
               </div>
               <div className="stat-counter-icon-wrapper">
@@ -744,7 +747,7 @@ export default function BatchPage() {
             </div>
             <div className="stat-counter-card expired">
               <div className="stat-counter-info">
-                <span className="stat-counter-label">Expired</span>
+                <span className="stat-counter-label">{t('batch.expiredLabel')}</span>
                 <span className="stat-counter-value">{selectedBatch.expiredCount || 0}</span>
               </div>
               <div className="stat-counter-icon-wrapper">
@@ -755,10 +758,10 @@ export default function BatchPage() {
 
 
           <div style={{ display: 'flex', alignItems: 'center', backgroundColor: 'var(--secondary)', borderRadius: '12px', padding: '0 12px', height: '40px', border: '1.5px solid var(--glass-border)', marginBottom: '12px' }}>
-            <Search size={15} color="var(--text-muted)" style={{ marginRight: '8px' }} />
+            <Search size={15} color="var(--text-muted)" style={{ marginInlineEnd: '8px' }} />
             <input
               style={{ flex: 1, backgroundColor: 'transparent', border: 'none', color: 'var(--foreground)', fontSize: '13px', outline: 'none' }}
-              placeholder="Search voucher code..."
+              placeholder={t('batch.searchVoucherPlaceholder')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -766,9 +769,9 @@ export default function BatchPage() {
 
           <div style={{ display: 'flex', gap: '8px', marginBottom: '16px', overflowX: 'auto', paddingBottom: '4px' }}>
             {[
-              { id: 'active', label: 'Active' },
-              { id: 'expired', label: 'Expired' },
-              { id: 'all', label: 'All' }
+              { id: 'active', label: t('batch.activeLabel') },
+              { id: 'expired', label: t('batch.expiredLabel') },
+              { id: 'all', label: t('common.all') }
             ].map(tab => {
               const isActive = filterStatus === tab.id;
               return (
@@ -1049,14 +1052,14 @@ export default function BatchPage() {
         <div className="no-print">
           {displayedUnused.length === 0 && displayedInUse.length === 0 && displayedExpired.length === 0 && (
             <div style={{ textAlign: 'center', padding: '32px 16px', color: 'var(--text-muted)', fontSize: '13px' }}>
-              No vouchers match the selected filter.
+              {t('batch.noMatchFilter')}
             </div>
           )}
 
           {displayedUnused.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
               <h3 style={{ fontSize: '11px', color: 'var(--primary)', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-                Unused Vouchers ({displayedUnused.length})
+                {t('batch.unusedVouchersTitle').replace('{count}', String(displayedUnused.length))}
               </h3>
               {displayedUnused.slice(0, filterStatus === 'all' ? 5 : undefined).map((u: any) => {
                 const name = getVoucherName(u);
@@ -1082,7 +1085,7 @@ export default function BatchPage() {
                       <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>{name}</span>
                     </div>
                     <span style={{ fontSize: '11px', color: isCopied ? 'var(--accent)' : 'var(--text-muted)' }}>
-                      {isCopied ? 'Copied!' : 'Click to copy'}
+                      {isCopied ? t('batch.copied') : t('batch.clickToCopy')}
                     </span>
                   </div>
                 );
@@ -1100,7 +1103,7 @@ export default function BatchPage() {
                     marginTop: '8px'
                   }}
                 >
-                  + {displayedUnused.length - 5} more unused vouchers
+                  {t('batch.moreUnused').replace('{count}', String(displayedUnused.length - 5))}
                 </div>
               )}
             </div>
@@ -1109,11 +1112,11 @@ export default function BatchPage() {
           {displayedInUse.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
               <h3 style={{ fontSize: '11px', color: '#f59e0b', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px' }}>
-                <span>Active Vouchers ({displayedInUse.length})</span>
+                <span>{t('batch.activeVouchersTitle').replace('{count}', String(displayedInUse.length))}</span>
                 <span style={{ textTransform: 'none', fontWeight: '600', display: 'flex', gap: '6px', alignItems: 'center' }}>
-                  <span style={{ color: '#22c55e' }}>{onlineCount} Online</span>
+                  <span style={{ color: '#22c55e' }}>{t('batch.onlineCount').replace('{count}', String(onlineCount))}</span>
                   <span style={{ color: 'var(--text-muted)' }}>•</span>
-                  <span style={{ color: '#f59e0b' }}>{offlineCount} Offline</span>
+                  <span style={{ color: '#f59e0b' }}>{t('batch.offlineCount').replace('{count}', String(offlineCount))}</span>
                 </span>
               </h3>
               {displayedInUse.map((u: any) => {
@@ -1139,7 +1142,7 @@ export default function BatchPage() {
                     </div>
 
                     {/* Column 2: Name */}
-                    <div className="user-col-info">
+                    <div className="user-col-info user-col-info-expanded">
                       <span className="user-name" style={{ fontWeight: '700' }}>
                         {name}
                       </span>
@@ -1170,7 +1173,7 @@ export default function BatchPage() {
                           return (
                             <span className="badge-time active">
                               <Clock size={10} />
-                              {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds) || 'Active'}
+                              {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds, t) || t('batch.badgeActive')}
                             </span>
                           );
                         }
@@ -1183,7 +1186,7 @@ export default function BatchPage() {
                             </span>
                           );
                         }
-                        return <span className="badge-unlimited">Unlimited</span>;
+                        return <span className="badge-unlimited">{t('batch.unlimited')}</span>;
                       })()}
                     </div>
 
@@ -1191,7 +1194,7 @@ export default function BatchPage() {
                     <div className="user-col-action">
                       <button
                         onClick={() => setSelectedVoucherInfo(u)}
-                        title="View Details"
+                        title={t('batch.viewBatchDetails')}
                         className="info-btn"
                       >
                         <Info size={15} />
@@ -1206,7 +1209,7 @@ export default function BatchPage() {
           {displayedExpired.length > 0 && (
             <div style={{ marginBottom: '16px' }}>
               <h3 style={{ fontSize: '11px', color: '#ef4444', fontWeight: '700', textTransform: 'uppercase', marginBottom: '8px' }}>
-                Expired Vouchers ({displayedExpired.length})
+                {t('batch.expiredVouchersTitle').replace('{count}', String(displayedExpired.length))}
               </h3>
               {displayedExpired.map((u: any) => {
                 const name = getVoucherName(u);
@@ -1228,7 +1231,7 @@ export default function BatchPage() {
                     </div>
 
                     {/* Column 2: Name */}
-                    <div className="user-col-info">
+                    <div className="user-col-info user-col-info-expanded">
                       <span className="user-name" style={{ fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
                         {name}
                       </span>
@@ -1251,7 +1254,7 @@ export default function BatchPage() {
                     <div className="user-col-time">
                       <span className="badge-time expired">
                         <Clock size={10} />
-                        Expired
+                        {t('batch.badgeExpired')}
                       </span>
                     </div>
 
@@ -1259,7 +1262,7 @@ export default function BatchPage() {
                     <div className="user-col-action">
                       <button
                         onClick={() => setSelectedVoucherInfo(u)}
-                        title="View Details"
+                        title={t('batch.viewBatchDetails')}
                         className="info-btn"
                       >
                         <Info size={15} />
@@ -1288,7 +1291,7 @@ export default function BatchPage() {
             zIndex: 9999,
             padding: '20px',
           }}>
-            <div className="glass-card" style={{
+            <div dir={isRtl ? 'rtl' : 'ltr'} className="glass-card" style={{
               padding: '24px',
               maxWidth: '400px',
               width: '100%',
@@ -1299,7 +1302,7 @@ export default function BatchPage() {
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h4 style={{ margin: 0, fontSize: '16px', fontWeight: '700', color: 'var(--foreground)' }}>
-                  Voucher Info
+                  {t('batch.voucherInfoTitle')}
                 </h4>
                 <button
                   onClick={() => setSelectedVoucherInfo(null)}
@@ -1320,29 +1323,29 @@ export default function BatchPage() {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Voucher Code:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailVoucherCode')}</span>
                   <span style={{ fontWeight: '700', color: 'var(--foreground)' }}>
                     {getVoucherName(selectedVoucherInfo)}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Status:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailStatus')}</span>
                   <span style={{
                     fontWeight: '700',
                     color: selectedVoucherInfo.isOnline ? '#22c55e' : '#f59e0b'
                   }}>
-                    {selectedVoucherInfo.isOnline ? 'ONLINE' : 'OFFLINE'}
+                    {selectedVoucherInfo.isOnline ? t('common.online').toUpperCase() : t('common.offline').toUpperCase()}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Profile:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailProfile')}</span>
                   <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>
                     {selectedVoucherInfo.profile}
                   </span>
                 </div>
                 {selectedVoucherInfo.deviceName && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Device Name:</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailDeviceName')}</span>
                     <span style={{ fontWeight: '600', color: 'var(--foreground)' }}>
                       {selectedVoucherInfo.deviceName}
                     </span>
@@ -1350,7 +1353,7 @@ export default function BatchPage() {
                 )}
                 {selectedVoucherInfo.ipAddress && (
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>IP Address:</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailIpAddress')}</span>
                     <span style={{ color: 'var(--foreground)' }}>
                       {selectedVoucherInfo.ipAddress}
                     </span>
@@ -1358,13 +1361,13 @@ export default function BatchPage() {
                 )}
                 <hr style={{ border: 'none', height: '1px', backgroundColor: 'var(--glass-border)' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Login Date:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailLoginDate')}</span>
                   <span style={{ color: 'var(--foreground)', fontWeight: '500' }}>
                     {selectedVoucherInfo.loginDate ? formatReadableDate(selectedVoucherInfo.loginDate) : 'N/A'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Expiration Date:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailExpirationDate')}</span>
                   <span style={{ color: 'var(--foreground)', fontWeight: '500' }}>
                     {selectedVoucherInfo.expDate ? formatReadableDate(selectedVoucherInfo.expDate) : 'N/A'}
                   </span>
@@ -1372,25 +1375,25 @@ export default function BatchPage() {
 
                 <hr style={{ border: 'none', height: '1px', backgroundColor: 'var(--glass-border)' }} />
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Connection Time:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailConnectionTime')}</span>
                   <span style={{ color: 'var(--primary)', fontWeight: '700' }}>
-                    {selectedVoucherInfo.isOnline ? (selectedVoucherInfo.uptime || '00:00:00') : 'N/A (Offline)'}
+                    {selectedVoucherInfo.isOnline ? (selectedVoucherInfo.uptime || '00:00:00') : t('batch.offlineN_A')}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Session Download:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailDownload')}</span>
                   <span style={{ color: 'var(--foreground)' }}>
                     {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesOut ? formatBytes(selectedVoucherInfo.bytesOut) : '0 MB'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Session Upload:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailUpload')}</span>
                   <span style={{ color: 'var(--foreground)' }}>
                     {selectedVoucherInfo.isOnline && selectedVoucherInfo.bytesIn ? formatBytes(selectedVoucherInfo.bytesIn) : '0 MB'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Total Session Traffic:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>{t('batch.detailTotalTraffic')}</span>
                   <span style={{ color: 'var(--primary)', fontWeight: '700' }}>
                     {selectedVoucherInfo.isOnline ? formatBytes((parseInt(selectedVoucherInfo.bytesIn) || 0) + (parseInt(selectedVoucherInfo.bytesOut) || 0)) : '0 MB'}
                   </span>
@@ -1402,7 +1405,7 @@ export default function BatchPage() {
                 style={{ marginTop: '10px' }}
                 onClick={() => setSelectedVoucherInfo(null)}
               >
-                Close
+                {t('batch.closeBtn')}
               </button>
             </div>
           </div>
@@ -1414,19 +1417,19 @@ export default function BatchPage() {
   if (isLoading && batches.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
-        <LoadingSpinner message="Loading voucher batches..." />
+        <LoadingSpinner message={t('batch.loadingVoucherBatches')} />
       </div>
     );
   }
 
   return (
-    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isDeleting && <LoadingSpinner overlay message="Deleting vouchers..." />}
-      {loadingBatchDetails && <LoadingSpinner overlay message="Loading batch details..." />}
-      {(isLoading || isValidating) && !loadingBatchDetails && <LoadingSpinner overlay message="Loading voucher batches..." />}
+    <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
+      {isDeleting && <LoadingSpinner overlay message={t('batch.deletingVouchers')} />}
+      {loadingBatchDetails && <LoadingSpinner overlay message={t('batch.loadingBatchDetails')} />}
+      {(isLoading || isValidating) && !loadingBatchDetails && <LoadingSpinner overlay message={t('batch.loadingVoucherBatches')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-          BATCH & PRINT
+          {t('batch.title').toUpperCase()}
         </h2>
         <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px' }}>
           {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
@@ -1448,7 +1451,7 @@ export default function BatchPage() {
             transition: 'all 0.2s ease',
           }}
         >
-          Group by Batch
+          {t('batch.groupByBatch')}
         </button>
         <button
           onClick={() => setGroupBy('profile')}
@@ -1464,7 +1467,7 @@ export default function BatchPage() {
             transition: 'all 0.2s ease',
           }}
         >
-          Group by Profile
+          {t('batch.groupByProfile')}
         </button>
       </div>
 
@@ -1490,13 +1493,13 @@ export default function BatchPage() {
             </div>
 
             {/* Column 2: Name */}
-            <div className="user-col-info">
+            <div className="user-col-info user-col-info-expanded">
               <span className="user-name">
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
               </span>
               <span className="batch-count-display">
                 <span className="batch-count-desktop">
-                  {batch.unusedCount || 0} unused of {batch.originalCount || 0}
+                  {t('batch.unusedOfOriginal').replace('{unused}', String(batch.unusedCount || 0)).replace('{total}', String(batch.originalCount || 0))}
                 </span>
                 <span className="batch-count-mobile">
                   ({batch.unusedCount || 0} / {batch.originalCount || 0})
@@ -1519,12 +1522,12 @@ export default function BatchPage() {
               <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                 {batch.activeCount > 0 && (
                   <span className="badge-active-voucher">
-                    {batch.activeCount} Active
+                    {batch.activeCount} {t('batch.badgeActive')}
                   </span>
                 )}
                 {batch.expiredCount > 0 && (
                   <span className="badge-expired-voucher">
-                    {batch.expiredCount} Expired
+                    {batch.expiredCount} {t('batch.badgeExpired')}
                   </span>
                 )}
               </div>
@@ -1538,9 +1541,9 @@ export default function BatchPage() {
                   handleSelectBatch(batch);
                 }}
                 className="info-btn"
-                title="View Batch Details"
+                title={t('batch.viewBatchDetails')}
               >
-                <ChevronRight size={15} />
+                <ChevronRight size={15} style={{ transform: isRtl ? 'rotate(180deg)' : 'none' }} />
               </button>
             </div>
           </div>

@@ -5,6 +5,7 @@ import { Ticket, LayoutDashboard, ArrowRightLeft, Settings, Router, Menu, Cpu, A
 import { RouterConfig } from '@/store';
 import { User } from 'firebase/auth';
 import { formatUptimeAPI } from '@/api';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface HeaderProps {
   activeRouter: RouterConfig | null;
@@ -21,17 +22,6 @@ interface HeaderProps {
   toggleTheme: () => void;
 }
 
-const TAB_TITLES: Record<string, string> = {
-  '/': 'Dashboard',
-  '/vouchers': 'Vouchers',
-  '/profiles': 'Profiles',
-  '/batch': 'Batch & Print',
-  '/users': 'Users',
-  '/aps': 'Devices',
-  '/records': 'Audit',
-  '/settings': 'Settings',
-};
-
 export default function Header({
   activeRouter,
   isConnected,
@@ -47,7 +37,25 @@ export default function Header({
   toggleTheme
 }: HeaderProps) {
   const pathname = usePathname();
-  const title = TAB_TITLES[pathname] || 'App';
+  const { language, setLanguage, t } = useLanguage();
+
+  const getTabTitle = () => {
+    switch (pathname) {
+      case '/': return t('sidebar.dashboard');
+      case '/account': return t('sidebar.accountDetails');
+      case '/vouchers': return t('sidebar.vouchers');
+      case '/profiles': return t('sidebar.profiles');
+      case '/batch': return t('sidebar.batchPrint');
+      case '/users': return t('sidebar.users');
+      case '/aps': return t('sidebar.devices');
+      case '/records': return t('sidebar.audit');
+      case '/revenue': return t('sidebar.revenue');
+      case '/settings': return t('sidebar.settings');
+      default: return 'App';
+    }
+  };
+
+  const title = getTabTitle();
 
   const getTemperature = () => {
     if (!health) return null;
@@ -62,8 +70,8 @@ export default function Header({
     if (!expiresAt) return null;
     try {
       const expiresAtDate = expiresAt.seconds 
-        ? new Date(expiresAt.seconds * 1000) 
-        : new Date(expiresAt);
+         ? new Date(expiresAt.seconds * 1000) 
+         : new Date(expiresAt);
       const diffTime = expiresAtDate.getTime() - Date.now();
       return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
     } catch (e) {
@@ -104,9 +112,10 @@ export default function Header({
                   transition: 'background-color 0.2s',
                   boxSizing: 'border-box',
                   zIndex: 10,
-                  marginLeft: '-8px'
+                  marginLeft: language === 'ar' ? '0' : '-8px',
+                  marginRight: language === 'ar' ? '-8px' : '0'
                 }}
-                title="Toggle Menu"
+                title={t('header.toggleMenu')}
               >
                 <Menu size={22} />
               </button>
@@ -115,7 +124,7 @@ export default function Header({
             <div 
               className="mobile-nav"
               onClick={onDisconnect}
-              title="Go to Router Selection"
+              title={t('header.routerSelection')}
               style={{ 
                 display: 'flex', 
                 alignItems: 'center', 
@@ -123,7 +132,8 @@ export default function Header({
                 cursor: 'pointer',
                 borderRadius: '8px',
                 padding: '4px 8px',
-                marginLeft: '-8px',
+                marginLeft: language === 'ar' ? '0' : '-8px',
+                marginRight: language === 'ar' ? '-8px' : '0',
                 transition: 'background-color 0.2s',
               }}
               onMouseEnter={(e) => {
@@ -164,9 +174,24 @@ export default function Header({
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
+              onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
+              className="header-action-btn"
+              style={{
+                fontSize: '11px',
+                fontWeight: '800',
+                color: 'var(--primary)',
+                fontFamily: 'inherit',
+                letterSpacing: '0.3px'
+              }}
+              title={t('header.languageSelector')}
+            >
+              {language === 'en' ? 'AR' : 'EN'}
+            </button>
+
+            <button
               onClick={toggleTheme}
               className="header-action-btn"
-              title={theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+              title={theme === 'dark' ? t('header.themeLight') : t('header.themeDark')}
             >
               {theme === 'dark' ? (
                 <Sun size={18} color="var(--primary)" />
@@ -175,37 +200,7 @@ export default function Header({
               )}
             </button>
 
-            {user && (
-              (() => {
-                const days = getRemainingDays(userData?.expiresAt);
-                const planName = getQuotaName(userData?.quota, userData?.maxRouters);
-                return (
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'flex-end',
-                    marginRight: '4px',
-                    lineHeight: 1.2,
-                    userSelect: 'none'
-                  }}>
-                    <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
-                      {planName}
-                    </span>
-                    <span style={{ 
-                      fontSize: '11px', 
-                      fontWeight: '750', 
-                      color: userData?.expiresAt 
-                        ? (days !== null && days > 3 ? 'var(--primary)' : 'var(--danger)')
-                        : '#10b981'
-                    }}>
-                      {userData?.expiresAt 
-                        ? (days !== null && days > 0 ? `${days} d left` : 'Expired')
-                        : 'Lifetime'}
-                    </span>
-                  </div>
-                );
-              })()
-            )}
+            {/* Account detail removed from header as requested */}
 
             {user && (
               <button
@@ -242,6 +237,7 @@ export default function Header({
           </div>
         </div>
       </header>
+
 
       {/* Mobile Telemetry Sub-bar */}
       {activeRouter && (
@@ -288,7 +284,10 @@ export default function Header({
                   color: 'var(--text-muted)'
                 }}>
                   <Cpu size={12} color="var(--primary)" />
-                  <span>CPU: <strong style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</strong></span>
+                  <span>
+                    <span className="header-stat-label">{t('header.cpu')}: </span>
+                    <strong style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</strong>
+                  </span>
                 </div>
               )}
 
@@ -301,17 +300,20 @@ export default function Header({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '4px',
-                    padding: '2px 6px',
-                    borderRadius: '6px',
+                    padding: '3px 9px',
+                    borderRadius: '8px',
                     backgroundColor: 'var(--secondary)',
                     border: '1px solid var(--glass-border)',
-                    height: '22px',
+                    height: '26px',
                     boxSizing: 'border-box',
-                    fontSize: '9.5px',
+                    fontSize: '11px',
                     color: 'var(--text-muted)'
                   }}>
                     <Activity size={12} color="var(--primary)" />
-                    <span>RAM: <strong style={{ color: 'var(--foreground)' }}>{Math.round(used / (1024*1024))}/{Math.round(total / (1024*1024))}MB</strong></span>
+                    <span>
+                      <span className="header-stat-label">{t('header.ram')}: </span>
+                      <strong style={{ color: 'var(--foreground)' }}>{Math.round(used / (1024*1024))}/{Math.round(total / (1024*1024))}MB</strong>
+                    </span>
                   </div>
                 );
               })()}

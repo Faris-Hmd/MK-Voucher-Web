@@ -6,10 +6,12 @@ import { useModal } from '@/context/ModalContext';
 import { RefreshCcw, AlertCircle, Server, Clock, CheckCircle, Circle, Ticket, Key, ChevronDown, Database } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
+import { useLanguage } from '@/context/LanguageContext';
 
 type Profile = { '.id': string; name: string };
 
 export default function VouchersPage() {
+  const { t, isRtl } = useLanguage();
   const { showAlert, showConfirm } = useModal();
   const [selectedProfile, setSelectedProfile] = useState<string>('');
   const [voucherCount, setVoucherCount] = useState('50');
@@ -25,7 +27,7 @@ export default function VouchersPage() {
     if (comment.includes('LIMIT:')) {
       const parts = comment.split('|');
       const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
-      return limitPart ? `${limitPart.split(':')[1]} MB` : 'Data-Based';
+      return limitPart ? `${limitPart.split(':')[1]} MB` : t('vouchers.dataBased');
     }
     return null;
   };
@@ -60,13 +62,16 @@ export default function VouchersPage() {
 
   const handleGenerate = () => {
     if (!selectedProfile) {
-      showAlert('Selection Required', 'Select a profile first.', 'warning');
+      showAlert(t('vouchers.selectionRequired'), t('vouchers.selectProfileFirst'), 'warning');
       return;
     }
 
     showConfirm(
-      'Generate Vouchers',
-      `Are you sure you want to generate ${voucherCount} vouchers with length ${voucherLength} for profile "${selectedProfile}"?`,
+      t('vouchers.generateVouchers'),
+      t('vouchers.confirmGenerate')
+        .replace('{count}', voucherCount)
+        .replace('{length}', voucherLength)
+        .replace('{profile}', selectedProfile),
       async () => {
         let limitBytesTotal: number | undefined;
         const selectedProfObj = profiles.find(p => p.name === selectedProfile);
@@ -86,10 +91,16 @@ export default function VouchersPage() {
           const ts = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
           const comment = `${ts} | ${String(voucherCount).padStart(4, '0')}${batchName.trim() ? ` | NAME:${batchName.trim()}` : ''}`;
           const results = await createVouchersAPI(selectedProfile, parseInt(voucherCount), parseInt(voucherLength), comment, limitBytesTotal);
-          showAlert('Generation Complete', `Done! Generated ${results.length} vouchers for "${selectedProfile}".`, 'success');
+          showAlert(
+            t('vouchers.generationComplete'),
+            t('vouchers.doneGenerated')
+              .replace('{count}', String(results.length))
+              .replace('{profile}', selectedProfile),
+            'success'
+          );
           setBatchName('');
         } catch (err: any) {
-          showAlert('Generation Failed', err.message || 'Could not generate vouchers.', 'error');
+          showAlert(t('vouchers.generationFailed'), err.message || t('vouchers.couldNotGenerate'), 'error');
         } finally {
           setIsGenerating(false);
         }
@@ -102,11 +113,11 @@ export default function VouchersPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading profiles..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message={t('vouchers.loadingProfiles')} />}
       
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-          Generate Vouchers
+          {t('vouchers.generateVouchers')}
         </h2>
         <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer' }}>
           {(isLoading || isValidating) ? (
@@ -121,7 +132,7 @@ export default function VouchersPage() {
         {/* Profile Dropdown */}
         <div className="custom-select-container">
           <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-            Profile
+            {t('vouchers.profileLabel')}
           </label>
           
           <button
@@ -142,7 +153,7 @@ export default function VouchersPage() {
                 <AlertCircle size={16} color="var(--text-muted)" />
               )}
               <span style={{ fontSize: '13px', fontWeight: '600' }}>
-                {selectedProfile || 'Select a profile'}
+                {selectedProfile || t('vouchers.selectProfilePlaceholder')}
               </span>
             </div>
             
@@ -151,7 +162,7 @@ export default function VouchersPage() {
                 selectedLimit ? (
                   <span className="badge-data-limit">{selectedLimit}</span>
                 ) : (
-                  <span className="badge-time-limit">Time-Based</span>
+                  <span className="badge-time-limit">{t('vouchers.timeBased')}</span>
                 )
               )}
               <ChevronDown
@@ -184,7 +195,7 @@ export default function VouchersPage() {
               <div className="custom-select-options">
                 {profiles.length === 0 ? (
                   <div style={{ padding: '12px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                    No profiles found
+                    {t('vouchers.noProfilesFound')}
                   </div>
                 ) : (
                   profiles.map(p => {
@@ -214,7 +225,7 @@ export default function VouchersPage() {
                         {limit ? (
                           <span className="badge-data-limit">{limit}</span>
                         ) : (
-                          <span className="badge-time-limit">Time-Based</span>
+                          <span className="badge-time-limit">{t('vouchers.timeBased')}</span>
                         )}
                       </button>
                     );
@@ -230,7 +241,7 @@ export default function VouchersPage() {
         <div style={{ display: 'flex', gap: '12px' }}>
           <div style={{ flex: 1.2 }}>
             <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Quantity
+              {t('vouchers.quantityLabel')}
             </label>
             <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
               <input
@@ -243,7 +254,7 @@ export default function VouchersPage() {
           </div>
           <div style={{ flex: 1, position: 'relative' }}>
             <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Length
+              {t('vouchers.lengthLabel')}
             </label>
             <button
               type="button"
@@ -267,7 +278,7 @@ export default function VouchersPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Key size={14} color="var(--primary)" />
                 <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--foreground)' }}>
-                  {voucherLength} digits
+                  {voucherLength} {t('vouchers.digits')}
                 </span>
               </div>
               <ChevronDown
@@ -327,12 +338,12 @@ export default function VouchersPage() {
                           border: 'none',
                           background: 'none',
                           cursor: 'pointer',
-                          textAlign: 'left'
+                          textAlign: isRtl ? 'right' : 'left'
                         }}
                       >
                         <Key size={12} color={isSelected ? 'var(--primary)' : 'var(--text-muted)'} />
                         <span style={{ fontSize: '13px', fontWeight: '600', color: isSelected ? 'var(--primary)' : 'var(--foreground)' }}>
-                          {len} digits
+                          {len} {t('vouchers.digits')}
                         </span>
                       </button>
                     );
@@ -346,14 +357,14 @@ export default function VouchersPage() {
         {/* Batch Name (Optional) */}
         <div style={{ marginTop: '12px', marginBottom: '16px' }}>
           <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-            Batch Name (Optional)
+            {t('vouchers.batchNameLabel')}
           </label>
           <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
             <input
               type="text"
               value={batchName}
               onChange={e => setBatchName(e.target.value)}
-              placeholder="e.g. Summer Promo, Guest WiFi..."
+              placeholder={t('vouchers.batchNamePlaceholder')}
               style={{ flex: 1, fontSize: '13px', fontWeight: '600', color: 'var(--foreground)', background: 'none', border: 'none', outline: 'none' }}
             />
           </div>
@@ -371,7 +382,9 @@ export default function VouchersPage() {
         ) : (
           <>
             <Ticket size={18} />
-            Generate {voucherCount} · {selectedProfile || 'Profile'}
+            {t('vouchers.generateBtn')
+              .replace('{count}', voucherCount)
+              .replace('{profile}', selectedProfile || t('vouchers.profileLabel'))}
           </>
         )}
       </button>

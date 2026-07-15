@@ -16,10 +16,12 @@ import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
 import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp } from 'lucide-react';
 import SignIn from './SignIn';
 import SetPasswordScreen from './SetPasswordScreen';
+import { useLanguage } from '@/context/LanguageContext';
 import useSWR from 'swr';
 
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const pathname = usePathname();
   const nextRouter = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -502,7 +504,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                Verifying session
+                {t('common.verifyingSession')}
               </p>
               <p style={{ 
                 color: 'var(--text-muted)', 
@@ -511,7 +513,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                Checking authentication state...
+                {t('common.checkingAuthState')}
               </p>
             </div>
           </div>
@@ -621,7 +623,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                Verifying permissions
+                {t('common.verifyingPermissions')}
               </p>
               <p style={{ 
                 color: 'var(--text-muted)', 
@@ -630,7 +632,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                Checking admin approval status...
+                {t('common.checkingApproval')}
               </p>
             </div>
           </div>
@@ -1025,7 +1027,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                Loading configurations
+                {t('common.loadingConfigs')}
               </p>
               <p style={{ 
                 color: 'var(--text-muted)', 
@@ -1034,7 +1036,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                Establishing secure connection to VPS...
+                {t('common.establishingVps')}
               </p>
             </div>
           </div>
@@ -1513,7 +1515,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 }} 
               />
               <div style={{ color: 'var(--foreground)', fontWeight: '700', fontSize: '15px', letterSpacing: '0.5px' }}>
-                Signing out...
+                {t('common.signingOut')}
               </div>
             </div>
           </div>

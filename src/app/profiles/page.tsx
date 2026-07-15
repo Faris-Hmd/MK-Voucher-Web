@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
+import { useLanguage } from '@/context/LanguageContext';
 import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle, ChevronDown } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
@@ -11,6 +12,7 @@ type Profile = { '.id': string; name: string };
 
 export default function ProfilesPage() {
   const { showAlert, showConfirm } = useModal();
+  const { t } = useLanguage();
   const [isCreating, setIsCreating] = useState(false);
   const [showInlineCreate, setShowInlineCreate] = useState(false);
   const [limitType, setLimitType] = useState<'time' | 'data'>('time');
@@ -72,19 +74,19 @@ export default function ProfilesPage() {
 
   const handleCreate = async () => {
     if (!newProfileName.trim()) { 
-      showAlert('Name Required', 'Profile name is required.', 'warning'); 
+      showAlert(t('profiles.alertNameRequiredTitle'), t('profiles.alertNameRequiredDesc'), 'warning'); 
       return; 
     }
     
     let limitMB: number | undefined;
     if (limitType === 'data') {
       if (!dataLimit.trim()) {
-        showAlert('Limit Required', 'Data limit is required for Data-Based profiles.', 'warning');
+        showAlert(t('profiles.alertLimitRequiredTitle'), t('profiles.alertLimitRequiredDesc'), 'warning');
         return;
       }
       limitMB = parseInt(dataLimit.trim(), 10);
       if (isNaN(limitMB) || limitMB <= 0) {
-        showAlert('Invalid Limit', 'Invalid data limit. Please enter a positive number.', 'warning');
+        showAlert(t('profiles.alertInvalidLimitTitle'), t('profiles.alertInvalidLimitDesc'), 'warning');
         return;
       }
     }
@@ -104,24 +106,24 @@ export default function ProfilesPage() {
       setRevenue('');
       setShowInlineCreate(false);
       mutate();
-      showAlert('Profile Created', 'Profile created successfully.', 'success');
+      showAlert(t('profiles.alertProfileCreatedTitle'), t('profiles.alertProfileCreatedDesc'), 'success');
     } catch (err: any) { 
-      showAlert('Error Creating Profile', err.message, 'error'); 
+      showAlert(t('profiles.alertErrorCreatingTitle'), err.message, 'error'); 
     }
     finally { setIsCreating(false); }
   };
 
   const handleDelete = async (p: Profile) => {
     showConfirm(
-      'Delete Profile',
-      `Delete "${p.name}"?`,
+      t('profiles.alertDeleteProfileTitle'),
+      t('profiles.alertDeleteProfileDesc').replace('{name}', p.name),
       async () => {
         try { 
           await deleteProfileAPI(p['.id']); 
           mutate(); 
-          showAlert('Deleted', 'Profile deleted successfully.', 'success');
+          showAlert(t('profiles.alertDeletedTitle'), t('profiles.alertDeletedDesc'), 'success');
         } catch (err: any) { 
-          showAlert('Delete Failed', err.message, 'error'); 
+          showAlert(t('profiles.alertDeleteFailedTitle'), err.message, 'error'); 
         }
       }
     );
@@ -134,9 +136,9 @@ export default function ProfilesPage() {
       await renameProfileAPI(editTarget['.id'], editName.trim(), editPrintLabel.trim(), editRevenue.trim());
       setEditModal(false);
       mutate();
-      showAlert('Profile Updated', 'Profile updated successfully.', 'success');
+      showAlert(t('profiles.alertProfileUpdatedTitle'), t('profiles.alertProfileUpdatedDesc'), 'success');
     } catch (err: any) { 
-      showAlert('Update Failed', err.message, 'error'); 
+      showAlert(t('profiles.alertUpdateFailedTitle'), err.message, 'error'); 
     }
     finally { setIsSaving(false); }
   };
@@ -148,10 +150,10 @@ export default function ProfilesPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message="Loading profiles..." />}
+      {(isLoading || isValidating) && <LoadingSpinner overlay message={t('profiles.loadingProfiles')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-          PROFILES ({profiles.length})
+          {t('sidebar.profiles').toUpperCase()} ({profiles.length})
         </h2>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button
@@ -168,7 +170,7 @@ export default function ProfilesPage() {
             }}
           >
             <Plus size={14} color="#fff" />
-            <span style={{ fontSize: '11px', fontWeight: '700', color: '#fff' }}>Add Profile</span>
+            <span style={{ fontSize: '11px', fontWeight: '700', color: '#fff' }}>{t('profiles.addProfileBtn')}</span>
           </button>
           <button onClick={() => mutate()} disabled={isLoading || isValidating} style={{ padding: '4px', background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
             {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
@@ -179,7 +181,7 @@ export default function ProfilesPage() {
       {profiles.length === 0 && !isLoading && !showInlineCreate && (
         <div style={{ alignItems: 'center', justifyContent: 'center', padding: '32px', borderRadius: '16px', borderWidth: '1px', borderStyle: 'solid', marginBottom: '8px', backgroundColor: 'var(--card-bg)', borderColor: 'var(--glass-border)', display: 'flex', flexDirection: 'column' }}>
           <Server size={32} color="var(--text-muted)" />
-          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '8px', margin: 0 }}>No profiles yet.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '8px', margin: 0 }}>{t('profiles.noProfiles')}</p>
         </div>
       )}
 
@@ -236,7 +238,10 @@ export default function ProfilesPage() {
                 </span>
               </div>
 
-              {/* Column 3: Profile Marks */}
+              {/* Column 3: Marks (Placeholder for Grid Alignment) */}
+              <div className="user-col-marks" />
+
+              {/* Column 4: Profile Marks */}
               <div className="user-col-profile">
                 {labelText && (
                   <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
@@ -256,40 +261,23 @@ export default function ProfilesPage() {
                     alignItems: 'center',
                     whiteSpace: 'nowrap'
                   }}>
-                    ${revenueText} Revenue
+                    {revenueText} {t('profiles.revenueSuffix')}
                   </span>
                 )}
               </div>
 
-              {/* Column 4: Time/Limits */}
+              {/* Column 5: Time/Limits */}
               <div className="user-col-time">
                 <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                   {limitText ? (
                     <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
                       <Download size={10} color="#22c55e" />
-                      {limitText} Limit
+                      {limitText} {t('profiles.limit')}
                     </span>
                   ) : (
                     <span className="badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
                       <Clock size={10} color="var(--primary)" />
-                      {validityText || 'No Limit'} Validity
-                    </span>
-                  )}
-                  {endPart && (
-                    <span style={{ 
-                      fontSize: '9px', 
-                      fontWeight: '700', 
-                      backgroundColor: 'rgba(245,158,11,0.12)', 
-                      color: '#f59e0b', 
-                      padding: '1px 6px', 
-                      borderRadius: '4px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '3px',
-                      whiteSpace: 'nowrap'
-                    }}>
-                      <PlayCircle size={10} color="#f59e0b" />
-                      Usage Stop
+                      {validityText || t('profiles.noLimit')} {t('profiles.validity')}
                     </span>
                   )}
                 </div>
@@ -358,7 +346,7 @@ export default function ProfilesPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Server size={18} color="var(--primary)" />
                 <h3 style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', margin: 0 }}>
-                  Create Voucher Profile
+                  {t('profiles.addModalTitle')}
                 </h3>
               </div>
               <button 
@@ -397,7 +385,7 @@ export default function ProfilesPage() {
                   }}
                 >
                   <Clock size={14} color={limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)'} />
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)' }}>Time-Based</span>
+                  <span style={{ fontSize: '12px', fontWeight: '700', color: limitType === 'time' ? 'var(--primary)' : 'var(--text-muted)' }}>{t('vouchers.timeBased')}</span>
                 </button>
                 <button
                   type="button"
@@ -417,12 +405,12 @@ export default function ProfilesPage() {
                   }}
                 >
                   <Server size={14} color={limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)'} />
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)' }}>Data-Based</span>
+                  <span style={{ fontSize: '12px', fontWeight: '700', color: limitType === 'data' ? 'var(--primary)' : 'var(--text-muted)' }}>{t('vouchers.dataBased')}</span>
                 </button>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Profile Name</label>
+                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>{t('profiles.fieldName')}</label>
                 <input 
                   placeholder="e.g. 2 Hours" 
                   value={newProfileName} 
@@ -441,7 +429,7 @@ export default function ProfilesPage() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Print Label (printed on voucher)</label>
+                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>{t('profiles.printLabelOnVoucher')}</label>
                 <input 
                   placeholder="e.g. 2 Hours Voucher" 
                   value={printLabel} 
@@ -460,7 +448,7 @@ export default function ProfilesPage() {
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Revenue / Price</label>
+                <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>{t('profiles.revenuePrice')}</label>
                 <input 
                   type="number"
                   placeholder="e.g. 10" 
@@ -481,7 +469,7 @@ export default function ProfilesPage() {
 
               {limitType === 'time' ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Validity Duration</label>
+                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>{t('profiles.validityDuration')}</label>
                   <div style={{ display: 'flex', gap: '10px' }}>
                     {/* Days Custom Dropdown */}
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
@@ -558,7 +546,7 @@ export default function ProfilesPage() {
                           </>
                         )}
                       </div>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Days</span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>{t('profiles.days')}</span>
                     </div>
 
                     {/* Hours Custom Dropdown */}
@@ -636,7 +624,7 @@ export default function ProfilesPage() {
                           </>
                         )}
                       </div>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Hours</span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>{t('profiles.hours')}</span>
                     </div>
 
                     {/* Minutes Custom Dropdown */}
@@ -714,13 +702,13 @@ export default function ProfilesPage() {
                           </>
                         )}
                       </div>
-                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>Minutes</span>
+                      <span style={{ color: 'var(--text-muted)', fontSize: '10px', fontWeight: '600' }}>{t('profiles.minutes')}</span>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>Data Limit (MB)</label>
+                  <label style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', marginBottom: '2px' }}>{t('profiles.dataLimitMb')}</label>
                   <input 
                     type="number" 
                     placeholder="e.g. 1024" 
@@ -756,7 +744,7 @@ export default function ProfilesPage() {
                   }} 
                   onClick={() => setShowInlineCreate(false)}
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button 
                   type="button"
@@ -777,7 +765,7 @@ export default function ProfilesPage() {
                   onClick={handleCreate} 
                   disabled={isCreating}
                 >
-                  {isCreating ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : 'Save Profile'}
+                  {isCreating ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : t('profiles.saveProfile')}
                 </button>
               </div>
             </div>
@@ -788,23 +776,23 @@ export default function ProfilesPage() {
       {editModal && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px', zIndex: 1000 }}>
           <div className="glass-card" style={{ width: '100%', maxWidth: '360px' }}>
-            <h3 style={{ color: 'var(--foreground)', fontSize: '15px', fontWeight: '700', margin: '0 0 14px 0' }}>Edit Profile</h3>
+            <h3 style={{ color: 'var(--foreground)', fontSize: '15px', fontWeight: '700', margin: '0 0 14px 0' }}>{t('profiles.editProfile')}</h3>
             <div style={{ marginBottom: '12px' }}>
-              <label className="label">Profile Name</label>
+              <label className="label">{t('profiles.fieldName')}</label>
               <input className="input-field" value={editName} onChange={e => setEditName(e.target.value)} autoFocus />
             </div>
             <div style={{ marginBottom: '16px' }}>
-              <label className="label">Print Label (printed on voucher)</label>
+              <label className="label">{t('profiles.printLabelOnVoucher')}</label>
               <input className="input-field" placeholder="e.g. 2 Hours Voucher" value={editPrintLabel} onChange={e => setEditPrintLabel(e.target.value)} />
             </div>
             <div style={{ marginBottom: '16px' }}>
-              <label className="label">Revenue / Price</label>
+              <label className="label">{t('profiles.revenuePrice')}</label>
               <input type="number" className="input-field" placeholder="e.g. 10" value={editRevenue} onChange={e => setEditRevenue(e.target.value)} />
             </div>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setEditModal(false)}>Cancel</button>
+              <button className="btn-secondary" style={{ flex: 1 }} onClick={() => setEditModal(false)}>{t('common.cancel')}</button>
               <button className="btn-primary" style={{ flex: 1 }} onClick={handleSaveEdit} disabled={isSaving}>
-                {isSaving ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : 'Save'}
+                {isSaving ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: '#fff transparent transparent transparent' }} /> : t('common.save')}
               </button>
             </div>
           </div>
@@ -815,7 +803,7 @@ export default function ProfilesPage() {
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '24px', zIndex: 1000 }}>
           <div className="glass-card" style={{ width: '100%', maxWidth: '360px', maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h3 style={{ color: 'var(--foreground)', fontSize: '15px', fontWeight: '700', margin: 0 }}>MikroTik Script</h3>
+              <h3 style={{ color: 'var(--foreground)', fontSize: '15px', fontWeight: '700', margin: 0 }}>{t('profiles.mikrotikScript')}</h3>
               <button onClick={() => setScriptModal(false)}><X size={20} color="var(--text-muted)" /></button>
             </div>
             <div style={{ backgroundColor: 'var(--input-bg)', borderRadius: '10px', padding: '10px', marginBottom: '14px', overflowY: 'auto', flex: 1 }}>
@@ -824,14 +812,14 @@ export default function ProfilesPage() {
                   const comment = scriptTarget.comment || '';
                   const isData = comment.includes('LIMIT:');
                   if (isData) {
-                    return '# Voucher only ends by usage. No wall-clock timeout script generated.';
+                    return t('profiles.scriptDataMsg');
                   } else {
-                    return '# The MikroTik script for this profile is generated securely on the VPS backend when the profile is created.';
+                    return t('profiles.scriptTimeMsg');
                   }
                 })()}
               </pre>
             </div>
-            <button className="btn-primary" onClick={() => setScriptModal(false)}>Got it</button>
+            <button className="btn-primary" onClick={() => setScriptModal(false)}>{t('profiles.gotIt')}</button>
           </div>
         </div>
       )}

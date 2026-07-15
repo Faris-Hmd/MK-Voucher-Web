@@ -7,6 +7,7 @@ import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRi
 import { RouterConfig } from '@/store';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface SidebarProps {
   activeRouter: RouterConfig | null;
@@ -43,6 +44,7 @@ export default function Sidebar({
   const nextRouter = useNextRouter();
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const { language, t } = useLanguage();
 
   useEffect(() => {
     setMounted(true);
@@ -92,13 +94,13 @@ export default function Sidebar({
     isActive: boolean;
   }> = [
     { 
-      label: 'Dashboard', 
+      label: t('sidebar.dashboard'), 
       icon: LayoutDashboard, 
       href: '/',
       isActive: (pathname === '/')
     },
     { 
-      label: 'Account Details', 
+      label: t('sidebar.accountDetails'), 
       icon: User, 
       href: '/account',
       isActive: (pathname === '/account')
@@ -107,14 +109,14 @@ export default function Sidebar({
 
   // Router-specific items (visible only when router connected)
   const routerItems = [
-    { href: '/vouchers', label: 'Vouchers', icon: Ticket },
-    { href: '/profiles', label: 'Profiles', icon: Server },
-    { href: '/batch', label: 'Batch & Print', icon: Layers },
-    { href: '/users', label: 'Users', icon: Users },
-    { href: '/aps', label: 'Devices', icon: Laptop },
-    { href: '/records', label: 'Audit', icon: ClipboardList },
-    { href: '/revenue', label: 'Revenue', icon: TrendingUp },
-    { href: '/settings', label: 'Settings', icon: Settings },
+    { href: '/vouchers', label: t('sidebar.vouchers'), icon: Ticket },
+    { href: '/profiles', label: t('sidebar.profiles'), icon: Server },
+    { href: '/batch', label: t('sidebar.batchPrint'), icon: Layers },
+    { href: '/users', label: t('sidebar.users'), icon: Users },
+    { href: '/aps', label: t('sidebar.devices'), icon: Laptop },
+    { href: '/records', label: t('sidebar.audit'), icon: ClipboardList },
+    { href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp },
+    { href: '/settings', label: t('sidebar.settings'), icon: Settings },
   ];
 
   const SidebarContainer = isMobile ? 'div' : 'aside';
@@ -148,7 +150,7 @@ export default function Sidebar({
               onClose();
             }
           }}
-          title="Go to Router Selection"
+          title={t('header.routerSelection')}
           style={{ 
             display: 'flex', 
             alignItems: 'center', 
@@ -200,7 +202,7 @@ export default function Sidebar({
         {!isMobile && (
           <button
             onClick={toggleCollapse}
-            title={collapsed ? "Expand Menu" : "Collapse Menu"}
+            title={collapsed ? t('sidebar.expandMenu') : t('sidebar.collapseMenu')}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -232,7 +234,7 @@ export default function Sidebar({
               {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
             </div>
             {!collapsed && (
-              <span>Collapse Menu</span>
+              <span>{t('sidebar.collapseMenu')}</span>
             )}
           </button>
         )}
@@ -240,7 +242,7 @@ export default function Sidebar({
         {/* SECTION 1: GLOBAL SETTINGS */}
         {!collapsed && (
           <div style={{ padding: '4px 10px 4px', fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-            MAIN
+            {t('sidebar.mainMenu')}
           </div>
         )}
         {globalItems.map((item, idx) => {
@@ -302,7 +304,7 @@ export default function Sidebar({
           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', borderTop: '1px solid var(--glass-border)', paddingTop: '10px', marginTop: '6px', width: '100%' }}>
             {!collapsed && (
               <div style={{ padding: '2px 10px 4px', fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                Router
+                {t('sidebar.routerMenu')}
               </div>
             )}
             {routerItems.map((item, idx) => {
@@ -368,7 +370,7 @@ export default function Sidebar({
               onDisconnect();
               if (onClose) onClose();
             }}
-            title={collapsed ? "Switch Router" : undefined}
+            title={collapsed ? t('sidebar.switchRouter') : undefined}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -400,7 +402,7 @@ export default function Sidebar({
               <ArrowRightLeft size={18} color="var(--primary)" />
             </div>
             {!collapsed && (
-              <span>Switch Router</span>
+              <span>{t('sidebar.switchRouter')}</span>
             )}
           </button>
         )}
@@ -408,7 +410,7 @@ export default function Sidebar({
         {/* Theme Toggle Button */}
         <button
           onClick={toggleTheme}
-          title={collapsed ? (theme === 'dark' ? 'Light Mode' : 'Dark Mode') : undefined}
+          title={collapsed ? (theme === 'dark' ? t('sidebar.lightMode') : t('sidebar.darkMode')) : undefined}
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -438,7 +440,7 @@ export default function Sidebar({
             {theme === 'dark' ? <Sun size={18} color="var(--primary)" /> : <Moon size={18} color="var(--primary)" />}
           </div>
           {!collapsed && (
-            <span>{theme === 'dark' ? 'Light Mode' : 'Dark Mode'}</span>
+            <span>{theme === 'dark' ? t('sidebar.lightMode') : t('sidebar.darkMode')}</span>
           )}
         </button>
 
@@ -459,7 +461,7 @@ export default function Sidebar({
                 if (onProfileClick) onProfileClick();
                 if (isMobile && onClose) onClose();
               }}
-              title="View Account Details"
+              title={t('sidebar.accountDetails')}
               style={{ 
                 display: 'flex', 
                 alignItems: 'center', 
@@ -521,7 +523,7 @@ export default function Sidebar({
                 onClick={() => {
                   if (onSignOutRequest) {
                     onSignOutRequest();
-                  } else if (confirm('Are you sure you want to sign out?')) {
+                  } else if (confirm(t('account.signOutConfirmDesc'))) {
                     signOut(auth);
                     onClose?.();
                   }
@@ -541,7 +543,7 @@ export default function Sidebar({
                 }}
                 onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                title="Sign Out"
+                title={t('sidebar.signOut')}
               >
                 <LogOut size={16} />
               </button>
@@ -550,7 +552,7 @@ export default function Sidebar({
                 onClick={() => {
                   if (onSignOutRequest) {
                     onSignOutRequest();
-                  } else if (confirm('Are you sure you want to sign out?')) {
+                  } else if (confirm(t('account.signOutConfirmDesc'))) {
                     signOut(auth);
                     onClose?.();
                   }
@@ -575,7 +577,7 @@ export default function Sidebar({
                 onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.08)'}
               >
                 <LogOut size={14} />
-                <span>Sign Out</span>
+                <span>{t('sidebar.signOut')}</span>
               </button>
             )}
 
@@ -590,7 +592,7 @@ export default function Sidebar({
                 borderTop: '1px solid var(--glass-border)',
                 lineHeight: '1.4'
               }}>
-                <div>© {new Date().getFullYear()} Faris Hamad</div>
+                <div>{t('sidebar.copyright', { year: new Date().getFullYear() })}</div>
                 <a 
                   href="mailto:farishmd93@gmail.com" 
                   style={{ 
