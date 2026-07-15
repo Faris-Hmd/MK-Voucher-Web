@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
-import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, generateCloudScriptAPI } from '@/api';
+import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, generateCloudScriptAPI, SERVER_URL } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { auth } from '@/lib/firebase';
 
@@ -11,7 +11,7 @@ import {
   Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
   ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
   MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings, ArrowUpDown,
-  User as UserIcon
+  User as UserIcon, ExternalLink
 } from 'lucide-react';
 import Link from 'next/link';
 import { signOut } from 'firebase/auth';
@@ -97,7 +97,7 @@ export default function RouterSelection({
       onUpdateSavedRouters(fresh || []);
     } catch (err: any) {
       console.error(err);
-      showAlert('Refresh Failed', `Failed to load router profiles: ${err.message}`, 'error');
+      showAlert(t('dashboard.refreshFailed'), t('dashboard.refreshFailedMsg').replace('{error}', err.message), 'error');
     } finally {
       setIsRefreshing(false);
     }
@@ -158,6 +158,29 @@ export default function RouterSelection({
     return null;
   };
 
+  const getWinboxAddress = (router: RouterConfig) => {
+    if (router.isCloudManaged && router.wgServerListenPort) {
+      let host = '';
+      if (typeof window !== 'undefined') {
+        try {
+          if (SERVER_URL) {
+            const url = new URL(SERVER_URL.startsWith('http') ? SERVER_URL : `http://${SERVER_URL}`);
+            host = url.hostname;
+          }
+        } catch (err) {
+          // ignore
+        }
+        if (!host) {
+          host = window.location.hostname;
+        }
+      }
+      if (host) {
+        return `${host}:${router.wgServerListenPort}`;
+      }
+    }
+    return router.vpnIp || router.ip || '';
+  };
+
   const handleConnect = async (router: RouterConfig, useVpn: boolean = true) => {
     setConnectingRouterId(router.id || null);
     setIsLoading(true);
@@ -165,7 +188,7 @@ export default function RouterSelection({
     setIsLoading(false);
     setConnectingRouterId(null);
     if (!success) {
-      showAlert('Connection Failed', 'Failed to connect to router. Check your network or credentials.', 'error');
+      showAlert(t('dashboard.connectionFailed'), t('dashboard.connectionFailedMsg'), 'error');
     }
   };
 
@@ -179,7 +202,7 @@ export default function RouterSelection({
     if (success) {
       nextRouter.push('/settings');
     } else {
-      showAlert('Connection Failed', 'Failed to connect to router. Check your network or credentials.', 'error');
+      showAlert(t('dashboard.connectionFailed'), t('dashboard.connectionFailedMsg'), 'error');
     }
   };
 
@@ -211,18 +234,18 @@ export default function RouterSelection({
   const handleDeleteRouter = async (routerId: string, e: React.MouseEvent) => {
     e.stopPropagation();
     showConfirm(
-      'Delete Router',
-      'Are you sure you want to delete this router configuration from the cloud?',
+      t('dashboard.deleteRouterTitle'),
+      t('dashboard.deleteRouterConfirm'),
       async () => {
         try {
           setIsLoading(true);
           await deleteRouterProfileAPI(routerId);
           const fresh = await fetchRouterProfilesAPI();
           onUpdateSavedRouters(fresh || []);
-          showAlert('Deleted', 'Router deleted successfully.', 'success');
+          showAlert(t('dashboard.deleted'), t('dashboard.deleteSuccess'), 'success');
         } catch (err: any) {
           console.error(err);
-          showAlert('Delete Failed', `Failed to delete router: ${err.message}`, 'error');
+          showAlert(t('dashboard.deleteFailed'), t('dashboard.deleteFailedMsg').replace('{error}', err.message), 'error');
         } finally {
           setIsLoading(false);
         }
@@ -234,13 +257,13 @@ export default function RouterSelection({
   const handleUpdateRouter = async () => {
     if (!editingRouterId) return;
     if (!deviceName && !wifiName) {
-      showAlert('Input Required', 'Please enter a Device Label or Wi-Fi SSID.', 'warning');
+      showAlert(t('dashboard.inputRequired'), t('dashboard.deviceNameWifiSsidRequired'), 'warning');
       return;
     }
 
     const parsedOwners = ownersList.split(',').map(e => e.trim()).filter(Boolean);
     if (parsedOwners.length === 0) {
-      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
+      showAlert(t('dashboard.ownerRequired'), t('dashboard.ownerEmailRequired'), 'warning');
       return;
     }
 
@@ -255,11 +278,11 @@ export default function RouterSelection({
       });
       const fresh = await fetchRouterProfilesAPI();
       onUpdateSavedRouters(fresh || []);
-      showAlert('Saved', 'Router changes saved successfully.', 'success');
+      showAlert(t('dashboard.saved'), t('dashboard.saveSuccess'), 'success');
       setCurrentView('list');
     } catch (err: any) {
       console.error(err);
-      showAlert('Save Failed', `Failed to save changes: ${err.message}`, 'error');
+      showAlert(t('dashboard.saveFailed'), t('dashboard.saveFailedMsg').replace('{error}', err.message), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -269,7 +292,7 @@ export default function RouterSelection({
   // Auto-Provision via REST
   const handleAutoProvisionVPN = async () => {
     if (!ip || !user) {
-      showAlert('Credentials Required', 'Please fill out the Local IP and Administrator credentials.', 'warning');
+      showAlert(t('dashboard.credentialsRequired'), t('dashboard.credentialsRequiredMsg'), 'warning');
       return;
     }
 
@@ -278,12 +301,12 @@ export default function RouterSelection({
       .map(e => e.trim())
       .filter(Boolean);
     if (ownersArray.length === 0) {
-      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
+      showAlert(t('dashboard.ownerRequired'), t('dashboard.ownerEmailRequired'), 'warning');
       return;
     }
 
     setIsLoading(true);
-    setZeroTouchStatus('Step 1/2: Submitting router configuration to VPS...');
+    setZeroTouchStatus(t('dashboard.submittingConfig'));
     try {
       const routerId = editingRouterId || `cloud_${Date.now()}`;
       const ownersArray = ownersList
@@ -302,17 +325,17 @@ export default function RouterSelection({
         owners: ownersArray,
       };
 
-      setZeroTouchStatus('Step 2/2: Registering and configuring WireGuard on router...');
+      setZeroTouchStatus(t('dashboard.registeringWireguard'));
       await setupWireguardTunnelAPI(routerId, routerData);
 
       const fresh = await fetchRouterProfilesAPI();
       onUpdateSavedRouters(fresh || []);
 
-      showAlert('VPN Configured', 'Auto-VPN setup completed successfully! Router is now cloud-linked.', 'success');
+      showAlert(t('dashboard.vpnConfigured'), t('dashboard.vpnConfiguredMsg'), 'success');
       setCurrentView('list');
     } catch (e: any) {
       console.error(e);
-      showAlert('Provisioning Failed', `Auto-provisioning failed: ${e.message || 'REST connection timed out'}.\n\nFallback: Try using the "Generate Terminal Script" method.`, 'error');
+      showAlert(t('dashboard.provisioningFailed'), t('dashboard.provisioningFailedMsg').replace('{error}', e.message || 'REST connection timed out'), 'error');
     } finally {
       setIsLoading(false);
       setZeroTouchStatus('');
@@ -326,7 +349,7 @@ export default function RouterSelection({
       .map(e => e.trim())
       .filter(Boolean);
     if (ownersArray.length === 0) {
-      showAlert('Owner Required', 'At least one owner email is required.', 'warning');
+      showAlert(t('dashboard.ownerRequired'), t('dashboard.ownerEmailRequired'), 'warning');
       return;
     }
 
@@ -350,7 +373,7 @@ export default function RouterSelection({
         onUpdateSavedRouters(fresh || []);
       }
     } catch (e: any) {
-      showAlert('Script Error', `Failed to generate terminal script: ${e.message}`, 'error');
+      showAlert(t('dashboard.scriptError'), t('dashboard.scriptErrorMsg').replace('{error}', e.message), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -445,7 +468,7 @@ export default function RouterSelection({
                 onClick={handleRefresh}
                 disabled={isRefreshing || isLoading}
                 className="gateway-refresh-btn"
-                title="Refresh Gateways"
+                title={t('dashboard.refreshGateways')}
               >
                 <RefreshCw size={16} className={isRefreshing ? "spinner" : ""} />
               </button>
@@ -498,7 +521,7 @@ export default function RouterSelection({
               const planName = getQuotaName(userData?.quota, userData?.maxRouters);
 
               return (
-                <div className="glass-card gateway-info-panel">
+                <div className="gateway-info-panel">
                   {/* Row 1: Account & Plan Info */}
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -565,7 +588,7 @@ export default function RouterSelection({
                   </div>
 
                   {/* Divider */}
-                  <div style={{ borderTop: '1px solid var(--glass-border)', margin: '2px 0' }} />
+                  <div style={{ borderTop: '1px solid rgba(59, 130, 246, 0.15)', margin: '4px 0' }} />
 
                   {/* Row 2: Routers Info */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -619,7 +642,34 @@ export default function RouterSelection({
               <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>{zeroTouchStatus || 'Loading gateways...'}</p>
             </div>
           ) : (
-            <div className="router-grid">
+            <>
+              {savedRouters.length > 0 && (
+                <div style={{
+                  marginTop: '12px',
+                  marginBottom: '16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}>
+                  <span style={{
+                    width: '3.5px',
+                    height: '14px',
+                    backgroundColor: 'var(--primary)',
+                    borderRadius: '2px',
+                    display: 'inline-block'
+                  }} />
+                  <h3 style={{
+                    fontSize: '13.5px',
+                    fontWeight: '750',
+                    margin: 0,
+                    color: 'var(--foreground)',
+                    letterSpacing: '-0.2px'
+                  }}>
+                    {t('dashboard.registeredRouters')}
+                  </h3>
+                </div>
+              )}
+              <div className="router-grid">
               {savedRouters.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', border: '1px dashed var(--glass-border)', borderRadius: '16px', gridColumn: '1 / -1' }}>
                   <Server size={16} style={{ marginBottom: '12px', opacity: 0.5 }} />
@@ -723,12 +773,49 @@ export default function RouterSelection({
                                 backgroundColor: 'var(--card-bg)',
                                 borderRadius: '8px',
                                 border: '1px solid var(--glass-border)',
-                                width: '110px',
+                                width: '125px',
                                 boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15)',
                                 zIndex: 100,
                                 display: 'flex',
                                 flexDirection: 'column'
                               }}>
+                                <a
+                                  href={`winbox://${getWinboxAddress(router)}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setActiveDropdownId(null);
+                                    const targetIp = getWinboxAddress(router);
+                                    if (targetIp && navigator.clipboard) {
+                                      navigator.clipboard.writeText(targetIp);
+                                      showAlert(
+                                        t('dashboard.winboxCopiedTitle'),
+                                        t('dashboard.winboxCopiedDesc', { ip: targetIp }),
+                                        'success'
+                                      );
+                                    }
+                                  }}
+                                  style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '8px',
+                                    padding: '10px 12px',
+                                    borderBottom: '1px solid var(--glass-border)',
+                                    color: 'var(--foreground)',
+                                    fontSize: '12px',
+                                    fontWeight: 500,
+                                    cursor: 'pointer',
+                                    background: 'none',
+                                    textDecoration: 'none',
+                                    textAlign: isRtl ? 'right' : 'left',
+                                    width: '100%',
+                                    flexDirection: isRtl ? 'row-reverse' : 'row',
+                                    justifyContent: 'flex-start',
+                                    boxSizing: 'border-box'
+                                  }}
+                                >
+                                  <ExternalLink size={13} color="var(--foreground)" />
+                                  <span>Winbox</span>
+                                </a>
                                 <button
                                   onClick={(e) => { e.stopPropagation(); setActiveDropdownId(null); handleGoToSettings(router, e); }}
                                   style={{
@@ -841,6 +928,7 @@ export default function RouterSelection({
               )}
 
             </div>
+            </>
           )}
         </>
       )}
@@ -856,17 +944,17 @@ export default function RouterSelection({
               <ArrowLeft size={20} />
             </button>
             <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0 }}>
-              {currentView === 'add' ? 'Register New Router' : 'Edit Router Configuration'}
+              {currentView === 'add' ? t('dashboard.registerNewRouter') : t('dashboard.editRouterConfig')}
             </h2>
           </div>
 
           <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
             <div>
-              <label className="label">Device Label / Profile Name</label>
+              <label className="label">{t('dashboard.deviceLabelProfileName')}</label>
               <input
                 type="text"
                 className="input-field"
-                placeholder="e.g. Living Room AP"
+                placeholder={t('dashboard.placeholderDeviceLabel') || ''}
                 value={deviceName}
                 onChange={e => setDeviceName(e.target.value)}
                 disabled={currentView === 'edit'}
@@ -880,11 +968,11 @@ export default function RouterSelection({
             {showLocalIpField ? (
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                 <div>
-                  <label className="label">Local IP / Gateway</label>
+                  <label className="label">{t('dashboard.localIpGateway')}</label>
                   <input
                     type="text"
                     className="input-field"
-                    placeholder="e.g. 192.168.88.1"
+                    placeholder={t('dashboard.placeholderLocalIp') || ''}
                     value={ip}
                     onChange={e => setIp(e.target.value)}
                     disabled={currentView === 'edit'}
@@ -895,11 +983,11 @@ export default function RouterSelection({
                   />
                 </div>
                 <div>
-                  <label className="label">SSID (Wi-Fi Name)</label>
+                  <label className="label">{t('dashboard.ssidWifiName')}</label>
                   <input
                     type="text"
                     className="input-field"
-                    placeholder="e.g. Mikrotik WIFI"
+                    placeholder={t('dashboard.placeholderSsid') || ''}
                     value={wifiName}
                     onChange={e => setWifiName(e.target.value)}
                     disabled={currentView === 'edit'}
@@ -912,11 +1000,11 @@ export default function RouterSelection({
               </div>
             ) : (
               <div>
-                <label className="label">SSID (Wi-Fi Name)</label>
+                <label className="label">{t('dashboard.ssidWifiName')}</label>
                 <input
                   type="text"
                   className="input-field"
-                  placeholder="e.g. Mikrotik WIFI"
+                  placeholder={t('dashboard.placeholderSsid') || ''}
                   value={wifiName}
                   onChange={e => setWifiName(e.target.value)}
                   disabled={currentView === 'edit'}
@@ -929,7 +1017,7 @@ export default function RouterSelection({
             )}
 
             <div>
-              <label className="label">Hardware Model</label>
+              <label className="label">{t('dashboard.hardwareModel')}</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
                 {(['hap-ax2', 'hap-ax3', 'l009', 'hap-lite', 'hap-ac2', 'hap-ac3', 'hap-ax-lite', 'chr', 'other'] as const).map(model => (
                   <button
@@ -955,7 +1043,7 @@ export default function RouterSelection({
                     disabled={currentView === 'edit'}
                   >
                     {model === 'other'
-                      ? 'Other'
+                      ? t('dashboard.otherModel')
                       : model === 'hap-lite'
                         ? 'hAP Lite'
                         : model === 'hap-ac2'
@@ -978,7 +1066,7 @@ export default function RouterSelection({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
               <div>
-                <label className="label">Admin Username</label>
+                <label className="label">{t('dashboard.adminUsername')}</label>
                 <input
                   type="text"
                   className="input-field"
@@ -987,11 +1075,11 @@ export default function RouterSelection({
                 />
               </div>
               <div>
-                <label className="label">Admin Password</label>
+                <label className="label">{t('dashboard.adminPassword')}</label>
                 <input
                   type="password"
                   className="input-field"
-                  placeholder="Leave empty if none"
+                  placeholder={t('dashboard.placeholderPassword') || ''}
                   value={pass}
                   onChange={e => setPass(e.target.value)}
                 />
@@ -999,11 +1087,11 @@ export default function RouterSelection({
             </div>
 
             <div>
-              <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>Authorized Owners (comma-separated emails)</label>
+              <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('dashboard.authorizedOwners')}</label>
               <input
                 type="text"
                 className="input-field"
-                placeholder="e.g. owner1@example.com, owner2@example.com"
+                placeholder={t('dashboard.placeholderOwners') || ''}
                 value={ownersList}
                 onChange={e => setOwnersList(e.target.value)}
                 disabled={currentView === 'edit'}
@@ -1024,7 +1112,7 @@ export default function RouterSelection({
                   disabled={isLoading}
                   onClick={handleUpdateRouter}
                 >
-                  {isLoading ? 'Saving Changes...' : 'Save Changes'}
+                  {isLoading ? t('dashboard.savingChanges') : t('dashboard.saveChanges')}
                 </button>
               ) : (
                 <button
@@ -1032,7 +1120,7 @@ export default function RouterSelection({
                   style={{ width: '100%' }}
                   onClick={handleGenerateScriptModal}
                 >
-                  Generate RouterOS Script (Terminal CLI)
+                  {t('dashboard.generateScriptBtn')}
                 </button>
               )}
             </div>
@@ -1067,7 +1155,7 @@ export default function RouterSelection({
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <ShieldCheck size={20} /> RouterOS Setup Script
+                <ShieldCheck size={20} /> {t('dashboard.setupScriptTitle')}
               </h3>
               <button
                 style={{ color: 'var(--text-muted)', fontSize: '20px', fontWeight: '700' }}
@@ -1080,7 +1168,7 @@ export default function RouterSelection({
             <div style={{ backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', padding: '10px 12px', borderRadius: '8px', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
               <AlertTriangle size={18} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div style={{ fontSize: '12px', color: '#ef4444', lineHeight: 1.4 }}>
-                <strong>Important:</strong> Copy the script, open WinBox Terminal or SSH into your MikroTik router, and paste it. This will configure the WireGuard tunnel and management ports automatically.
+                {t('dashboard.setupScriptNotice')}
               </div>
             </div>
 
@@ -1123,7 +1211,7 @@ export default function RouterSelection({
                 onClick={copyScript}
               >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
-                {copied ? 'Copied!' : 'Copy'}
+                {copied ? t('common.copied') : t('common.copy')}
               </button>
             </div>
 
@@ -1133,7 +1221,7 @@ export default function RouterSelection({
                 style={{ padding: '8px 20px', borderRadius: '8px', backgroundColor: 'var(--secondary)', color: 'var(--foreground)' }}
                 onClick={() => setShowScriptModal(false)}
               >
-                Close
+                {t('common.close')}
               </button>
             </div>
           </div>

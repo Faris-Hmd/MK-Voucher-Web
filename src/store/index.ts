@@ -15,6 +15,7 @@ export interface RouterConfig {
   wgServerPublicKey?: string;
   wgEndpointHost?: string;
   wgEndpointPort?: string;
+  wgServerListenPort?: string | number;
   wgAllowedIps?: string;
   model?: 'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other';
   owner?: string;
