@@ -13,6 +13,7 @@
   --input-bg: #242424;
   --header-bg: rgba(20, 20, 20, 0.96);
   --font-family: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
+  --font-family-arabic: var(--font-cairo), var(--font-nunito), 'Cairo', 'Nunito', system-ui, -apple-system, sans-serif;
   --font-family-mono: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
   transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
@@ -40,6 +41,15 @@ body {
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Arabic: switch to Cairo as primary font on mobile and desktop */
+[dir="rtl"] body,
+[dir="rtl"] *,
+[dir="rtl"] input,
+[dir="rtl"] textarea,
+[dir="rtl"] button {
+  font-family: var(--font-family-arabic) !important;
 }
 
 * {
