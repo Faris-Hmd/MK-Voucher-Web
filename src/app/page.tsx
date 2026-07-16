@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { 
   Server, Cpu, Activity, Clock, Users, TrendingUp, Ticket, 
   Settings, ArrowRight, ShieldCheck, Wifi, WifiOff, RefreshCcw, 
-  Layers, Laptop, ClipboardList, Thermometer, ChevronRight
+  Layers, Laptop, ClipboardList, Thermometer, ChevronRight, Lock
 } from 'lucide-react';
 import { 
   fetchRouterProfilesAPI, 
@@ -21,9 +21,23 @@ export default function Home() {
   const [routerId, setRouterId] = useState<string>('');
   const { t, isRtl } = useLanguage();
 
+  const [showPasswordWarning, setShowPasswordWarning] = useState(false);
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setRouterId(localStorage.getItem('selectedRouterId') || '');
+      const storedUserData = localStorage.getItem('@user_data');
+      if (storedUserData) {
+        try {
+          const parsed = JSON.parse(storedUserData);
+          if (parsed && parsed.hasPassword === false) {
+            const dismissed = sessionStorage.getItem('dismissedPasswordWarning');
+            if (!dismissed) {
+              setShowPasswordWarning(true);
+            }
+          }
+        } catch (e) {}
+      }
     }
   }, []);
 
@@ -111,6 +125,64 @@ export default function Home() {
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       
+      {showPasswordWarning && (
+        <div className="glass-card" style={{
+          borderColor: 'rgba(245, 158, 11, 0.3)',
+          backgroundColor: 'rgba(245, 158, 11, 0.06)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '16px',
+          padding: '16px 20px',
+          borderRadius: '12px',
+          position: 'relative'
+        }}>
+          <div style={{
+            width: '40px',
+            height: '40px',
+            borderRadius: '10px',
+            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            color: '#f59e0b',
+            flexShrink: 0
+          }}>
+            <Lock size={20} />
+          </div>
+          <div style={{ flex: 1, paddingRight: '24px' }}>
+            <h4 style={{ fontSize: '14px', fontWeight: '750', color: '#f59e0b', margin: 0 }}>
+              {t('account.unsetPasswordWarningTitle')}
+            </h4>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', margin: '4px 0 0', lineHeight: 1.4 }}>
+              {t('account.unsetPasswordWarningDesc')}{' '}
+              <Link href="/account" style={{ color: 'var(--primary)', fontWeight: '700', textDecoration: 'none' }}>
+                {t('account.unsetPasswordWarningSetBtn')}
+              </Link>
+            </p>
+          </div>
+          <button 
+            onClick={() => {
+              setShowPasswordWarning(false);
+              sessionStorage.setItem('dismissedPasswordWarning', 'true');
+            }}
+            style={{
+              position: 'absolute',
+              top: '12px',
+              right: '16px',
+              background: 'none',
+              border: 'none',
+              color: 'var(--text-muted)',
+              fontSize: '18px',
+              cursor: 'pointer',
+              padding: '4px',
+              lineHeight: 1
+            }}
+          >
+            &times;
+          </button>
+        </div>
+      )}
+
       {/* Header section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>

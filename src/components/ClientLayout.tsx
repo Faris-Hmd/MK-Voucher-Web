@@ -12,9 +12,8 @@ import Sidebar from './Sidebar';
 import { ModalProvider } from '@/context/ModalContext';
 import { supabase } from '@/lib/supabase';
 import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp, Lock, AlertCircle } from 'lucide-react';
-import SignIn from './SignIn';
 import LoadingScreen from './LoadingScreen';
-import UnapprovedScreen from './UnapprovedScreen';
+import LogoutConfirmModal from './LogoutConfirmModal';
 import { useLanguage } from '@/context/LanguageContext';
 import useSWR from 'swr';
 
@@ -35,18 +34,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isApprovalLoading, setIsApprovalLoading] = useState(true);
   const [userData, setUserData] = useState<any>(null);
   const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(undefined);
-  const [selectedQuota, setSelectedQuota] = useState<string>('free');
-  const [selectedDuration, setSelectedDuration] = useState<string>('1m');
 
-  // useLayoutEffect: runs synchronously on the client BEFORE the browser paints.
-  // SSR and initial hydration both see the safe defaults above (no mismatch).
-  // This single effect reads all cached values and triggers one batched re-render
-  // before paint — so returning users never see the loading screen.
-  useEffect(() => {
-    if (userData?.quota) {
-      setSelectedQuota(userData.quota);
-    }
-  }, [userData?.quota]);
 
   useLayoutEffect(() => {
     const storedApproved = localStorage.getItem('@user_approved');
@@ -102,25 +90,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   ) || null;
 
   const isRouterConnected = !!activeRouter;
-  const [showProfileModal, setShowProfileModal] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [mobileTelemetryExpanded, setMobileTelemetryExpanded] = useState(true);
 
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
-  const [showPasswordWarning, setShowPasswordWarning] = useState(false);
-
-  useEffect(() => {
-    if (user && userData && userData.hasPassword === false) {
-      const dismissed = sessionStorage.getItem('dismissedPasswordWarning');
-      if (!dismissed) {
-        setShowPasswordWarning(true);
-      }
-    } else {
-      setShowPasswordWarning(false);
-    }
-  }, [user, userData]);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -342,17 +317,34 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     setIsAutoConnecting(false);
   }, [user, isApproved]);
 
-  // Client-side routing redirects for dedicated Dashboard page
+  // Global auth routing redirects
   useEffect(() => {
-    if (isAuthLoading || isCurrentlyConnecting) return;
+    if (isAuthLoading || isApprovalLoading) return;
 
-    const hasSelectedRouter = !!selectedRouterId;
-    if (!hasSelectedRouter) {
-      if (pathname !== '/' && pathname !== '/register-router' && pathname !== '/account') {
-        nextRouter.push('/');
+    if (!user) {
+      if (pathname !== '/login') {
+        nextRouter.push('/login');
+      }
+    } else {
+      if (isApproved === false) {
+        if (pathname !== '/unapproved') {
+          nextRouter.push('/unapproved');
+        }
+      } else if (isApproved === true) {
+        if (pathname === '/login' || pathname === '/unapproved') {
+          nextRouter.push('/');
+        } else {
+          // Normal router routing:
+          const hasSelectedRouter = !!selectedRouterId;
+          if (!hasSelectedRouter) {
+            if (pathname !== '/' && pathname !== '/register-router' && pathname !== '/account') {
+              nextRouter.push('/');
+            }
+          }
+        }
       }
     }
-  }, [selectedRouterId, isAuthLoading, isCurrentlyConnecting, pathname, nextRouter]);
+  }, [user, isApproved, isAuthLoading, isApprovalLoading, selectedRouterId, pathname, nextRouter]);
 
   // useEffect(() => {
   //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
@@ -557,41 +549,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     loadingSubtitle = t('common.establishingVps');
   }
 
-  if (showLoadingScreen) {
+  const isAuthPage = pathname === '/login' || pathname === '/unapproved';
+
+  if (showLoadingScreen && !isAuthPage) {
     return <LoadingScreen loadingTitle={loadingTitle} loadingSubtitle={loadingSubtitle} />;
   }
 
-  // For cached sessions: don't show SignIn while Supabase is still resolving.
-  // isAuthLoading becomes false once onAuthStateChange fires.
-  if (!user && !hasCachedSession) {
+  if (isAuthPage) {
     return (
       <ModalProvider>
-        <SignIn />
+        {children}
       </ModalProvider>
-    );
-  }
-
-  if (!user && hasCachedSession && !isAuthLoading) {
-    // Supabase resolved with no user — session was invalid, cache already cleared
-    return (
-      <ModalProvider>
-        <SignIn />
-      </ModalProvider>
-    );
-  }
-
-  if (isApproved === false) {
-    return (
-      <UnapprovedScreen
-        user={user}
-        userData={userData}
-        selectedQuota={selectedQuota}
-        setSelectedQuota={setSelectedQuota}
-        selectedDuration={selectedDuration}
-        setSelectedDuration={setSelectedDuration}
-        setIsApproved={setIsApproved}
-        t={t}
-      />
     );
   }
 
@@ -718,341 +686,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           </div>
         )}
 
-        {showProfileModal && user && (
-          <div className="modal-overlay" onClick={() => setShowProfileModal(false)}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', position: 'relative', maxWidth: '400px', width: '100%', boxSizing: 'border-box' }}>
-              <button
-                onClick={() => setShowProfileModal(false)}
-                style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '16px',
-                  background: 'none',
-                  border: 'none',
-                  color: 'var(--text-muted)',
-                  fontSize: '20px',
-                  cursor: 'pointer',
-                  padding: '4px',
-                  lineHeight: 1
-                }}
-              >
-                &times;
-              </button>
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px' }}>
-                {/* Profile Avatar */}
-                <div style={{
-                  width: '80px',
-                  height: '80px',
-                  borderRadius: '50%',
-                  overflow: 'hidden',
-                  border: '3px solid var(--primary)',
-                  boxShadow: '0 4px 12px rgba(var(--primary-rgb), 0.2)',
-                  backgroundColor: 'var(--card-bg)'
-                }}>
-                  {user.photoURL ? (
-                    <img 
-                      src={user.photoURL} 
-                      alt="Profile" 
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '28px', fontWeight: 'bold' }}>
-                      {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
-                    </div>
-                  )}
-                </div>
-
-                {/* User Info */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--foreground)' }}>
-                    {user.displayName || 'Network Admin'}
-                  </h3>
-                  <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>
-                    {user.email}
-                  </span>
-                </div>
-
-                {/* Approve Sign / Checkmark Badge */}
-                <div style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '6px 12px',
-                  borderRadius: '20px',
-                  backgroundColor: 'rgba(34, 197, 94, 0.12)',
-                  border: '1px solid rgba(34, 197, 94, 0.2)'
-                }}>
-                  <CheckCircle2 size={14} color="#22c55e" />
-                  <span style={{ fontSize: '12px', fontWeight: '700', color: '#22c55e' }}>
-                    Approved Admin
-                  </span>
-                </div>
-
-                {/* Account details section */}
-                <style>{`
-                  @keyframes skeleton-pulse {
-                    0%, 100% { opacity: 1; }
-                    50% { opacity: 0.4; }
-                  }
-                `}</style>
-                <div style={{
-                  width: '100%',
-                  backgroundColor: 'var(--secondary)',
-                  border: '1px solid var(--glass-border)',
-                  borderRadius: '12px',
-                  padding: '16px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '12px',
-                  textAlign: 'left',
-                  boxSizing: 'border-box'
-                }}>
-                  <h4 style={{ margin: 0, fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px' }}>
-                    Account Metadata
-                  </h4>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {/* Subscription Plan — from userData cache, shows instantly */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Subscription Plan</span>
-                      <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                        {(() => {
-                          const quota = userData?.quota;
-                          const maxRouters = userData?.maxRouters;
-                          if (quota === 'free') return 'Free Trial';
-                          if (quota === 'quota1') return 'Quota 1 (10R)';
-                          if (quota === 'quota2') return 'Quota 2 (20R)';
-                          if (maxRouters) return `Custom (${maxRouters}R)`;
-                          return 'Free';
-                        })()}
-                      </span>
-                    </div>
-
-                    {/* Expiry / Days Left — from userData cache, shows instantly */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Remaining Days</span>
-                      <span style={{ 
-                        fontSize: '12px', 
-                        color: userData?.expiresAt 
-                          ? (() => {
-                              const expiresAt = userData.expiresAt;
-                              try {
-                                const expiresAtDate = expiresAt.seconds 
-                                  ? new Date(expiresAt.seconds * 1000) 
-                                  : new Date(expiresAt);
-                                const diffTime = expiresAtDate.getTime() - Date.now();
-                                const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                                return days > 3 ? 'var(--primary)' : 'var(--danger)';
-                              } catch (e) {
-                                return 'var(--danger)';
-                              }
-                            })()
-                          : '#22c55e', 
-                        fontWeight: '750' 
-                      }}>
-                        {userData?.expiresAt 
-                          ? (() => {
-                              const expiresAt = userData.expiresAt;
-                              try {
-                                const expiresAtDate = expiresAt.seconds 
-                                  ? new Date(expiresAt.seconds * 1000) 
-                                  : new Date(expiresAt);
-                                const diffTime = expiresAtDate.getTime() - Date.now();
-                                const days = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                                return days > 0 ? `${days} days left` : 'Expired';
-                              } catch (e) {
-                                return 'Expired';
-                              }
-                            })()
-                          : 'Lifetime'}
-                      </span>
-                    </div>
-
-                    {/* User ID */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Account ID</span>
-                      {user
-                        ? <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--foreground)', fontWeight: '600' }} title={user.id}>
-                            {user.id.substring(0, 6)}...{user.id.substring(user.id.length - 6)}
-                          </span>
-                        : <span style={{ width: '100px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
-                      }
-                    </div>
-
-                    {/* Email Verification status */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Email Status</span>
-                      {user
-                        ? <span style={{
-                            fontSize: '11px',
-                            fontWeight: '700',
-                            color: user.email_confirmed_at ? '#22c55e' : '#ef4444',
-                            backgroundColor: user.email_confirmed_at ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
-                            padding: '2px 8px',
-                            borderRadius: '6px',
-                            border: '1px solid ' + (user.email_confirmed_at ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)')
-                          }}>
-                            {user.email_confirmed_at ? 'Verified' : 'Unverified'}
-                          </span>
-                        : <span style={{ width: '60px', height: '20px', borderRadius: '6px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
-                      }
-                    </div>
-
-                    {/* Sign-in Provider */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sign-in Provider</span>
-                      {user
-                        ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600', textTransform: 'capitalize' }}>
-                            {user.app_metadata?.provider ?? '—'}
-                          </span>
-                        : <span style={{ width: '70px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
-                      }
-                    </div>
-
-                    {/* Created Date */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Joined Date</span>
-                      {user
-                        ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                            {user.created_at
-                              ? new Date(user.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-                              : '—'}
-                          </span>
-                        : <span style={{ width: '80px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
-                      }
-                    </div>
-
-                    {/* Last Login Date */}
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Last Login</span>
-                      {user
-                        ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                            {user.last_sign_in_at
-                              ? new Date(user.last_sign_in_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-                              : '—'}
-                          </span>
-                        : <span style={{ width: '110px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
-                      }
-                    </div>
-                  </div>
-                </div>
-
-                <hr style={{ width: '100%', border: 'none', borderTop: '1px solid var(--glass-border)', margin: '4px 0' }} />
-
-                {/* Sign Out Button */}
-                <button
-                  onClick={() => {
-                    setShowProfileModal(false);
-                    setShowLogoutConfirm(true);
-                  }}
-                  className="btn-primary"
-                  style={{
-                    width: '100%',
-                    backgroundColor: 'rgba(239, 68, 68, 0.1)',
-                    color: '#ef4444',
-                    border: '1px solid rgba(239, 68, 68, 0.2)',
-                    padding: '10px',
-                    borderRadius: '10px',
-                    fontSize: '14px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '8px',
-                    transition: 'background-color 0.2s'
-                  }}
-                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.15)'}
-                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.1)'}
-                >
-                  <LogOut size={16} />
-                  Sign Out
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Custom Logout Confirmation Modal */}
         {showLogoutConfirm && (
-          <div className="modal-overlay" onClick={() => setShowLogoutConfirm(false)}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', maxWidth: '380px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px' }}>
-                <div style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '50%',
-                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#ef4444'
-                }}>
-                  <LogOut size={28} />
-                </div>
-                <div>
-                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--foreground)', margin: '0 0 8px 0' }}>
-                    {t('account.signOutConfirmTitle')}
-                  </h2>
-                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5' }}>
-                    {t('account.signOutConfirmDesc')}
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '8px' }}>
-                  <button
-                    onClick={() => setShowLogoutConfirm(false)}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'transparent',
-                      border: '1px solid var(--glass-border)',
-                      color: 'var(--foreground)',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      transition: 'background-color 0.2s'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                  >
-                    {t('common.cancel')}
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setShowLogoutConfirm(false);
-                      setIsLoggingOut(true);
-                      try {
-                        await supabase.auth.signOut();
-                      } catch (e) {
-                        console.error(e);
-                      } finally {
-                        setIsLoggingOut(false);
-                      }
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: '8px',
-                      backgroundColor: '#ef4444',
-                      border: 'none',
-                      color: '#fff',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      transition: 'opacity 0.2s'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
-                    onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
-                  >
-                    {t('account.signOutBtn')}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <LogoutConfirmModal
+            onClose={() => setShowLogoutConfirm(false)}
+            t={t}
+            onConfirm={async () => {
+              setShowLogoutConfirm(false);
+              setIsLoggingOut(true);
+              try {
+                await supabase.auth.signOut();
+              } catch (e) {
+                console.error(e);
+              } finally {
+                setIsLoggingOut(false);
+              }
+            }}
+          />
         )}
 
         {/* Blocking Loading Overlay */}
@@ -1084,86 +733,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               />
               <div style={{ color: 'var(--foreground)', fontWeight: '700', fontSize: '15px', letterSpacing: '0.5px' }}>
                 {t('common.signingOut')}
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* Unset Password Warning Modal */}
-        {showPasswordWarning && (
-          <div className="modal-overlay" onClick={() => {
-            setShowPasswordWarning(false);
-            sessionStorage.setItem('dismissedPasswordWarning', 'true');
-          }}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', maxWidth: '380px' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px' }}>
-                <div style={{
-                  width: '56px',
-                  height: '56px',
-                  borderRadius: '50%',
-                  backgroundColor: 'rgba(245, 158, 11, 0.12)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  color: '#f59e0b'
-                }}>
-                  <Lock size={28} />
-                </div>
-                <div>
-                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--foreground)', margin: '0 0 8px 0' }}>
-                    {t('account.unsetPasswordWarningTitle')}
-                  </h2>
-                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5' }}>
-                    {t('account.unsetPasswordWarningDesc')}
-                  </p>
-                </div>
-                <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '8px' }}>
-                  <button
-                    onClick={() => {
-                      setShowPasswordWarning(false);
-                      sessionStorage.setItem('dismissedPasswordWarning', 'true');
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'transparent',
-                      border: '1px solid var(--glass-border)',
-                      color: 'var(--foreground)',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      transition: 'background-color 0.2s'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                  >
-                    {t('account.unsetPasswordWarningLaterBtn')}
-                  </button>
-                  <button
-                    onClick={() => {
-                      setShowPasswordWarning(false);
-                      sessionStorage.setItem('dismissedPasswordWarning', 'true');
-                      nextRouter.push('/account');
-                    }}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: '8px',
-                      backgroundColor: 'var(--primary)',
-                      border: 'none',
-                      color: '#fff',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                      transition: 'opacity 0.2s'
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
-                    onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
-                  >
-                    {t('account.unsetPasswordWarningSetBtn')}
-                  </button>
-                </div>
               </div>
             </div>
           </div>
