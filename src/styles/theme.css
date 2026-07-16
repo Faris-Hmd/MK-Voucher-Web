@@ -1603,10 +1603,10 @@ input, textarea {
 
 @media (max-width: 768px) {
   .app-header {
-    height: 48px;
+    height: 52px;
   }
   .header-container {
-    padding: 0 12px;
+    padding: 0 16px;
   }
 }
 
@@ -1922,7 +1922,7 @@ input, textarea {
   .mobile-telemetry-bar {
     padding: 5px 12px;
     gap: 5px;
-    top: 48px;
+    top: 52px;
   }
 
   /* Compact icon-only action buttons in list rows */
