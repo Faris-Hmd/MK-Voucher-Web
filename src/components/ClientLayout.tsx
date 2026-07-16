@@ -494,6 +494,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   if (showLoadingScreen) {
     return (
       <ModalProvider>
+        <style>{`
+          @keyframes auth-fade-in {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+          }
+        `}</style>
         <div style={{ 
           flex: 1, 
           display: 'flex', 
@@ -503,7 +509,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           alignItems: 'center', 
           height: '100dvh',
           padding: '20px',
-          boxSizing: 'border-box'
+          boxSizing: 'border-box',
+          /* Only reveal after 150ms — Firebase resolves within this window for
+             cached sessions, so returning users never see this loading screen. */
+          opacity: 0,
+          animation: 'auth-fade-in 0.2s ease 0.15s forwards',
         }}>
           <div 
             style={{
