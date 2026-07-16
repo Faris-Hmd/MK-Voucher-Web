@@ -2205,11 +2205,34 @@ input, textarea {
   }
 }
 
-
-
-
-
-
-
+/* Layout Utilities */
+.flex-row {
+  display: flex !important;
+  align-items: center;
+}
+.flex-col {
+  display: flex !important;
+  flex-direction: column;
+}
+.flex-wrap {
+  flex-wrap: wrap !important;
+}
+.align-center {
+  align-items: center !important;
+}
+.justify-center {
+  justify-content: center !important;
+}
+.justify-between {
+  justify-content: space-between !important;
+}
+.gap-xs { gap: 4px !important; }
+.gap-sm { gap: 8px !important; }
+.gap-md { gap: 12px !important; }
+.gap-lg { gap: 16px !important; }
+.gap-xl { gap: 24px !important; }
+.w-full { width: 100% !important; }
+.h-full { height: 100% !important; }
+.flex-1 { flex: 1 !important; }
 
 

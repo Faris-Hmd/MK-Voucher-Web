@@ -124,7 +124,7 @@ export default function VouchersPage() {
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+      <div className="flex-row justify-between w-full" style={{ marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           {t('vouchers.generateVouchers')}
         </h2>
@@ -137,7 +137,7 @@ export default function VouchersPage() {
         </button>
       </div>
 
-      <div className="glass-card" style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '20px' }}>
+      <div className="glass-card flex-col gap-lg" style={{ padding: '16px', marginBottom: '20px' }}>
         {/* Profile Dropdown */}
         <div className="custom-select-container">
           <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
@@ -151,7 +151,7 @@ export default function VouchersPage() {
             disabled={profiles.length === 0}
             style={{ opacity: profiles.length === 0 ? 0.6 : 1 }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <div className="flex-row gap-md">
               {selectedProfileObj ? (
                 selectedLimit ? (
                   <Database size={16} color="var(--primary)" />
@@ -166,7 +166,7 @@ export default function VouchersPage() {
               </span>
             </div>
             
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="flex-row gap-sm">
               {selectedProfileObj && (
                 selectedLimit ? (
                   <span className="badge-data-limit">{selectedLimit}</span>
@@ -220,7 +220,7 @@ export default function VouchersPage() {
                           setIsDropdownOpen(false);
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <div className="flex-row gap-md">
                           {limit ? (
                             <Database size={14} color={isSelected ? 'var(--primary)' : 'var(--text-muted)'} />
                           ) : (
@@ -247,12 +247,12 @@ export default function VouchersPage() {
 
 
         {/* Quantity & Length side-by-side */}
-        <div style={{ display: 'flex', gap: '12px' }}>
+        <div className="flex-row gap-md w-full">
           <div style={{ flex: 1.2 }}>
             <label className="label" style={{ display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
               {t('vouchers.quantityLabel')}
             </label>
-            <div style={{ display: 'flex', alignItems: 'center', borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
+            <div className="flex-row w-full" style={{ borderWidth: '1.5px', borderStyle: 'solid', borderColor: 'var(--glass-border)', borderRadius: '12px', backgroundColor: 'var(--input-bg)', padding: '0 12px', height: '42px' }}>
               <input
                 type="number"
                 value={voucherCount}

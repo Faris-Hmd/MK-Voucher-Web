@@ -366,26 +366,26 @@ function RecordsView({ presenter }: RecordsViewProps) {
                   </div>
 
                   {/* Column 2: Operation & Target */}
-                  <div className="user-col-info user-col-info-expanded">
+                  <div className="user-col-info">
                     <span className="user-name" style={{ fontSize: '13px', fontWeight: '700', color: 'var(--foreground)' }}>
                       {actionText}: <span style={{ color: 'var(--primary)' }}>{displayName}</span>
                     </span>
                   </div>
 
-                  {/* Column 3: Operator (Actor) */}
-                  <div className="user-col-profile">
-                    <span className="badge-profile">
-                      <User size={10} color="var(--text-muted)" />
-                      {rec.operator || 'System'}
-                    </span>
-                  </div>
-
-                  {/* Column 4: Timestamp */}
-                  <div className="user-col-time">
-                    <span className="badge-time">
-                      <Clock size={10} />
-                      {timeFormatted}
-                    </span>
+                  {/* Column 3: Badges */}
+                  <div className="badges-wrapper user-badges-container">
+                    <div className="badge-cell">
+                      <span className="badge-profile">
+                        <User size={10} color="var(--text-muted)" />
+                        {rec.operator || 'System'}
+                      </span>
+                    </div>
+                    <div className="badge-cell">
+                      <span className="badge-time">
+                        <Clock size={10} />
+                        {timeFormatted}
+                      </span>
+                    </div>
                   </div>
 
                   {/* Column 5: Expand chevron indicator */}
