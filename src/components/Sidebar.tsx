@@ -110,12 +110,12 @@ export default function Sidebar({
   // Router-specific items (visible only when router connected)
   const routerItems = [
     { href: '/vouchers', label: t('sidebar.vouchers'), icon: Ticket },
+    { href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp },
     { href: '/profiles', label: t('sidebar.profiles'), icon: Server },
     { href: '/batch', label: t('sidebar.batchPrint'), icon: Layers },
     { href: '/users', label: t('sidebar.users'), icon: Users },
     { href: '/aps', label: t('sidebar.devices'), icon: Laptop },
     { href: '/records', label: t('sidebar.audit'), icon: ClipboardList },
-    { href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp },
     { href: '/settings', label: t('sidebar.settings'), icon: Settings },
   ];
 

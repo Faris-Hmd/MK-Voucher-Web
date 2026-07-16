@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { fetchProfilesAPI, createProfileAPI, deleteProfileAPI, renameProfileAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle, ChevronDown } from 'lucide-react';
+import { RefreshCcw, Server, Plus, X, Timer, Clock, Activity, AlertCircle, Edit2, Trash2, Code, Tag, Download, PlayCircle, ChevronDown, DollarSign } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import useSWR from 'swr';
 
@@ -234,7 +234,7 @@ export default function ProfilesPage() {
           }
 
           return (
-            <div key={p['.id']} className="user-card-compact" style={{ minHeight: '58px', marginBottom: '6px' }}>
+            <div key={p['.id']} className="user-card-compact profile-card" style={{ minHeight: '58px', marginBottom: '6px' }}>
               {/* Column 1: Icon */}
               <div className="user-col-icon">
                 {isDataBased ? <Server size={15} color="var(--primary)" /> : <Clock size={15} color="var(--primary)" />}
@@ -247,45 +247,31 @@ export default function ProfilesPage() {
                 </span>
               </div>
 
-              {/* Column 3: Marks (Placeholder for Grid Alignment) */}
-              <div className="user-col-marks" />
+              {/* Badges Wrapper */}
+              <div className="badges-wrapper profile-badges-container">
+                {labelText ? (
+                  <div className="badge-cell">
+                    <span className="badge-profile">
+                      {labelText}
+                    </span>
+                  </div>
+                ) : null}
 
-              {/* Column 4: Profile Marks */}
-              <div className="user-col-profile">
-                {labelText && (
-                  <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                    <Tag size={10} color="var(--text-muted)" />
-                    {labelText}
-                  </span>
-                )}
-                {revenueText && (
-                  <span style={{ 
-                    fontSize: '9px', 
-                    fontWeight: '700', 
-                    backgroundColor: 'rgba(34,197,94,0.12)', 
-                    color: '#22c55e', 
-                    padding: '1px 6px', 
-                    borderRadius: '4px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    whiteSpace: 'nowrap'
-                  }}>
-                    {revenueText} {t('profiles.revenueSuffix')}
-                  </span>
-                )}
-              </div>
+                {revenueText ? (
+                  <div className="badge-cell">
+                    <span className="badge-revenue">
+                      {revenueText} {t('profiles.revenueSuffix')}
+                    </span>
+                  </div>
+                ) : null}
 
-              {/* Column 5: Time/Limits */}
-              <div className="user-col-time">
-                <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <div className="badge-cell">
                   {limitText ? (
-                    <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                      <Download size={10} color="#22c55e" />
+                    <span className="badge-time active">
                       {limitText} {t('profiles.limit')}
                     </span>
                   ) : (
-                    <span className="badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                      <Clock size={10} color="var(--primary)" />
+                    <span className="badge-time">
                       {validityText || t('profiles.noLimit')} {t('profiles.validity')}
                     </span>
                   )}

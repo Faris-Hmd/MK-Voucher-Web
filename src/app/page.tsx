@@ -370,8 +370,8 @@ export default function Home() {
             <span style={{ fontSize: '11.5px', fontWeight: '700' }}>{t('dashboard.bypassedDevices')}</span>
           </Link>
 
-          {/* Audit Logs Shortcut */}
-          <Link href="/records" className="glass-card" style={{
+          {/* Revenue Shortcut */}
+          <Link href="/revenue" className="glass-card" style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -386,8 +386,8 @@ export default function Home() {
           onMouseEnter={e => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
           onMouseLeave={e => e.currentTarget.style.backgroundColor = 'var(--card-bg)'}
           >
-            <ClipboardList size={20} color="#eab308" />
-            <span style={{ fontSize: '11.5px', fontWeight: '700' }}>{t('records.title')}</span>
+            <TrendingUp size={20} color="#22c55e" />
+            <span style={{ fontSize: '11.5px', fontWeight: '700' }}>{t('sidebar.revenue')}</span>
           </Link>
 
           {/* Router Settings Shortcut */}

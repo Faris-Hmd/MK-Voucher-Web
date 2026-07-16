@@ -254,28 +254,28 @@ export default function Header({
 
       {/* Mobile Telemetry Sub-bar */}
       {activeRouter && (
-        <div className="mobile-telemetry-bar">
+        <div className="mobile-telemetry-bar" style={{ gap: '4px', padding: '6px 12px' }}>
           {/* Router Name / Status */}
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '4px',
-            padding: '2px 7px',
-            borderRadius: '6px',
+            gap: '3px',
+            padding: '1px 5px',
+            borderRadius: '4px',
             backgroundColor: isConnected ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
             border: '1px solid ' + (isConnected ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)'),
-            height: '22px',
+            height: '18px',
             boxSizing: 'border-box'
           }}>
             <div style={{
-              width: '5px',
-              height: '5px',
+              width: '4px',
+              height: '4px',
               borderRadius: '50%',
               backgroundColor: isConnected ? '#22c55e' : '#ef4444',
-              boxShadow: isConnected ? '0 0 4px #22c55e' : '0 0 4px #ef4444',
+              boxShadow: isConnected ? '0 0 3px #22c55e' : '0 0 3px #ef4444',
               flexShrink: 0,
             }} />
-            <span style={{ fontSize: '10px', fontWeight: '700', color: isConnected ? '#22c55e' : '#ef4444' }}>
+            <span style={{ fontSize: '9px', fontWeight: '700', color: isConnected ? '#22c55e' : '#ef4444' }}>
               {activeRouter.name}
             </span>
           </div>
@@ -287,17 +287,17 @@ export default function Header({
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '3px',
-                  padding: '2px 7px',
-                  borderRadius: '6px',
+                  gap: '2px',
+                  padding: '1px 5px',
+                  borderRadius: '4px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '22px',
+                  height: '18px',
                   boxSizing: 'border-box',
-                  fontSize: '10px',
+                  fontSize: '9px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Cpu size={10} color="var(--primary)" />
+                  <Cpu size={8} color="var(--primary)" />
                   <span>
                     <span className="header-stat-label">{t('header.cpu')}: </span>
                     <strong style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</strong>
@@ -313,17 +313,17 @@ export default function Header({
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 7px',
-                    borderRadius: '6px',
+                    gap: '2px',
+                    padding: '1px 5px',
+                    borderRadius: '4px',
                     backgroundColor: 'var(--secondary)',
                     border: '1px solid var(--glass-border)',
-                    height: '22px',
+                    height: '18px',
                     boxSizing: 'border-box',
-                    fontSize: '10px',
+                    fontSize: '9px',
                     color: 'var(--text-muted)'
                   }}>
-                    <Activity size={10} color="var(--primary)" />
+                    <Activity size={8} color="var(--primary)" />
                     <span>
                       <span className="header-stat-label">{t('header.ram')}: </span>
                       <strong style={{ color: 'var(--foreground)' }}>{Math.round(used / (1024*1024))}/{Math.round(total / (1024*1024))}MB</strong>
@@ -336,17 +336,17 @@ export default function Header({
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '3px',
-                  padding: '2px 7px',
-                  borderRadius: '6px',
+                  gap: '2px',
+                  padding: '1px 5px',
+                  borderRadius: '4px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '22px',
+                  height: '18px',
                   boxSizing: 'border-box',
-                  fontSize: '10px',
+                  fontSize: '9px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Clock size={10} color="var(--primary)" />
+                  <Clock size={8} color="var(--primary)" />
                   <span>{formatUptimeAPI(resources['uptime'])}</span>
                 </div>
               )}
@@ -355,17 +355,17 @@ export default function Header({
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '3px',
-                  padding: '2px 7px',
-                  borderRadius: '6px',
+                  gap: '2px',
+                  padding: '1px 5px',
+                  borderRadius: '4px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '22px',
+                  height: '18px',
                   boxSizing: 'border-box',
-                  fontSize: '10px',
+                  fontSize: '9px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Clock size={10} color="#3b82f6" />
+                  <Clock size={8} color="#3b82f6" />
                   <span style={{ fontWeight: '700', color: 'var(--foreground)' }}>{resources['router-time']}</span>
                 </div>
               )}
@@ -377,17 +377,17 @@ export default function Header({
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '3px',
-                    padding: '2px 7px',
-                    borderRadius: '6px',
+                    gap: '2px',
+                    padding: '1px 5px',
+                    borderRadius: '4px',
                     backgroundColor: 'var(--secondary)',
                     border: '1px solid var(--glass-border)',
-                    height: '22px',
+                    height: '18px',
                     boxSizing: 'border-box',
-                    fontSize: '10px',
+                    fontSize: '9px',
                     color: 'var(--text-muted)'
                   }}>
-                    <Thermometer size={10} color="var(--primary)" />
+                    <Thermometer size={8} color="var(--primary)" />
                     <span><strong style={{ color: 'var(--foreground)' }}>{temp}°C</strong></span>
                   </div>
                 );

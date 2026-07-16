@@ -1142,7 +1142,7 @@ export default function BatchPage() {
                     </div>
 
                     {/* Column 2: Name */}
-                    <div className="user-col-info user-col-info-expanded">
+                    <div className="user-col-info">
                       <span className="user-name" style={{ fontWeight: '700' }}>
                         {name}
                       </span>
@@ -1153,41 +1153,44 @@ export default function BatchPage() {
                       )}
                     </div>
 
-                    {/* Column 3: Profile */}
-                    <div className="user-col-profile">
-                      <span className="badge-profile">
-                        <Tag size={10} color="var(--text-muted)" />
-                        {selectedBatch.profile}
-                      </span>
-                    </div>
+                    {/* Badges Wrapper */}
+                    <div className="badges-wrapper">
+                      {/* Column 3: Profile */}
+                      <div className="user-col-profile">
+                        <span className="badge-profile">
+                          <Tag size={10} color="var(--text-muted)" />
+                          {selectedBatch.profile}
+                        </span>
+                      </div>
 
-                    {/* Column 4: Time Left / Status badge */}
-                    <div className="user-col-time">
-                      {(() => {
-                        const loginDateObj = parseVoucherDate(u.loginDate);
-                        const expDateObj = parseVoucherDate(u.expDate);
-                        const limitBytes = parseInt(u.limitBytesTotal) || 0;
-                        const remainBytes = u.remainingBytes !== null && u.remainingBytes !== undefined ? parseInt(u.remainingBytes) : null;
+                      {/* Column 4: Time Left / Status badge */}
+                      <div className="user-col-time">
+                        {(() => {
+                          const loginDateObj = parseVoucherDate(u.loginDate);
+                          const expDateObj = parseVoucherDate(u.expDate);
+                          const limitBytes = parseInt(u.limitBytesTotal) || 0;
+                          const remainBytes = u.remainingBytes !== null && u.remainingBytes !== undefined ? parseInt(u.remainingBytes) : null;
 
-                        if (loginDateObj && expDateObj) {
-                          return (
-                            <span className="badge-time active">
-                              <Clock size={10} />
-                              {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds, t) || t('batch.badgeActive')}
-                            </span>
-                          );
-                        }
-                        if (limitBytes > 0 && remainBytes !== null) {
-                          const usedBytes = Math.max(0, limitBytes - remainBytes);
-                          return (
-                            <span className="badge-traffic">
-                              <Database size={10} />
-                              ({formatBytes(usedBytes).toUpperCase().replace(' ', '')}/{formatBytes(limitBytes).toUpperCase().replace(' ', '')})
-                            </span>
-                          );
-                        }
-                        return <span className="badge-unlimited">{t('batch.unlimited')}</span>;
-                      })()}
+                          if (loginDateObj && expDateObj) {
+                            return (
+                              <span className="badge-time active">
+                                <Clock size={10} />
+                                {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds, t) || t('batch.badgeActive')}
+                              </span>
+                            );
+                          }
+                          if (limitBytes > 0 && remainBytes !== null) {
+                            const usedBytes = Math.max(0, limitBytes - remainBytes);
+                            return (
+                              <span className="badge-traffic">
+                                <Database size={10} />
+                                ({formatBytes(usedBytes).toUpperCase().replace(' ', '')}/{formatBytes(limitBytes).toUpperCase().replace(' ', '')})
+                              </span>
+                            );
+                          }
+                          return <span className="badge-unlimited">{t('batch.unlimited')}</span>;
+                        })()}
+                      </div>
                     </div>
 
                     {/* Column 5: Action */}
@@ -1231,7 +1234,7 @@ export default function BatchPage() {
                     </div>
 
                     {/* Column 2: Name */}
-                    <div className="user-col-info user-col-info-expanded">
+                    <div className="user-col-info">
                       <span className="user-name" style={{ fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
                         {name}
                       </span>
@@ -1242,20 +1245,23 @@ export default function BatchPage() {
                       )}
                     </div>
 
-                    {/* Column 3: Profile */}
-                    <div className="user-col-profile">
-                      <span className="badge-profile">
-                        <Tag size={10} color="var(--text-muted)" />
-                        {selectedBatch.profile}
-                      </span>
-                    </div>
+                    {/* Badges Wrapper */}
+                    <div className="badges-wrapper">
+                      {/* Column 3: Profile */}
+                      <div className="user-col-profile">
+                        <span className="badge-profile">
+                          <Tag size={10} color="var(--text-muted)" />
+                          {selectedBatch.profile}
+                        </span>
+                      </div>
 
-                    {/* Column 4: Time Left / Status badge */}
-                    <div className="user-col-time">
-                      <span className="badge-time expired">
-                        <Clock size={10} />
-                        {t('batch.badgeExpired')}
-                      </span>
+                      {/* Column 4: Time Left / Status badge */}
+                      <div className="user-col-time">
+                        <span className="badge-time expired">
+                          <Clock size={10} />
+                          {t('batch.badgeExpired')}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Column 5: Action */}
@@ -1476,7 +1482,7 @@ export default function BatchPage() {
         {getGroupedItems().map((batch: any) => (
           <div
             key={batch.isProfileGroup ? batch.profile : `${batch.profile}_${batch.comment}`}
-            className="user-card-compact"
+            className="user-card-compact no-action"
             style={{
               cursor: 'pointer',
               padding: '12px 16px',
@@ -1494,7 +1500,7 @@ export default function BatchPage() {
             </div>
 
             {/* Column 2: Name */}
-            <div className="user-col-info user-col-info-expanded">
+            <div className="user-col-info">
               <span className="user-name">
                 {batch.isProfileGroup ? batch.profile : formatBatchTime(batch.comment)}
               </span>
@@ -1508,44 +1514,44 @@ export default function BatchPage() {
               </span>
             </div>
 
-            {/* Column 3: Profile */}
-            <div className="user-col-profile">
+            {/* Badges Wrapper */}
+            <div className="badges-wrapper batch-badges-container">
               {!batch.isProfileGroup ? (
-                <span className="badge-profile">
-                  <Tag size={10} color="var(--text-muted)" />
-                  {batch.profile}
-                </span>
+                <div className="badge-cell">
+                  <span className="badge-profile">
+                    <Tag size={10} color="var(--text-muted)" />
+                    {batch.profile}
+                  </span>
+                </div>
               ) : null}
-            </div>
 
-            {/* Column 4: Status Badges (Active/Expired) */}
-            <div className="user-col-time">
-              <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                {batch.activeCount > 0 && (
+              <div className="badge-cell">
+                <span className="badge-unused-count">
+                  {batch.unusedCount || 0} {t('batch.badgeUnused')}
+                </span>
+              </div>
+
+              <div className="badge-cell">
+                <span className="badge-total-count">
+                  {batch.originalCount || 0} {t('batch.badgeTotal')}
+                </span>
+              </div>
+
+              {batch.activeCount > 0 ? (
+                <div className="badge-cell">
                   <span className="badge-active-voucher">
                     {batch.activeCount} {t('batch.badgeActive')}
                   </span>
-                )}
-                {batch.expiredCount > 0 && (
+                </div>
+              ) : null}
+
+              {batch.expiredCount > 0 ? (
+                <div className="badge-cell">
                   <span className="badge-expired-voucher">
                     {batch.expiredCount} {t('batch.badgeExpired')}
                   </span>
-                )}
-              </div>
-            </div>
-
-            {/* Column 5: Action */}
-            <div className="user-col-action">
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  handleSelectBatch(batch);
-                }}
-                className="info-btn"
-                title={t('batch.viewBatchDetails')}
-              >
-                <ChevronRight size={15} style={{ transform: isRtl ? 'rotate(180deg)' : 'none' }} />
-              </button>
+                </div>
+              ) : null}
             </div>
           </div>
         ))}

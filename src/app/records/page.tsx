@@ -371,16 +371,40 @@ function RecordsView({ presenter }: RecordsViewProps) {
 
                   {/* Column 3: Operator (Actor) */}
                   <div className="user-col-profile">
-                    <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                      <User size={10} color="var(--text-muted)" />
+                    <span className="audit-badge-profile" style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      whiteSpace: 'nowrap',
+                      backgroundColor: 'var(--badge-purple-bg)',
+                      color: 'var(--badge-purple-text)',
+                      border: '1px solid var(--badge-purple-border)',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      fontSize: '10px',
+                      fontWeight: '700'
+                    }}>
+                      <User size={10} color="var(--badge-purple-text)" />
                       {rec.operator || 'System'}
                     </span>
                   </div>
 
                   {/* Column 4: Timestamp */}
                   <div className="user-col-time">
-                    <span className="badge-time" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap' }}>
-                      <Clock size={10} />
+                    <span className="audit-badge-time" style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      whiteSpace: 'nowrap',
+                      backgroundColor: 'var(--badge-grey-bg)',
+                      color: 'var(--badge-grey-text)',
+                      border: '1px solid var(--badge-grey-border)',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      fontSize: '10px',
+                      fontWeight: '700'
+                    }}>
+                      <Clock size={10} color="var(--badge-grey-text)" />
                       {timeFormatted}
                     </span>
                   </div>
@@ -425,13 +449,13 @@ function RecordsView({ presenter }: RecordsViewProps) {
                     {isCreate && rec.details && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {rec.details.validity && (
-                          <span className="badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                          <span className="audit-badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
                             <Clock size={10} color="var(--primary)" />
                             {rec.details.validity} Validity
                           </span>
                         )}
                         {rec.details.limitMB > 0 && (
-                          <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                          <span className="audit-badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
                             <Download size={10} color="#22c55e" />
                             {rec.details.limitMB} MB Limit
                           </span>
@@ -468,7 +492,17 @@ function RecordsView({ presenter }: RecordsViewProps) {
                     {(isCreateBatch || isDeleteBatch) && rec.details && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {rec.details.count && (
-                          <span className="badge-profile" style={{ fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                          <span className="audit-badge-profile" style={{
+                            fontSize: '9px',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            backgroundColor: 'var(--badge-purple-bg)',
+                            color: 'var(--badge-purple-text)',
+                            border: '1px solid var(--badge-purple-border)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            fontWeight: '700'
+                          }}>
                             Count: {rec.details.count}
                           </span>
                         )}
@@ -478,13 +512,23 @@ function RecordsView({ presenter }: RecordsViewProps) {
                           </span>
                         )}
                         {isCreateBatch && rec.details.limitBytesTotal > 0 && (
-                          <span className="badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                          <span className="audit-badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
                             <Download size={10} color="#22c55e" />
                             Limit: {Math.round(rec.details.limitBytesTotal / (1024 * 1024))} MB
                           </span>
                         )}
                         {rec.details.comment && (
-                          <span className="badge-profile" style={{ fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
+                          <span className="audit-badge-profile" style={{
+                            fontSize: '9px',
+                            padding: '2px 6px',
+                            borderRadius: '4px',
+                            backgroundColor: 'var(--badge-purple-bg)',
+                            color: 'var(--badge-purple-text)',
+                            border: '1px solid var(--badge-purple-border)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            fontWeight: '700'
+                          }}>
                             Comment: {rec.details.comment}
                           </span>
                         )}

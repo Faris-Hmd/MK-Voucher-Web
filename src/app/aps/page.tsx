@@ -442,25 +442,34 @@ export default function AccessPointsPage() {
                 </span>
               </div>
 
-              {/* Column 3: Profile */}
-              <div className="user-col-profile">
+              {/* Badges Wrapper */}
+              <div className="badges-wrapper ap-badges-container">
                 {ap.interface ? (
-                  <span className="badge-profile">
-                    <Tag size={10} color="var(--text-muted)" />
-                    {isRtl ? 'المنفذ' : 'Port'}: {ap.interface}
-                  </span>
+                  <div className="badge-cell">
+                    <span className="badge-profile">
+                      <Tag size={10} color="var(--text-muted)" />
+                      {isRtl ? 'المنفذ' : 'Port'}: {ap.interface}
+                    </span>
+                  </div>
                 ) : null}
-              </div>
 
-              {/* Column 4: Time & Status Badges */}
-              <div className="user-col-time">
-                {getApBrandBadge(ap.comment || '', ap.comment || '')}
-                {ap.isOnline && ap.lastSeen && (
-                  <span className="badge-time active">
-                    <Clock size={10} />
-                    {isRtl ? 'آخر ظهور' : 'Seen'}: {ap.lastSeen}
-                  </span>
-                )}
+                {(() => {
+                  const brandBadge = getApBrandBadge(ap.comment || '', ap.comment || '');
+                  return brandBadge ? (
+                    <div className="badge-cell">
+                      {brandBadge}
+                    </div>
+                  ) : null;
+                })()}
+
+                {ap.isOnline && ap.lastSeen ? (
+                  <div className="badge-cell">
+                    <span className="badge-time active">
+                      <Clock size={10} />
+                      {isRtl ? 'آخر ظهور' : 'Seen'}: {ap.lastSeen}
+                    </span>
+                  </div>
+                ) : null}
               </div>
 
               {/* Column 5: Action */}

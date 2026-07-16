@@ -294,67 +294,73 @@ export default function UsersPage() {
         </span>
       </div>
 
-      {/* Column 3: Marks */}
-      <div className="user-col-marks">
+      {/* Badges Wrapper */}
+      <div className="badges-wrapper user-badges-container">
         {item.isAP ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <span style={{ 
-              fontSize: '9px', 
-              fontWeight: '700', 
-              padding: '2px 6px', 
-              borderRadius: '4px', 
-              backgroundColor: 'rgba(168, 85, 247, 0.15)',
-              color: '#a855f7',
-              whiteSpace: 'nowrap'
-            }}>
-              {isRtl ? '[واي فاي] AP' : '[Wifi] AP'}
-            </span>
-            {!item.hasBypassBinding && (
-              <span style={{
-                fontSize: '8px',
-                fontWeight: '700',
-                padding: '1px 4px',
-                borderRadius: '3px',
-                backgroundColor: 'rgba(234, 179, 8, 0.12)',
-                color: '#eab308',
-                whiteSpace: 'nowrap',
-                textAlign: 'center'
+          <>
+            <div className="badge-cell">
+              <span style={{ 
+                fontSize: '9px', 
+                fontWeight: '700', 
+                padding: '2px 6px', 
+                borderRadius: '4px', 
+                backgroundColor: 'rgba(168, 85, 247, 0.15)',
+                color: '#a855f7',
+                whiteSpace: 'nowrap'
               }}>
-                {t('users.unboundBadge')}
+                {isRtl ? '[واي فاي] AP' : '[Wifi] AP'}
               </span>
+            </div>
+            {!item.hasBypassBinding && (
+              <div className="badge-cell">
+                <span style={{
+                  fontSize: '8px',
+                  fontWeight: '700',
+                  padding: '1px 4px',
+                  borderRadius: '3px',
+                  backgroundColor: 'rgba(234, 179, 8, 0.12)',
+                  color: '#eab308',
+                  whiteSpace: 'nowrap',
+                  textAlign: 'center'
+                }}>
+                  {t('users.unboundBadge')}
+                </span>
+              </div>
             )}
-          </div>
+          </>
         ) : (!item.isOnline ? (
-          <span className="badge-offline">{t('users.inactiveBadge')}</span>
-        ) : null)}
-      </div>
-  
-      {/* Column 4: Profile */}
-      <div className="user-col-profile">
-        {item.isOnline && item.sessionId ? (
-          <span className="badge-profile">
-            <Tag size={10} color="var(--text-muted)" />
-            {item.profile}
-          </span>
-        ) : null}
-      </div>
-  
-      {/* Column 5: Time Left / Usage */}
-      <div className="user-col-time">
-        {item.isOnline && item.sessionId && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            {item.timeLeft ? (
-              <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
-                {item.timeLeft.includes('GB') || item.timeLeft.includes('MB') ? <Database size={10} /> : <Clock size={10} />}
-                {item.timeLeft}
-              </span>
-            ) : (
-              <span className="badge-unlimited">{t('users.unlimitedBadge')}</span>
-            )}
-            {item.usage && (
-              <span className="badge-traffic">{item.usage}</span>
-            )}
+          <div className="badge-cell">
+            <span className="badge-offline">{t('users.inactiveBadge')}</span>
           </div>
+        ) : null)}
+
+        {item.isOnline && item.sessionId ? (
+          <div className="badge-cell">
+            <span className="badge-profile">
+              <Tag size={10} color="var(--text-muted)" />
+              {item.profile}
+            </span>
+          </div>
+        ) : null}
+    
+        {item.isOnline && item.sessionId && (
+          <>
+            <div className="badge-cell">
+              {item.timeLeft ? (
+                <span className={`badge-time ${item.timeLeft === 'Expired' ? 'expired' : 'active'}`}>
+                  {item.timeLeft.includes('GB') || item.timeLeft.includes('MB') ? <Database size={10} /> : <Clock size={10} />}
+                  {item.timeLeft}
+                </span>
+              ) : (
+                <span className="badge-unlimited">{t('users.unlimitedBadge')}</span>
+              )}
+            </div>
+            {item.usage ? (
+              <div className="badge-cell">
+                <span className="badge-traffic">{item.usage}</span>
+              </div>
+            ) : null}
+          </>
         )}
       </div>
   

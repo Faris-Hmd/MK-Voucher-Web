@@ -16,6 +16,31 @@
   --font-family-arabic: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
   --font-family-mono: 'Courier New', Courier, monospace;
   transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+
+  /* Soft badge colors for Dark Mode */
+  --badge-blue-text: #60a5fa;
+  --badge-blue-bg: rgba(96, 165, 250, 0.12);
+  --badge-blue-border: rgba(96, 165, 250, 0.22);
+
+  --badge-grey-text: #cbd5e1;
+  --badge-grey-bg: rgba(203, 213, 225, 0.08);
+  --badge-grey-border: rgba(203, 213, 225, 0.18);
+
+  --badge-green-text: #4ade80;
+  --badge-green-bg: rgba(74, 222, 128, 0.12);
+  --badge-green-border: rgba(74, 222, 128, 0.22);
+
+  --badge-red-text: #f87171;
+  --badge-red-bg: rgba(248, 113, 113, 0.12);
+  --badge-red-border: rgba(248, 113, 113, 0.22);
+
+  --badge-amber-text: #fbbf24;
+  --badge-amber-bg: rgba(251, 191, 36, 0.12);
+  --badge-amber-border: rgba(251, 191, 36, 0.22);
+
+  --badge-purple-text: #c084fc;
+  --badge-purple-bg: rgba(192, 132, 252, 0.12);
+  --badge-purple-border: rgba(192, 132, 252, 0.22);
 }
 
 :root[data-theme='light'] {
@@ -32,6 +57,31 @@
   --text-muted: #6b7280;
   --input-bg: #f3f4f6;
   --header-bg: rgba(249, 250, 251, 0.96);
+
+  /* High contrast badge colors for Light Mode */
+  --badge-blue-text: #2563eb;
+  --badge-blue-bg: rgba(37, 99, 235, 0.08);
+  --badge-blue-border: rgba(37, 99, 235, 0.18);
+
+  --badge-grey-text: #475569;
+  --badge-grey-bg: rgba(71, 85, 105, 0.06);
+  --badge-grey-border: rgba(71, 85, 105, 0.14);
+
+  --badge-green-text: #16a34a;
+  --badge-green-bg: rgba(22, 163, 74, 0.08);
+  --badge-green-border: rgba(22, 163, 74, 0.18);
+
+  --badge-red-text: #dc2626;
+  --badge-red-bg: rgba(220, 38, 38, 0.08);
+  --badge-red-border: rgba(220, 38, 38, 0.18);
+
+  --badge-amber-text: #d97706;
+  --badge-amber-bg: rgba(217, 119, 6, 0.08);
+  --badge-amber-border: rgba(217, 119, 6, 0.18);
+
+  --badge-purple-text: #7c3aed;
+  --badge-purple-bg: rgba(124, 58, 237, 0.08);
+  --badge-purple-border: rgba(124, 58, 237, 0.18);
 }
 
 body {
@@ -374,16 +424,42 @@ input, textarea {
 }
 
 /* Compact User Cards - Grid Layout for Perfect Column Alignment */
-.user-card-compact, .user-list-header {
+.user-card-compact {
   display: grid;
-  grid-template-columns: 36px 1.5fr 0.7fr 1.2fr 1.8fr 40px;
+  grid-template-columns: 36px 1.5fr 3.7fr 40px;
   align-items: center;
   gap: 12px;
 }
 
+.user-card-compact.no-action {
+  grid-template-columns: 36px 1.5fr 3.7fr;
+}
+
+.user-card-compact.profile-card {
+  grid-template-columns: 36px 1.5fr 3.7fr 40px;
+}
+
+.user-badges-container,
+.profile-badges-container,
+.batch-badges-container,
+.ap-badges-container {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  justify-content: flex-start !important;
+  flex-direction: row !important;
+}
+
+.user-badges-container .badge-cell,
+.profile-badges-container .badge-cell,
+.batch-badges-container .badge-cell,
+.ap-badges-container .badge-cell {
+  width: auto !important;
+}
+
 .batch-card-grid {
   display: grid;
-  grid-template-columns: 36px 1.5fr 1fr 40px;
+  grid-template-columns: 36px 1.5fr 3.7fr 40px;
   align-items: center;
   gap: 12px;
 }
@@ -488,67 +564,219 @@ input, textarea {
   gap: 4px;
 }
 
-.badge-ap {
-  font-size: 9px;
-  font-weight: 700;
-  background-color: rgba(168, 85, 247, 0.12);
-  color: #c084fc;
-  padding: 1px 6px;
-  border-radius: 4px;
-  text-transform: uppercase;
+/* Unified Badge Styles - applies to both desktop and mobile */
+.badge-unused,
+.badge-active-voucher,
+.badge-expired-voucher,
+.badge-time,
+.badge-profile,
+.badge-unused-count,
+.badge-total-count,
+.badge-revenue,
+.badge-unlimited,
+.badge-traffic,
+.badge-offline,
+.badge-ap,
+.badge-voucher {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 5px;
+  border-radius: 4px;
+  height: 20px;
+  font-size: 9px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-sizing: border-box;
+  width: fit-content;
+  min-width: 72px;
+  line-height: 1;
+  font-family: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif !important;
+}
+
+/* Hide lucide icons inside badges globally */
+.badge-unused svg,
+.badge-active-voucher svg,
+.badge-expired-voucher svg,
+.badge-time svg,
+.badge-profile svg,
+.badge-unused-count svg,
+.badge-total-count svg,
+.badge-revenue svg,
+.badge-unlimited svg,
+.badge-traffic svg,
+.badge-offline svg,
+.badge-ap svg,
+.badge-voucher svg {
+  display: none !important;
+}
+
+/* Leading status dot via ::before globally */
+.badge-unused::before,
+.badge-active-voucher::before,
+.badge-expired-voucher::before,
+.badge-time::before,
+.badge-profile::before,
+.badge-unused-count::before,
+.badge-total-count::before,
+.badge-revenue::before,
+.badge-unlimited::before,
+.badge-traffic::before,
+.badge-offline::before,
+.badge-ap::before,
+.badge-voucher::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+/* Color assignments using CSS variables globally */
+.badge-unused,
+.badge-unused-count {
+  background-color: var(--badge-blue-bg);
+  border: 1px solid var(--badge-blue-border);
+  color: var(--badge-blue-text);
+}
+.badge-unused::before,
+.badge-unused-count::before {
+  background-color: var(--badge-blue-text);
+  box-shadow: 0 0 4px var(--badge-blue-text);
+}
+
+.badge-total-count {
+  background-color: var(--badge-grey-bg);
+  border: 1px solid var(--badge-grey-border);
+  color: var(--badge-grey-text);
+}
+.badge-total-count::before {
+  background-color: var(--badge-grey-text);
+  box-shadow: 0 0 4px var(--badge-grey-text);
+}
+
+.badge-active-voucher {
+  background-color: var(--badge-amber-bg);
+  border: 1px solid var(--badge-amber-border);
+  color: var(--badge-amber-text);
+}
+.badge-active-voucher::before {
+  background-color: var(--badge-amber-text);
+  box-shadow: 0 0 4px var(--badge-amber-text);
+}
+
+.badge-expired-voucher {
+  background-color: var(--badge-red-bg);
+  border: 1px solid var(--badge-red-border);
+  color: var(--badge-red-text);
+}
+.badge-expired-voucher::before {
+  background-color: var(--badge-red-text);
+  box-shadow: 0 0 4px var(--badge-red-text);
+}
+
+.badge-time {
+  background-color: var(--badge-blue-bg);
+  border: 1px solid var(--badge-blue-border);
+  color: var(--badge-blue-text);
+}
+.badge-time::before {
+  background-color: var(--badge-blue-text);
+  box-shadow: 0 0 4px var(--badge-blue-text);
+}
+
+.badge-time.active,
+.badge-revenue {
+  background-color: var(--badge-green-bg);
+  border: 1px solid var(--badge-green-border);
+  color: var(--badge-green-text);
+}
+.badge-time.active::before,
+.badge-revenue::before {
+  background-color: var(--badge-green-text);
+  box-shadow: 0 0 4px var(--badge-green-text);
+}
+
+.badge-time.expired {
+  background-color: var(--badge-red-bg);
+  border: 1px solid var(--badge-red-border);
+  color: var(--badge-red-text);
+}
+.badge-time.expired::before {
+  background-color: var(--badge-red-text);
+  box-shadow: 0 0 4px var(--badge-red-text);
+}
+
+.badge-profile {
+  background-color: var(--secondary);
+  border: 1px solid var(--glass-border);
+  color: var(--foreground);
+}
+.badge-profile::before {
+  background-color: var(--text-muted);
+  box-shadow: none;
+}
+
+.badge-unlimited,
+.badge-ap {
+  background-color: var(--badge-purple-bg);
+  border: 1px solid var(--badge-purple-border);
+  color: var(--badge-purple-text);
+}
+.badge-unlimited::before,
+.badge-ap::before {
+  background-color: var(--badge-purple-text);
+  box-shadow: 0 0 4px var(--badge-purple-text);
+}
+.badge-ap {
+  text-transform: uppercase;
+}
+
+.badge-traffic {
+  background-color: var(--badge-grey-bg);
+  border: 1px solid var(--badge-grey-border);
+  color: var(--badge-grey-text);
+}
+.badge-traffic::before {
+  background-color: var(--badge-grey-text);
+  box-shadow: 0 0 4px var(--badge-grey-text);
 }
 
 .badge-offline {
-  font-size: 9px;
-  font-weight: 700;
-  background-color: rgba(255, 255, 255, 0.06);
-  color: var(--text-muted);
-  padding: 1px 6px;
-  border-radius: 4px;
+  background-color: var(--badge-red-bg);
+  border: 1px solid var(--badge-red-border);
+  color: var(--badge-red-text);
   text-transform: uppercase;
 }
+.badge-offline::before {
+  background-color: var(--badge-red-text);
+  box-shadow: 0 0 4px var(--badge-red-text);
+}
 
-.user-col-profile {
+.badge-voucher {
+  background-color: var(--badge-blue-bg);
+  border: 1px solid var(--badge-blue-border);
+  color: var(--badge-blue-text);
+}
+.badge-voucher::before {
+  background-color: var(--badge-blue-text);
+  box-shadow: 0 0 4px var(--badge-blue-text);
+}
+
+.user-col-profile,
+.user-col-revenue {
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
 }
 
-.badge-voucher {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  background-color: rgba(var(--primary-rgb), 0.08);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  font-family: var(--font-family-mono);
-  color: var(--primary);
-  white-space: nowrap;
-}
-
 .no-voucher {
   font-size: 10px;
   color: var(--text-muted);
   font-weight: 500;
-}
-
-.badge-profile {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  background-color: var(--secondary);
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--foreground);
-  white-space: nowrap;
 }
 
 .mac-address {
@@ -562,46 +790,6 @@ input, textarea {
   flex-direction: column;
   align-items: flex-start;
   gap: 3px;
-}
-
-.badge-traffic {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  font-size: 9px;
-  font-weight: 600;
-  color: var(--text-muted);
-  font-family: var(--font-family-mono);
-  white-space: nowrap;
-}
-
-.badge-time {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-size: 10px;
-  font-weight: 700;
-  font-family: var(--font-family-mono);
-  white-space: nowrap;
-}
-
-.badge-time.active {
-  background-color: rgba(34, 197, 94, 0.08);
-  color: #22c55e;
-}
-
-.badge-time.expired {
-  background-color: rgba(239, 68, 68, 0.08);
-  color: #ef4444;
-}
-
-.badge-unlimited {
-  font-size: 10px;
-  color: var(--text-muted);
-  font-weight: 500;
-  white-space: nowrap;
 }
 
 .user-col-action {
@@ -788,129 +976,68 @@ input, textarea {
 }
 
 /* Custom badge classes for Unused and Active counts in batch lists */
-.badge-unused {
-  font-size: 9px;
-  font-weight: 700;
-  background-color: rgba(34, 197, 94, 0.12);
-  color: #22c55e;
-  padding: 2px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
+
+
+.batch-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  max-width: 380px;
+  width: 100%;
+  gap: 6px;
+  align-items: center;
 }
 
-.badge-active-voucher {
-  font-size: 9px;
-  font-weight: 700;
-  background-color: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
-  padding: 2px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
+.user-time-wrapper,
+.profile-badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 190px;
+  width: 100%;
+  gap: 6px;
+  align-items: center;
 }
 
-.badge-expired-voucher {
-  font-size: 9px;
-  font-weight: 700;
-  background-color: rgba(239, 68, 68, 0.12);
-  color: #ef4444;
-  padding: 2px 6px;
-  border-radius: 4px;
-  white-space: nowrap;
+.badge-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+}
+
+.badge-cell > span {
+  width: fit-content;
+  max-width: 100%;
+  justify-content: center;
+}
+
+.badge-cell:empty {
+  display: flex;
+  visibility: hidden;
+}
+
+/* Badges Wrapper */
+.badges-wrapper {
+  display: contents;
+}
+.mobile-only {
+  display: none !important;
 }
 
 /* ─── Mobile: router-status-pill style for batch/profile badges ─── */
 @media (max-width: 768px) {
-  .badge-unused,
-  .badge-active-voucher,
-  .badge-expired-voucher,
-  .badge-time,
-  .badge-profile {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 2px 7px;
-    border-radius: 6px;
-    height: 22px;
-    font-size: 10px;
-    font-weight: 700;
-    white-space: nowrap;
-    box-sizing: border-box;
+  .mobile-only {
+    display: inline-flex !important;
+  }
+  .desktop-only {
+    display: none !important;
+  }
+  .batch-count-display {
+    display: none !important;
+  }
+  .user-list-header {
+    display: none !important;
   }
 
-  /* Leading status dot via ::before */
-  .badge-unused::before,
-  .badge-active-voucher::before,
-  .badge-expired-voucher::before,
-  .badge-time.active::before,
-  .badge-time.expired::before,
-  .badge-profile::before {
-    content: '';
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-    flex-shrink: 0;
-  }
-
-  /* Green: unused / active-voucher stays amber, expired stays red, time.active = green */
-  .badge-unused {
-    background-color: rgba(34, 197, 94, 0.12);
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    color: #22c55e;
-  }
-  .badge-unused::before {
-    background-color: #22c55e;
-    box-shadow: 0 0 4px #22c55e;
-  }
-
-  .badge-active-voucher {
-    background-color: rgba(245, 158, 11, 0.12);
-    border: 1px solid rgba(245, 158, 11, 0.22);
-    color: #f59e0b;
-  }
-  .badge-active-voucher::before {
-    background-color: #f59e0b;
-    box-shadow: 0 0 4px #f59e0b;
-  }
-
-  .badge-expired-voucher {
-    background-color: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.22);
-    color: #ef4444;
-  }
-  .badge-expired-voucher::before {
-    background-color: #ef4444;
-    box-shadow: 0 0 4px #ef4444;
-  }
-
-  .badge-time.active {
-    background-color: rgba(34, 197, 94, 0.12);
-    border: 1px solid rgba(34, 197, 94, 0.22);
-    color: #22c55e;
-  }
-  .badge-time.active::before {
-    background-color: #22c55e;
-    box-shadow: 0 0 4px #22c55e;
-  }
-
-  .badge-time.expired {
-    background-color: rgba(239, 68, 68, 0.12);
-    border: 1px solid rgba(239, 68, 68, 0.22);
-    color: #ef4444;
-  }
-  .badge-time.expired::before {
-    background-color: #ef4444;
-    box-shadow: 0 0 4px #ef4444;
-  }
-
-  .badge-profile {
-    background-color: var(--secondary);
-    border: 1px solid var(--glass-border);
-    color: var(--foreground);
-  }
-  .badge-profile::before {
-    background-color: var(--text-muted);
-    box-shadow: none;
-  }
 }
 
 
@@ -960,21 +1087,127 @@ input, textarea {
 
 /* Responsive Overrides */
 @media (max-width: 768px) {
-  .user-card-compact, .user-list-header {
-    grid-template-columns: 32px 1.5fr 0.7fr 1.2fr 1.8fr 32px;
-    gap: 8px;
+  .user-card-compact {
+    display: grid !important;
+    grid-template-columns: 32px 1fr 32px !important;
+    grid-template-rows: auto auto !important;
+    gap: 4px 8px !important;
+    align-items: center !important;
+    padding: 10px 12px !important;
+    min-height: auto !important;
+  }
+  .user-card-compact.no-action {
+    grid-template-columns: 32px 1fr !important;
+  }
+  .user-card-compact .user-col-icon {
+    grid-column: 1 !important;
+    grid-row: 1 / span 2 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+  .user-card-compact .user-col-info {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+  }
+  html[dir="rtl"] .user-card-compact .user-col-info {
+    align-items: flex-start !important;
+  }
+  html[dir="rtl"] .user-name {
+    text-align: right !important;
+  }
+  .user-badges-container,
+  .profile-badges-container,
+  .batch-badges-container,
+  .ap-badges-container {
+    grid-column: 2 !important;
+    grid-row: 2 !important;
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+  }
+  .badge-cell {
+    display: flex !important;
+    align-items: center !important;
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+  .badge-cell:empty {
+    display: flex !important;
+    visibility: hidden !important;
+  }
+  .badge-cell > span {
+    width: fit-content !important;
+    max-width: 100% !important;
+    text-align: center !important;
+    justify-content: center !important;
+    min-width: unset !important;
+  }
+  .badge-unused,
+  .badge-active-voucher,
+  .badge-expired-voucher,
+  .badge-time,
+  .badge-profile,
+  .badge-unused-count,
+  .badge-total-count,
+  .badge-revenue,
+  .badge-unlimited,
+  .badge-traffic,
+  .badge-offline,
+  .badge-ap,
+  .badge-voucher {
+    height: 18px !important;
+    font-size: 8.5px !important;
+    padding: 0 4px !important;
+    min-width: unset !important;
+    gap: 2px !important;
+  }
+  .badge-unused::before,
+  .badge-active-voucher::before,
+  .badge-expired-voucher::before,
+  .badge-time::before,
+  .badge-profile::before,
+  .badge-unused-count::before,
+  .badge-total-count::before,
+  .badge-revenue::before,
+  .badge-unlimited::before,
+  .badge-traffic::before,
+  .badge-offline::before,
+  .badge-ap::before,
+  .badge-voucher::before {
+    width: 3.5px !important;
+    height: 3.5px !important;
+  }
+  .user-card-compact .user-col-action {
+    grid-column: 3 !important;
+    grid-row: 1 / span 2 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    align-self: center !important;
+  }
+  .user-card-compact .user-col-marks {
+    display: none !important;
+  }
+  .user-list-header {
+    display: none !important;
   }
   .batch-card-grid {
     grid-template-columns: 32px 1.5fr 1fr 32px;
     gap: 8px;
   }
-  .user-list-header {
-    padding: 0 8px;
-  }
 }
 
 @media (max-width: 480px) {
-  .user-card-compact, .user-list-header {
+  .user-list-header {
     grid-template-columns: 32px 1.3fr 1fr 1.5fr 28px;
     gap: 6px;
   }
@@ -994,7 +1227,7 @@ input, textarea {
     gap: 6px;
   }
   .user-list-header {
-    display: none; /* Hide headers on mobile phone screens to save space */
+    display: none !important; /* Hide headers on mobile phone screens to save space */
   }
   .user-col-marks {
     display: none; /* Hide the marks badge column on small mobiles; AP is indicated by the Wifi icon */
@@ -1010,10 +1243,10 @@ input, textarea {
     font-size: 9px !important;
   }
   .batch-count-mobile {
-    display: inline;
+    display: none !important;
   }
   .batch-count-desktop {
-    display: none;
+    display: none !important;
   }
 }
 
