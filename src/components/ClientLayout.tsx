@@ -1144,6 +1144,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 </div>
 
                 {/* Account details section */}
+                <style>{`
+                  @keyframes skeleton-pulse {
+                    0%, 100% { opacity: 1; }
+                    50% { opacity: 0.4; }
+                  }
+                `}</style>
                 <div style={{
                   width: '100%',
                   backgroundColor: 'var(--secondary)',
@@ -1161,7 +1167,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                   </h4>
 
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {/* Subscription Plan */}
+                    {/* Subscription Plan — from userData cache, shows instantly */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Subscription Plan</span>
                       <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
@@ -1177,7 +1183,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                       </span>
                     </div>
 
-                    {/* Expiry / Days Left */}
+                    {/* Expiry / Days Left — from userData cache, shows instantly */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Remaining Days</span>
                       <span style={{ 
@@ -1217,59 +1223,72 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                       </span>
                     </div>
 
-                    {/* User UID */}
+                    {/* User UID — needs Firebase user, show skeleton while loading */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Account ID</span>
-                      <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--foreground)', fontWeight: '600' }} title={user.uid}>
-                        {user.uid.substring(0, 6)}...{user.uid.substring(user.uid.length - 6)}
-                      </span>
+                      {user
+                        ? <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--foreground)', fontWeight: '600' }} title={user.uid}>
+                            {user.uid.substring(0, 6)}...{user.uid.substring(user.uid.length - 6)}
+                          </span>
+                        : <span style={{ width: '100px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
+                      }
                     </div>
 
-                    {/* Email Verification status */}
+                    {/* Email Verification status — needs Firebase user */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Email Status</span>
-                      <span style={{
-                        fontSize: '11px',
-                        fontWeight: '700',
-                        color: user.emailVerified ? '#22c55e' : '#ef4444',
-                        backgroundColor: user.emailVerified ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
-                        padding: '2px 8px',
-                        borderRadius: '6px',
-                        border: '1px solid ' + (user.emailVerified ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)')
-                      }}>
-                        {user.emailVerified ? 'Verified' : 'Unverified'}
-                      </span>
+                      {user
+                        ? <span style={{
+                            fontSize: '11px',
+                            fontWeight: '700',
+                            color: user.emailVerified ? '#22c55e' : '#ef4444',
+                            backgroundColor: user.emailVerified ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
+                            padding: '2px 8px',
+                            borderRadius: '6px',
+                            border: '1px solid ' + (user.emailVerified ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)')
+                          }}>
+                            {user.emailVerified ? 'Verified' : 'Unverified'}
+                          </span>
+                        : <span style={{ width: '60px', height: '20px', borderRadius: '6px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
+                      }
                     </div>
 
-                    {/* Sign-in Provider */}
-                    {user.providerData?.[0]?.providerId && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sign-in Provider</span>
-                        <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600', textTransform: 'capitalize' }}>
-                          {user.providerData[0].providerId.replace('.com', '')}
-                        </span>
-                      </div>
-                    )}
+                    {/* Sign-in Provider — needs Firebase user */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sign-in Provider</span>
+                      {user
+                        ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600', textTransform: 'capitalize' }}>
+                            {user.providerData?.[0]?.providerId?.replace('.com', '') ?? '—'}
+                          </span>
+                        : <span style={{ width: '70px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
+                      }
+                    </div>
 
-                    {/* Created Date */}
-                    {user.metadata?.creationTime && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Joined Date</span>
-                        <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                          {new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
-                        </span>
-                      </div>
-                    )}
+                    {/* Created Date — needs Firebase user */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Joined Date</span>
+                      {user
+                        ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
+                            {user.metadata?.creationTime
+                              ? new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                              : '—'}
+                          </span>
+                        : <span style={{ width: '80px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
+                      }
+                    </div>
 
-                    {/* Last Login Date */}
-                    {user.metadata?.lastSignInTime && (
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Last Login</span>
-                        <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                          {new Date(user.metadata.lastSignInTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
-                        </span>
-                      </div>
-                    )}
+                    {/* Last Login Date — needs Firebase user */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Last Login</span>
+                      {user
+                        ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
+                            {user.metadata?.lastSignInTime
+                              ? new Date(user.metadata.lastSignInTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+                              : '—'}
+                          </span>
+                        : <span style={{ width: '110px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
+                      }
+                    </div>
                   </div>
                 </div>
 
