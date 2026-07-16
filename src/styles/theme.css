@@ -13,8 +13,8 @@
   --input-bg: #242424;
   --header-bg: rgba(20, 20, 20, 0.96);
   --font-family: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
-  --font-family-arabic: var(--font-cairo), var(--font-nunito), 'Cairo', 'Nunito', system-ui, -apple-system, sans-serif;
-  --font-family-mono: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
+  --font-family-arabic: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif;
+  --font-family-mono: 'Courier New', Courier, monospace;
   transition: background-color 0.3s, color 0.3s, border-color 0.3s;
 }
 
@@ -37,17 +37,18 @@
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-family);
+  /* Reference Next.js font vars directly on body — where --font-nunito/--font-cairo
+     are defined via the variable classes. Avoids :root cascade resolution issue.
+     Using !important to win over any className-level rule. */
+  font-family: var(--font-nunito), var(--font-cairo), 'Nunito', 'Cairo', system-ui, -apple-system, sans-serif !important;
   margin: 0;
   padding: 0;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Arabic: switch to Cairo as primary font on mobile and desktop */
-/* NOTE: No override needed — the font stack var(--font-nunito), var(--font-cairo)
-   handles both scripts naturally. Nunito covers Latin/English; Cairo covers Arabic
-   (Nunito has no Arabic glyphs, so the browser falls through to Cairo automatically).
-   Forcing Cairo on [dir=rtl] * would break English text appearance. */
+/* Arabic: No explicit override needed.
+   Nunito has no Arabic glyphs → browser auto-falls-through to Cairo.
+   English glyphs use Nunito (first in stack). Both scripts render correctly. */
 
 * {
   box-sizing: border-box;
