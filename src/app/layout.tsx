@@ -18,10 +18,39 @@ const cairo = Cairo({
   display: "swap",
 });
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL 
+  || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "https://mikman.net");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(appUrl),
   title: "MIKMAN",
-  description: "Router Management App",
+  description: "MikroTik Hotspot Voucher Management System",
   manifest: "/manifest.json",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/icon-192.png",
+  },
+  openGraph: {
+    title: "MIKMAN",
+    description: "MikroTik Hotspot Voucher Management System",
+    url: appUrl,
+    siteName: "MIKMAN",
+    images: [
+      {
+        url: "/icon-512.png",
+        width: 512,
+        height: 512,
+        alt: "MIKMAN Logo",
+      },
+    ],
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "MIKMAN",
+    description: "MikroTik Hotspot Voucher Management System",
+    images: ["/icon-512.png"],
+  },
 };
 
 export const viewport: Viewport = {
