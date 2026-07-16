@@ -259,22 +259,23 @@ export default function Header({
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            gap: '5px',
-            padding: '3px 9px',
-            borderRadius: '8px',
+            gap: '4px',
+            padding: '2px 7px',
+            borderRadius: '6px',
             backgroundColor: isConnected ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
             border: '1px solid ' + (isConnected ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)'),
-            height: '26px',
+            height: '22px',
             boxSizing: 'border-box'
           }}>
             <div style={{
-              width: '6px',
-              height: '6px',
+              width: '5px',
+              height: '5px',
               borderRadius: '50%',
               backgroundColor: isConnected ? '#22c55e' : '#ef4444',
-              boxShadow: isConnected ? '0 0 5px #22c55e' : '0 0 5px #ef4444'
+              boxShadow: isConnected ? '0 0 4px #22c55e' : '0 0 4px #ef4444',
+              flexShrink: 0,
             }} />
-            <span style={{ fontSize: '11px', fontWeight: '700', color: isConnected ? '#22c55e' : '#ef4444' }}>
+            <span style={{ fontSize: '10px', fontWeight: '700', color: isConnected ? '#22c55e' : '#ef4444' }}>
               {activeRouter.name}
             </span>
           </div>
