@@ -45,6 +45,10 @@ export default function Sidebar({
   const [mounted, setMounted] = useState(false);
   const { language, setLanguage, t } = useLanguage();
 
+  const userPhoto = user?.user_metadata?.avatar_url || user?.photoURL || '';
+  const userDisplayName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.displayName || user?.email?.split('@')[0] || 'Network Admin';
+  const userEmail = user?.email || '';
+
   useEffect(() => {
     setMounted(true);
     if (typeof window !== 'undefined') {
@@ -536,16 +540,16 @@ export default function Sidebar({
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}>
-                    {user.photoURL ? (
+                    {userPhoto ? (
                       <img
-                        src={user.photoURL}
+                        src={userPhoto}
                         alt="Profile"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         referrerPolicy="no-referrer"
                       />
                     ) : (
                       <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '10px', fontWeight: 'bold' }}>
-                        {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                        {userDisplayName ? userDisplayName.charAt(0).toUpperCase() : 'U'}
                       </div>
                     )}
                   </div>
@@ -632,25 +636,25 @@ export default function Sidebar({
                     alignItems: 'center',
                     justifyContent: 'center'
                   }}>
-                    {user.photoURL ? (
+                    {userPhoto ? (
                       <img
-                        src={user.photoURL}
+                        src={userPhoto}
                         alt="Profile"
                         style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                         referrerPolicy="no-referrer"
                       />
                     ) : (
                       <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '13px', fontWeight: 'bold' }}>
-                        {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                        {userDisplayName ? userDisplayName.charAt(0).toUpperCase() : 'U'}
                       </div>
                     )}
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                     <span style={{ fontSize: '12.5px', fontWeight: '600', color: 'var(--foreground)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {user.displayName || 'Network Admin'}
+                      {userDisplayName}
                     </span>
                     <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                      {user.email}
+                      {userEmail}
                     </span>
                   </div>
                 </div>

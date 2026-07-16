@@ -25,12 +25,9 @@ export const setServerUrl = (url: string) => {
 let supabaseIdToken: string | null = null;
 
 /** Set the Supabase access token for API calls. */
-export const setFirebaseIdToken = (token: string | null) => {
+export const setSupabaseIdToken = (token: string | null) => {
   supabaseIdToken = token;
 };
-
-// Alias kept for any legacy call sites
-export const setSupabaseIdToken = setFirebaseIdToken;
 
 export const getAuthHeadersClient = () => {
   const headers: Record<string, string> = {

@@ -4,7 +4,7 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken, fetchAllRoutersStatusAPI, registerUserAPI } from '@/api';
+import { setServerUrl, fetchRouterProfilesAPI, setSupabaseIdToken, fetchAllRoutersStatusAPI, registerUserAPI } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
@@ -173,7 +173,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       if (session?.user) {
         try {
           const token = session.access_token;
-          setFirebaseIdToken(token);
+          setSupabaseIdToken(token);
           setUser(session.user);
 
           // Auto-register on first login (idempotent — safe to call every time)
@@ -182,12 +182,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           }
         } catch (e) {
           console.error("Error setting Supabase token", e);
-          setFirebaseIdToken(null);
+          setSupabaseIdToken(null);
           setUser(null);
         }
       } else {
         // Session expired or logged out — clear all cached auth data
-        setFirebaseIdToken(null);
+        setSupabaseIdToken(null);
         setUser(null);
         setIsAutoConnecting(true);
         setSelectedRouterId(null);
@@ -536,7 +536,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   };
 
   // For returning users (hasCachedSession), skip the loading screen entirely.
-  // Firebase validates the session silently; if invalid it clears cache & redirects.
+  // Supabase validates the session silently; if invalid it clears cache & redirects.
   const showLoadingScreen = !hasCachedSession && (
     isAuthLoading || (!!user && isApprovalLoading) || (!!user && isApproved === true && isCurrentlyConnecting && !routersList)
   );
@@ -666,8 +666,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  // For cached sessions: don't show SignIn while Firebase is still resolving.
-  // isAuthLoading becomes false once onIdTokenChanged fires.
+  // For cached sessions: don't show SignIn while Supabase is still resolving.
+  // isAuthLoading becomes false once onAuthStateChange fires.
   if (!user && !hasCachedSession) {
     return (
       <ModalProvider>
@@ -677,7 +677,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   }
 
   if (!user && hasCachedSession && !isAuthLoading) {
-    // Firebase resolved with no user — session was invalid, cache already cleared
+    // Supabase resolved with no user — session was invalid, cache already cleared
     return (
       <ModalProvider>
         <SignIn />
@@ -1245,67 +1245,67 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                       </span>
                     </div>
 
-                    {/* User UID — needs Firebase user, show skeleton while loading */}
+                    {/* User ID */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Account ID</span>
                       {user
-                        ? <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--foreground)', fontWeight: '600' }} title={user.uid}>
-                            {user.uid.substring(0, 6)}...{user.uid.substring(user.uid.length - 6)}
+                        ? <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--foreground)', fontWeight: '600' }} title={user.id}>
+                            {user.id.substring(0, 6)}...{user.id.substring(user.id.length - 6)}
                           </span>
                         : <span style={{ width: '100px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
                       }
                     </div>
 
-                    {/* Email Verification status — needs Firebase user */}
+                    {/* Email Verification status */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Email Status</span>
                       {user
                         ? <span style={{
                             fontSize: '11px',
                             fontWeight: '700',
-                            color: user.emailVerified ? '#22c55e' : '#ef4444',
-                            backgroundColor: user.emailVerified ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
+                            color: user.email_confirmed_at ? '#22c55e' : '#ef4444',
+                            backgroundColor: user.email_confirmed_at ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
                             padding: '2px 8px',
                             borderRadius: '6px',
-                            border: '1px solid ' + (user.emailVerified ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)')
+                            border: '1px solid ' + (user.email_confirmed_at ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)')
                           }}>
-                            {user.emailVerified ? 'Verified' : 'Unverified'}
+                            {user.email_confirmed_at ? 'Verified' : 'Unverified'}
                           </span>
                         : <span style={{ width: '60px', height: '20px', borderRadius: '6px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
                       }
                     </div>
 
-                    {/* Sign-in Provider — needs Firebase user */}
+                    {/* Sign-in Provider */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Sign-in Provider</span>
                       {user
                         ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600', textTransform: 'capitalize' }}>
-                            {user.providerData?.[0]?.providerId?.replace('.com', '') ?? '—'}
+                            {user.app_metadata?.provider ?? '—'}
                           </span>
                         : <span style={{ width: '70px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
                       }
                     </div>
 
-                    {/* Created Date — needs Firebase user */}
+                    {/* Created Date */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Joined Date</span>
                       {user
                         ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                            {user.metadata?.creationTime
-                              ? new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                            {user.created_at
+                              ? new Date(user.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
                               : '—'}
                           </span>
                         : <span style={{ width: '80px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
                       }
                     </div>
 
-                    {/* Last Login Date — needs Firebase user */}
+                    {/* Last Login Date */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                       <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Last Login</span>
                       {user
                         ? <span style={{ fontSize: '12px', color: 'var(--foreground)', fontWeight: '600' }}>
-                            {user.metadata?.lastSignInTime
-                              ? new Date(user.metadata.lastSignInTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+                            {user.last_sign_in_at
+                              ? new Date(user.last_sign_in_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
                               : '—'}
                           </span>
                         : <span style={{ width: '110px', height: '14px', borderRadius: '4px', backgroundColor: 'var(--glass-border)', animation: 'skeleton-pulse 1.4s ease-in-out infinite' }} />
