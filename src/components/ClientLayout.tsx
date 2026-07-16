@@ -25,11 +25,27 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const nextRouter = useRouter();
   const [user, setUser] = useState<any>(null);
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  // isPendingFirebase: true when we have a cached session but Firebase hasn't resolved yet.
+  // Prevents flashing the SignIn screen during the brief Firebase auth check (~50-100ms).
+  // Set to false once onIdTokenChanged fires (regardless of result).
+  const [isPendingFirebase, setIsPendingFirebase] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    return localStorage.getItem('@user_approved') !== null;
+  });
+
+  // isAuthLoading: false immediately for returning users (cached session exists).
+  // Only true for new/logged-out users who genuinely need to wait for Firebase.
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('@user_approved') === null;
+  });
+
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
   const [wsStatuses, setWsStatuses] = useState<any[]>([]);
+
   // Lazy initializers: read localStorage synchronously on first render so SWR gets
-  // correct fallbackData immediately — avoids a second loading screen on refresh.
+  // correct fallbackData immediately.
   const [isApproved, setIsApproved] = useState<boolean | null>(() => {
     if (typeof window === 'undefined') return null;
     const stored = localStorage.getItem('@user_approved');
@@ -74,10 +90,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   );
 
-  const savedRouters = routersList || [];
+  // While Firebase is still pending, use cached routers so the app renders correctly
+  const savedRouters = routersList || (isPendingFirebase ? (cachedRouters || []) : []);
   const isRoutersLoading = !!user && isApproved === true && !routersList && !routersError;
   const isCurrentlyConnecting = isAutoConnecting || isRoutersLoading;
-  const [selectedRouterId, setSelectedRouterId] = useState<string | null>(null);
+
+  // Initialize selectedRouterId from localStorage so app renders with correct router immediately
+  const [selectedRouterId, setSelectedRouterId] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    return localStorage.getItem('selectedRouterId');
+  });
 
   const activeRouter = savedRouters.find(r => 
     r.id === selectedRouterId || 
@@ -143,6 +165,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
+      // Firebase has resolved — clear the pending flag regardless of result
+      setIsPendingFirebase(false);
       if (currentUser) {
         try {
           const token = await currentUser.getIdToken();
@@ -154,14 +178,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           setUser(null);
         }
       } else {
+        // Session expired or user logged out — clear all cached auth data
         setFirebaseIdToken(null);
         setUser(null);
         setIsAutoConnecting(true);
         setSelectedRouterId(null);
+        setIsApproved(null);
+        setIsApprovalLoading(false);
         if (typeof window !== 'undefined') {
           localStorage.removeItem('@user_approved');
           localStorage.removeItem('@user_data');
           localStorage.removeItem('@cached_routers_list');
+          localStorage.removeItem('selectedRouterId');
         }
       }
       setIsAuthLoading(false);
@@ -494,12 +522,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   if (showLoadingScreen) {
     return (
       <ModalProvider>
-        <style>{`
-          @keyframes auth-fade-in {
-            from { opacity: 0; }
-            to   { opacity: 1; }
-          }
-        `}</style>
         <div style={{ 
           flex: 1, 
           display: 'flex', 
@@ -510,10 +532,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           height: '100dvh',
           padding: '20px',
           boxSizing: 'border-box',
-          /* Only reveal after 150ms — Firebase resolves within this window for
-             cached sessions, so returning users never see this loading screen. */
-          opacity: 0,
-          animation: 'auth-fade-in 0.2s ease 0.15s forwards',
         }}>
           <div 
             style={{
@@ -610,6 +628,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </div>
       </ModalProvider>
     );
+  }
+
+  // While Firebase is still resolving for a cached session, render nothing instead of
+  // flashing the SignIn screen. Firebase fires onIdTokenChanged in ~50-100ms.
+  if (!user && isPendingFirebase) {
+    return null;
   }
 
   if (!user) {
