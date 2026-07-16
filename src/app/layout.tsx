@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito } from "next/font/google";
+import { Nunito, Cairo } from "next/font/google";
 import "./globals.css";
 import ClientLayout from "@/components/ClientLayout";
 import { LanguageProvider } from "@/context/LanguageContext";
@@ -7,6 +7,12 @@ import { LanguageProvider } from "@/context/LanguageContext";
 const nunito = Nunito({
   subsets: ["latin"],
   variable: "--font-nunito",
+  weight: ["300", "400", "500", "600", "700", "800", "900"],
+});
+
+const cairo = Cairo({
+  subsets: ["arabic"],
+  variable: "--font-cairo",
   weight: ["300", "400", "500", "600", "700", "800", "900"],
 });
 
@@ -30,7 +36,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className={`${nunito.variable} ${nunito.className} min-h-full flex flex-col`}>
+      <body className={`${nunito.variable} ${cairo.variable} ${nunito.className} min-h-full flex flex-col`}>
         <LanguageProvider>
           <ClientLayout>{children}</ClientLayout>
         </LanguageProvider>
