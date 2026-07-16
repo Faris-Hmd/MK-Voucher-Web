@@ -28,10 +28,33 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
   const [wsStatuses, setWsStatuses] = useState<any[]>([]);
-  const [isApproved, setIsApproved] = useState<boolean | null>(null);
-  const [isApprovalLoading, setIsApprovalLoading] = useState(true);
-  const [userData, setUserData] = useState<any>(null);
-  const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(undefined);
+  // Lazy initializers: read localStorage synchronously on first render so SWR gets
+  // correct fallbackData immediately — avoids a second loading screen on refresh.
+  const [isApproved, setIsApproved] = useState<boolean | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const stored = localStorage.getItem('@user_approved');
+    return stored !== null ? stored === 'true' : null;
+  });
+  const [isApprovalLoading, setIsApprovalLoading] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    return localStorage.getItem('@user_approved') === null;
+  });
+  const [userData, setUserData] = useState<any>(() => {
+    if (typeof window === 'undefined') return null;
+    try {
+      const stored = localStorage.getItem('@user_data');
+      return stored ? JSON.parse(stored) : null;
+    } catch { return null; }
+  });
+  const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(() => {
+    if (typeof window === 'undefined') return undefined;
+    try {
+      const stored = localStorage.getItem('@cached_routers_list');
+      if (!stored) return undefined;
+      const parsed = JSON.parse(stored);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed : undefined;
+    } catch { return undefined; }
+  });
   const [selectedQuota, setSelectedQuota] = useState<string>('free');
   const [selectedDuration, setSelectedDuration] = useState<string>('1m');
 
@@ -91,27 +114,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         setMobileTelemetryExpanded(storedMobileTelemetry === 'true');
       }
 
-      // Pre-load cached states from localStorage to prevent loading flash on page refreshes
-      const storedApproved = localStorage.getItem('@user_approved');
-      if (storedApproved) {
-        setIsApproved(storedApproved === 'true');
-        setIsApprovalLoading(false);
-      }
-      const storedUserData = localStorage.getItem('@user_data');
-      if (storedUserData) {
-        try {
-          setUserData(JSON.parse(storedUserData));
-        } catch (e) {}
-      }
-      const storedRouters = localStorage.getItem('@cached_routers_list');
-      if (storedRouters) {
-        try {
-          const parsed = JSON.parse(storedRouters);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setCachedRouters(parsed);
-          }
-        } catch (e) {}
-      }
+      // NOTE: isApproved, isApprovalLoading, userData, and cachedRouters are now
+      // initialized via lazy useState so localStorage is read synchronously on first
+      // render. No need to set them again here.
     }
   }, []);
 
