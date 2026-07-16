@@ -316,6 +316,8 @@ export default function AccessPointsPage() {
     (item.ip || item.ipAddress || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
 
+  if (!routerId) return null;
+
   if (isLoading && bindings.length === 0 && allBindings.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
@@ -326,7 +328,7 @@ export default function AccessPointsPage() {
 
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || actionLoading) && <LoadingSpinner overlay message={t('aps.loadingDevices')} />}
+      {actionLoading && <LoadingSpinner overlay message={t('aps.loadingDevices')} />}
       
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>

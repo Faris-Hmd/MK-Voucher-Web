@@ -388,6 +388,8 @@ export default function SettingsPage() {
       ownersChanged
     );
 
+  if (!activeRouterId) return null;
+
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>

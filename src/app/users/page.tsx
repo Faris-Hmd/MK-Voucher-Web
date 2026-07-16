@@ -379,9 +379,18 @@ export default function UsersPage() {
   const apDevices = filteredData.filter((item: any) => item.isAP);
   const offlineUsers = filteredData.filter((item: any) => !item.isOnline && !item.isAP);
 
+  if (!routerId) return null;
+
+  if (isLoading && data.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
+        <LoadingSpinner message={t('users.loadingNetworkUsers')} />
+      </div>
+    );
+  }
+
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message={t('users.loadingNetworkUsers')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
           {t('users.headerTitle')}

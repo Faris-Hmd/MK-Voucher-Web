@@ -1414,6 +1414,8 @@ export default function BatchPage() {
     );
   }
 
+  if (!routerId) return null;
+
   if (isLoading && batches.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
@@ -1426,7 +1428,6 @@ export default function BatchPage() {
     <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
       {isDeleting && <LoadingSpinner overlay message={t('batch.deletingVouchers')} />}
       {loadingBatchDetails && <LoadingSpinner overlay message={t('batch.loadingBatchDetails')} />}
-      {isLoading && !loadingBatchDetails && <LoadingSpinner overlay message={t('batch.loadingVoucherBatches')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           {t('batch.title').toUpperCase()}

@@ -63,7 +63,8 @@ function useRecordsPresenter() {
     setSearchTerm,
     selectedAction,
     setSelectedAction,
-    onRefresh
+    onRefresh,
+    routerId
   };
 }
 
@@ -514,5 +515,6 @@ function RecordsView({ presenter }: RecordsViewProps) {
 // ==========================================
 export default function RecordsPage() {
   const presenter = useRecordsPresenter();
+  if (!presenter.routerId) return null;
   return <RecordsView presenter={presenter} />;
 }

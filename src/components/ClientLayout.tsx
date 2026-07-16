@@ -470,7 +470,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     nextRouter.push('/');
   };
 
-  const showLoadingScreen = isAuthLoading || (!!user && isApprovalLoading) || (!!user && isApproved === true && isCurrentlyConnecting);
+  const showLoadingScreen = isAuthLoading || (!!user && isApprovalLoading) || (!!user && isApproved === true && isCurrentlyConnecting && !routersList);
 
   let loadingTitle = t('common.verifyingSession');
   let loadingSubtitle = t('common.checkingAuthState');

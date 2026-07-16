@@ -63,7 +63,6 @@ export default function Home() {
   }
 
   const activeRouter = profiles?.find(r => r.id === routerId);
-  const isLoading = !profiles && !status && !profilesError && !statusError;
 
   const handleRefresh = async () => {
     await Promise.all([mutateProfiles(), mutateStatus(), mutateRevenue()]);
@@ -100,8 +99,7 @@ export default function Home() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {isLoading && <LoadingSpinner overlay message={t('header.checkingState')} />}
-
+      
       {/* Header section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
@@ -136,7 +134,7 @@ export default function Home() {
       </div>
 
       {/* Router Connection Status Banner */}
-      {!isOnline && !isLoading && !isStatusLoading && (
+      {!isOnline && !isStatusLoading && (
         <div className="glass-card" style={{
           borderColor: 'rgba(239, 68, 68, 0.3)',
           backgroundColor: 'rgba(239, 68, 68, 0.06)',

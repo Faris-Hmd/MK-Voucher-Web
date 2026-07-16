@@ -111,6 +111,8 @@ export default function VouchersPage() {
   const selectedProfileObj = profiles.find(p => p.name === selectedProfile);
   const selectedLimit = selectedProfileObj ? getProfileLimit(selectedProfileObj) : null;
 
+  if (!routerId) return null;
+
   if (isLoading && profiles.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
@@ -121,7 +123,6 @@ export default function VouchersPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {isLoading && <LoadingSpinner overlay message={t('vouchers.loadingProfiles')} />}
       
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
