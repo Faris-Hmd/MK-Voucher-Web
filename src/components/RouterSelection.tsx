@@ -38,17 +38,30 @@ export default function RouterSelection({
   const { showAlert, showConfirm } = useModal();
   const { t, isRtl } = useLanguage();
 
-  const getTemperature = (wsStatus: any) => {
-    if (!wsStatus || !wsStatus.health) return null;
+  const getTemperature = (wsStatus: any): number | null => {
+    if (!wsStatus) return null;
     const health = wsStatus.health;
-    const temp = health.temperature || health['cpu-temperature'];
-    if (temp !== undefined) return temp;
+    if (health == null) return null;
+
+    // Format 1: Array of {name, value} objects (common in RouterOS 7.x)
     if (Array.isArray(health)) {
-      const tVal = health.find((i: any) => i.name === 'temperature' || i.name === 'cpu-temperature');
-      return tVal ? tVal.value : null;
+      const entry = health.find((i: any) =>
+        i.name === 'temperature' ||
+        i.name === 'cpu-temperature' ||
+        i.name === 'board-temperature1'
+      );
+      return entry?.value ?? null;
     }
+
+    // Format 2: Plain object — use ?? (not ||) so 0°C is valid
+    if (typeof health === 'object') {
+      const val = health.temperature ?? health['cpu-temperature'] ?? health['board-temperature1'] ?? null;
+      return val !== null ? Number(val) : null;
+    }
+
     return null;
   };
+
 
   const [currentView, setCurrentView] = useState<SelectionView>('list');
   const [editingRouterId, setEditingRouterId] = useState<string | null>(null);
@@ -963,11 +976,10 @@ export default function RouterSelection({
                           <Thermometer size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
-                              {isOnline && wsStatus && getTemperature(wsStatus) !== null ? (
-                                `${getTemperature(wsStatus)}°C`
-                              ) : (
-                                '—'
-                              )}
+                              {(() => {
+                                const temp = isOnline && wsStatus ? getTemperature(wsStatus) : null;
+                                return temp !== null ? `${temp}°C` : '—';
+                              })()}
                             </strong> {t('header.temp')}
                           </span>
                         </div>

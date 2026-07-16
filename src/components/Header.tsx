@@ -57,13 +57,26 @@ export default function Header({
 
   const title = getTabTitle();
 
-  const getTemperature = () => {
-    if (!health) return null;
+  const getTemperature = (): number | null => {
+    if (health == null) return null;
+
+    // Format 1: Array of {name, value} objects (RouterOS 7.x)
     if (Array.isArray(health)) {
-      const t = health.find((i: any) => i.name === 'temperature' || i.name === 'cpu-temperature');
-      return t ? t.value : null;
+      const entry = health.find((i: any) =>
+        i.name === 'temperature' ||
+        i.name === 'cpu-temperature' ||
+        i.name === 'board-temperature1'
+      );
+      return entry?.value ?? null;
     }
-    return health.temperature || health['cpu-temperature'];
+
+    // Format 2: Plain object — use ?? so 0°C is treated as valid
+    if (typeof health === 'object') {
+      const val = health.temperature ?? health['cpu-temperature'] ?? health['board-temperature1'] ?? null;
+      return val !== null ? Number(val) : null;
+    }
+
+    return null;
   };
 
   const getRemainingDays = (expiresAt: any) => {

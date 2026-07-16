@@ -68,15 +68,26 @@ export default function Home() {
     await Promise.all([mutateProfiles(), mutateStatus(), mutateRevenue()]);
   };
 
-  const getTemperature = () => {
-    if (!status) return null;
-    const temp = (status as any).health?.temperature || (status as any).health?.['cpu-temperature'];
-    if (temp !== undefined) return temp;
-    // Check if health is an array
-    if (Array.isArray((status as any).health)) {
-      const t = (status as any).health.find((i: any) => i.name === 'temperature' || i.name === 'cpu-temperature');
-      return t ? t.value : null;
+  const getTemperature = (): number | null => {
+    const health = (status as any)?.health;
+    if (health == null) return null;
+
+    // Format 1: Array of {name, value} objects (RouterOS 7.x)
+    if (Array.isArray(health)) {
+      const entry = health.find((i: any) =>
+        i.name === 'temperature' ||
+        i.name === 'cpu-temperature' ||
+        i.name === 'board-temperature1'
+      );
+      return entry?.value ?? null;
     }
+
+    // Format 2: Plain object — use ?? so 0°C is treated as valid
+    if (typeof health === 'object') {
+      const val = health.temperature ?? health['cpu-temperature'] ?? health['board-temperature1'] ?? null;
+      return val !== null ? Number(val) : null;
+    }
+
     return null;
   };
 
