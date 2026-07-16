@@ -349,7 +349,7 @@ export const updateRouterProfileAPI = async (
   data: {
     name?: string;
     user?: string;
-    pass?: string;
+    password?: string;
     model?: string;
     owners?: string[];
     wifiName?: string;
@@ -441,7 +441,7 @@ interface GenerateScriptParams {
   model: string;
   wifiName: string;
   user: string;
-  pass: string;
+  password: string;
   supportName?: string;
   supportPhone?: string;
   owners?: string[];

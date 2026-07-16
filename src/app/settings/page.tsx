@@ -78,7 +78,7 @@ export default function SettingsPage() {
   const [routerModelEdit, setRouterModelEdit] = useState<'hap-ax2' | 'hap-ax3' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
   const [ownersEdit, setOwnersEdit] = useState<string[]>([]);
   const [userEdit, setUserEdit] = useState('');
-  const [passEdit, setPassEdit] = useState('');
+  const [passwordEdit, setPasswordEdit] = useState('');
   const [timezoneEdit, setTimezoneEdit] = useState('Africa/Khartoum');
   const [isModelDropdownOpen, setIsModelDropdownOpen] = useState(false);
   const [isTimezoneDropdownOpen, setIsTimezoneDropdownOpen] = useState(false);
@@ -114,7 +114,7 @@ export default function SettingsPage() {
       setRouterModelEdit(activeRouter.model || 'other');
       setOwnersEdit(activeRouter.owners || (activeRouter.owner ? [activeRouter.owner] : []));
       setUserEdit(activeRouter.user || 'admin');
-      setPassEdit(activeRouter.pass || '');
+      setPasswordEdit(activeRouter.password || '');
       setTimezoneEdit(activeRouter.timezone || 'Africa/Khartoum');
 
       const loadLive = async (routerId: string) => {
@@ -211,7 +211,7 @@ export default function SettingsPage() {
         model: routerModelEdit,
         owners: parsedOwners,
         user: userEdit.trim(),
-        pass: passEdit,
+        password: passwordEdit,
         wifiName: wifiNameEdit,
         supportName: supportNameEdit,
         supportPhone: supportPhoneEdit,
@@ -383,7 +383,7 @@ export default function SettingsPage() {
       supportPhoneEdit !== (activeRouter.supportPhone || '') ||
       routerModelEdit !== (activeRouter.model || 'other') ||
       userEdit !== (activeRouter.user || 'admin') ||
-      passEdit !== (activeRouter.pass || '') ||
+      passwordEdit !== (activeRouter.password || '') ||
       timezoneEdit !== liveTimezoneBaseline ||
       ownersChanged
     );
@@ -833,8 +833,8 @@ export default function SettingsPage() {
               <input
                 type="password"
                 placeholder={t('settings.enterAdminPass')}
-                value={passEdit}
-                onChange={(e) => setPassEdit(e.target.value)}
+                value={passwordEdit}
+                onChange={(e) => setPasswordEdit(e.target.value)}
                 style={{
                   padding: '8px 12px',
                   borderRadius: '8px',
@@ -1040,7 +1040,7 @@ export default function SettingsPage() {
                   setSupportPhoneEdit(activeRouter?.supportPhone || '');
                   setRouterModelEdit(activeRouter?.model || 'other');
                   setUserEdit(activeRouter?.user || 'admin');
-                  setPassEdit(activeRouter?.pass || '');
+                  setPasswordEdit(activeRouter?.password || '');
                   const activeOwners = activeRouter?.owners || (activeRouter?.owner ? [activeRouter.owner] : []);
                   setOwnersEdit(activeOwners);
 

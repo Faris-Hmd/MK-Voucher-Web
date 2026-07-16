@@ -88,7 +88,7 @@ export default function RouterSelection({
   const [wifiName, setWifiName] = useState('');
   const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
   const [user, setUser] = useState('admin');
-  const [pass, setPass] = useState('');
+  const [password, setPassword] = useState('');
 
   // Loading & status states
   const [isLoading, setIsLoading] = useState(false);
@@ -255,7 +255,7 @@ export default function RouterSelection({
     setWifiName('');
     setRouterModel('hap-ax2');
     setUser('admin');
-    setPass('');
+    setPassword('');
     setOwnersList(currentUser?.email || '');
     setCurrentView('add');
   };
@@ -268,7 +268,7 @@ export default function RouterSelection({
     setWifiName(router.wifiName || '');
     setRouterModel((router.model as any) || 'other');
     setUser(router.user || 'admin');
-    setPass(router.pass || '');
+    setPassword(router.password || '');
     setOwnersList(router.owners ? router.owners.join(', ') : (router.owner || ''));
     setCurrentView('edit');
   };
@@ -314,7 +314,7 @@ export default function RouterSelection({
       await updateRouterProfileAPI(editingRouterId, {
         name: deviceName,
         user: user,
-        pass: pass,
+        password: password,
         model: routerModel,
         owners: ownersList.split(',').map(e => e.trim()).filter(Boolean),
       });
@@ -361,7 +361,7 @@ export default function RouterSelection({
         name: deviceName || 'New Router',
         host: ip.trim(),
         user: user,
-        password: pass,
+        password: password,
         model: routerModel,
         wifiName: wifiName,
         owners: ownersArray,
@@ -405,7 +405,7 @@ export default function RouterSelection({
         model: routerModel,
         wifiName: wifiName,
         user: user,
-        pass: pass,
+        password: password,
         owners: ownersArray,
       });
       if (data) {
@@ -1163,8 +1163,8 @@ export default function RouterSelection({
                   type="password"
                   className="input-field"
                   placeholder={t('dashboard.placeholderPassword') || ''}
-                  value={pass}
-                  onChange={e => setPass(e.target.value)}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
                 />
               </div>
             </div>

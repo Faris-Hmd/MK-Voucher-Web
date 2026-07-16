@@ -92,10 +92,16 @@ function RecordsView({ presenter }: RecordsViewProps) {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
 
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      document.title = (isRtl ? "سجل العمليات" : "Audit Logs") + " - MIKMAN";
+    }
+  }, [isRtl]);
+
   if (isLoading && records.length === 0) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '80vh' }}>
-        <LoadingSpinner message={isRtl ? 'جاري تحميل سجل العمليات...' : 'Loading audit records...'} />
+        <LoadingSpinner message={t('records.loading')} />
       </div>
     );
   }
@@ -123,13 +129,10 @@ function RecordsView({ presenter }: RecordsViewProps) {
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       
-      {/* Non-blocking top loading spinner to align with other screens */}
-
-
       {/* Header section - Unified with other views */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-        <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
-          AUDIT LOGS ({records.length})
+        <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
+          {t('records.title')} ({records.length})
         </h2>
         <button 
           onClick={onRefresh} 
@@ -148,12 +151,12 @@ function RecordsView({ presenter }: RecordsViewProps) {
       <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
         {/* Search Field */}
         <div style={{ flex: 2, minWidth: '240px', display: 'flex', alignItems: 'center', backgroundColor: 'var(--card-bg)', borderRadius: '10px', borderWidth: '1.2px', borderStyle: 'solid', borderColor: 'var(--glass-border)', padding: '0 10px', height: '38px' }}>
-          <Search size={16} color="var(--text-muted)" style={{ marginRight: '6px' }} />
+          <Search size={16} color="var(--text-muted)" style={{ marginInlineEnd: '6px' }} />
           <input
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by profile, operator, action..."
-            style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none' }}
+            placeholder={t('records.searchPlaceholder')}
+            style={{ flex: 1, fontSize: '12px', color: 'var(--foreground)', background: 'transparent', border: 'none', outline: 'none', textAlign: isRtl ? 'right' : 'left' }}
           />
           {searchTerm.length > 0 && (
             <button onClick={() => setSearchTerm('')} style={{ display: 'flex', background: 'none', border: 'none', cursor: 'pointer' }}>
@@ -186,14 +189,14 @@ function RecordsView({ presenter }: RecordsViewProps) {
             <span>
               {(() => {
                 const current = [
-                  { id: 'ALL', label: 'All Operations' },
-                  { id: 'CREATE_PROFILE', label: 'Created Profiles' },
-                  { id: 'EDIT_PROFILE', label: 'Modified Profiles' },
-                  { id: 'DELETE_PROFILE', label: 'Deleted Profiles' },
-                  { id: 'CREATE_BATCH', label: 'Created Batches' },
-                  { id: 'DELETE_BATCH', label: 'Deleted Batches' }
+                  { id: 'ALL', label: t('records.allOperations') },
+                  { id: 'CREATE_PROFILE', label: t('records.createdProfiles') },
+                  { id: 'EDIT_PROFILE', label: t('records.modifiedProfiles') },
+                  { id: 'DELETE_PROFILE', label: t('records.deletedProfiles') },
+                  { id: 'CREATE_BATCH', label: t('records.createdBatches') },
+                  { id: 'DELETE_BATCH', label: t('records.deletedBatches') }
                 ].find(item => item.id === selectedAction);
-                return current ? current.label : 'Select Filter';
+                return current ? current.label : t('records.allOperations');
               })()}
             </span>
             <ChevronDown 
@@ -227,12 +230,12 @@ function RecordsView({ presenter }: RecordsViewProps) {
                 padding: '4px'
               }}>
                 {[
-                  { id: 'ALL', label: 'All Operations' },
-                  { id: 'CREATE_PROFILE', label: 'Created Profiles' },
-                  { id: 'EDIT_PROFILE', label: 'Modified Profiles' },
-                  { id: 'DELETE_PROFILE', label: 'Deleted Profiles' },
-                  { id: 'CREATE_BATCH', label: 'Created Batches' },
-                  { id: 'DELETE_BATCH', label: 'Deleted Batches' }
+                  { id: 'ALL', label: t('records.allOperations') },
+                  { id: 'CREATE_PROFILE', label: t('records.createdProfiles') },
+                  { id: 'EDIT_PROFILE', label: t('records.modifiedProfiles') },
+                  { id: 'DELETE_PROFILE', label: t('records.deletedProfiles') },
+                  { id: 'CREATE_BATCH', label: t('records.createdBatches') },
+                  { id: 'DELETE_BATCH', label: t('records.deletedBatches') }
                 ].map((act) => {
                   const isSelected = selectedAction === act.id;
                   return (
@@ -250,7 +253,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
                         color: isSelected ? 'var(--primary)' : 'var(--text-muted)',
                         fontSize: '12px',
                         fontWeight: isSelected ? '700' : '500',
-                        textAlign: 'left',
+                        textAlign: isRtl ? 'right' : 'left',
                         cursor: 'pointer',
                         borderRadius: '6px',
                         display: 'flex',
@@ -276,16 +279,16 @@ function RecordsView({ presenter }: RecordsViewProps) {
         {isLoading ? (
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', color: 'var(--text-muted)' }}>
             <div className="spinner" style={{ width: '20px', height: '20px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent', marginBottom: '10px' }} />
-            <span style={{ fontSize: '12px' }}>Loading audit records...</span>
+            <span style={{ fontSize: '12px' }}>{t('records.loading')}</span>
           </div>
         ) : error ? (
           <div style={{ padding: '20px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.15)', backgroundColor: 'rgba(239, 68, 68, 0.05)', color: '#ef4444', fontSize: '12px', textAlign: 'center' }}>
-            Failed to load audit logs. Please try again.
+            {t('records.failedToLoad')}
           </div>
         ) : records.length === 0 ? (
           <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--text-muted)', borderRadius: '12px', border: '1.2px dashed var(--glass-border)', backgroundColor: 'var(--card-bg)' }}>
             <ClipboardList size={32} style={{ margin: '0 auto 10px', opacity: 0.3 }} />
-            <p style={{ margin: 0, fontSize: '12px' }}>No matching audit logs found.</p>
+            <p style={{ margin: 0, fontSize: '12px' }}>{t('records.noMatchingLogs')}</p>
           </div>
         ) : (
           records.map((rec: any) => {
@@ -295,16 +298,16 @@ function RecordsView({ presenter }: RecordsViewProps) {
             const isCreateBatch = rec.action === 'CREATE_BATCH';
             const isDeleteBatch = rec.action === 'DELETE_BATCH';
             
-            let actionText = 'Operation';
-            if (isCreate) actionText = 'Created Profile';
-            if (isDelete) actionText = 'Deleted Profile';
-            if (isEdit) actionText = 'Modified Profile';
-            if (isCreateBatch) actionText = 'Created Batch';
-            if (isDeleteBatch) actionText = 'Deleted Batch';
+            let actionText = t('common.actions');
+            if (isCreate) actionText = t('records.createdProfileAct');
+            if (isDelete) actionText = t('records.deletedProfileAct');
+            if (isEdit) actionText = t('records.modifiedProfileAct');
+            if (isCreateBatch) actionText = t('records.createdBatchAct');
+            if (isDeleteBatch) actionText = t('records.deletedBatchAct');
 
-            let displayName = rec.details?.name || 'Unknown';
+            let displayName = rec.details?.name || t('common.unknown');
             if (isCreateBatch || isDeleteBatch) {
-              displayName = `${rec.details?.count || 0} Vouchers`;
+              displayName = `${rec.details?.count || 0} ${isRtl ? 'كروت' : 'Vouchers'}`;
             }
 
             const timeFormatted = formatDate(rec.timestamp);
@@ -371,40 +374,16 @@ function RecordsView({ presenter }: RecordsViewProps) {
 
                   {/* Column 3: Operator (Actor) */}
                   <div className="user-col-profile">
-                    <span className="audit-badge-profile" style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      whiteSpace: 'nowrap',
-                      backgroundColor: 'var(--badge-purple-bg)',
-                      color: 'var(--badge-purple-text)',
-                      border: '1px solid var(--badge-purple-border)',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      fontSize: '10px',
-                      fontWeight: '700'
-                    }}>
-                      <User size={10} color="var(--badge-purple-text)" />
+                    <span className="badge-profile">
+                      <User size={10} color="var(--text-muted)" />
                       {rec.operator || 'System'}
                     </span>
                   </div>
 
                   {/* Column 4: Timestamp */}
                   <div className="user-col-time">
-                    <span className="audit-badge-time" style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px',
-                      whiteSpace: 'nowrap',
-                      backgroundColor: 'var(--badge-grey-bg)',
-                      color: 'var(--badge-grey-text)',
-                      border: '1px solid var(--badge-grey-border)',
-                      padding: '2px 6px',
-                      borderRadius: '4px',
-                      fontSize: '10px',
-                      fontWeight: '700'
-                    }}>
-                      <Clock size={10} color="var(--badge-grey-text)" />
+                    <span className="badge-time">
+                      <Clock size={10} />
                       {timeFormatted}
                     </span>
                   </div>
@@ -449,20 +428,20 @@ function RecordsView({ presenter }: RecordsViewProps) {
                     {isCreate && rec.details && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {rec.details.validity && (
-                          <span className="audit-badge-time" style={{ backgroundColor: 'rgba(59,130,246,0.06)', color: 'var(--primary)', borderColor: 'rgba(59,130,246,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
-                            <Clock size={10} color="var(--primary)" />
-                            {rec.details.validity} Validity
+                          <span className="badge-time" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <Clock size={10} />
+                            {rec.details.validity} {t('records.validity')}
                           </span>
                         )}
                         {rec.details.limitMB > 0 && (
-                          <span className="audit-badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
-                            <Download size={10} color="#22c55e" />
-                            {rec.details.limitMB} MB Limit
+                          <span className="badge-time active" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <Download size={10} />
+                            {rec.details.limitMB} MB {t('records.limit')}
                           </span>
                         )}
                         {rec.details.revenue > 0 && (
-                          <span style={{ fontSize: '9px', fontWeight: '700', backgroundColor: 'rgba(34,197,94,0.12)', color: '#22c55e', padding: '2px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
-                            ${rec.details.revenue} Revenue
+                          <span className="badge-revenue" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            ${rec.details.revenue} {t('records.revenue')}
                           </span>
                         )}
                       </div>
@@ -479,9 +458,9 @@ function RecordsView({ presenter }: RecordsViewProps) {
                           return (
                             <div key={field} style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                               <span style={{ fontWeight: '700', textTransform: 'capitalize', color: 'var(--foreground)' }}>{fieldName}:</span>
-                              <span style={{ textDecoration: 'line-through', opacity: 0.5 }}>{val.from || 'none'}</span>
+                              <span style={{ textDecoration: 'line-through', opacity: 0.5 }}>{val.from || t('common.none')}</span>
                               <ArrowRight size={10} color="var(--primary)" />
-                              <span style={{ color: 'var(--primary)', fontWeight: '700' }}>{val.to || 'none'}</span>
+                              <span style={{ color: 'var(--primary)', fontWeight: '700' }}>{val.to || t('common.none')}</span>
                             </div>
                           );
                         })}
@@ -492,44 +471,24 @@ function RecordsView({ presenter }: RecordsViewProps) {
                     {(isCreateBatch || isDeleteBatch) && rec.details && (
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                         {rec.details.count && (
-                          <span className="audit-badge-profile" style={{
-                            fontSize: '9px',
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            backgroundColor: 'var(--badge-purple-bg)',
-                            color: 'var(--badge-purple-text)',
-                            border: '1px solid var(--badge-purple-border)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            fontWeight: '700'
-                          }}>
-                            Count: {rec.details.count}
+                          <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', fontWeight: '700' }}>
+                            {t('records.count')}: {rec.details.count}
                           </span>
                         )}
                         {isCreateBatch && rec.details.profile && (
-                          <span style={{ fontSize: '9px', fontWeight: '700', backgroundColor: 'rgba(139,92,246,0.12)', color: '#8b5cf6', padding: '2px 6px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center' }}>
-                            Profile: {rec.details.profile}
+                          <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                            {t('vouchers.profileLabel')}: {rec.details.profile}
                           </span>
                         )}
                         {isCreateBatch && rec.details.limitBytesTotal > 0 && (
-                          <span className="audit-badge-time" style={{ backgroundColor: 'rgba(34,197,94,0.06)', color: '#22c55e', borderColor: 'rgba(34,197,94,0.12)', display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '9px', padding: '2px 6px', borderRadius: '4px' }}>
-                            <Download size={10} color="#22c55e" />
-                            Limit: {Math.round(rec.details.limitBytesTotal / (1024 * 1024))} MB
+                          <span className="badge-time active" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <Download size={10} />
+                            {t('records.limit')}: {Math.round(rec.details.limitBytesTotal / (1024 * 1024))} MB
                           </span>
                         )}
                         {rec.details.comment && (
-                          <span className="audit-badge-profile" style={{
-                            fontSize: '9px',
-                            padding: '2px 6px',
-                            borderRadius: '4px',
-                            backgroundColor: 'var(--badge-purple-bg)',
-                            color: 'var(--badge-purple-text)',
-                            border: '1px solid var(--badge-purple-border)',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            fontWeight: '700'
-                          }}>
-                            Comment: {rec.details.comment}
+                          <span className="badge-profile" style={{ display: 'inline-flex', alignItems: 'center', fontWeight: '700' }}>
+                            {t('records.comment')}: {rec.details.comment}
                           </span>
                         )}
                       </div>
@@ -538,7 +497,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
                     {/* Batch Pins List */}
                     {isDeleteBatch && rec.details?.pins && (
                       <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.4 }}>
-                        <strong style={{ color: 'var(--foreground)' }}>Deleted PINs:</strong>{' '}
+                        <strong style={{ color: 'var(--foreground)' }}>{t('records.deletedPins')}:</strong>{' '}
                         {rec.details.pins.slice(0, 16).join(', ')}
                         {rec.details.pins.length > 16 ? `... (+${rec.details.pins.length - 16} more)` : ''}
                       </div>

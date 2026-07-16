@@ -98,7 +98,7 @@ export default function RegisterRouterPage() {
   const [timezone, setTimezone] = useState('Africa/Khartoum');
   const [isTimezoneDropdownOpen, setIsTimezoneDropdownOpen] = useState(false);
   const [user, setUser] = useState('admin');
-  const [pass, setPass] = useState('');
+  const [password, setPassword] = useState('');
   const [ownerEmail, setOwnerEmail] = useState('');
 
   useEffect(() => {
@@ -138,7 +138,7 @@ export default function RegisterRouterPage() {
         model: routerModel,
         wifiName: 'Mikrotik WIFI',
         user: user,
-        pass: pass,
+        password: password,
         supportName: '',
         supportPhone: '',
         owners: [ownerEmail.trim()],
@@ -425,8 +425,8 @@ export default function RegisterRouterPage() {
               type="password"
               className="input-field"
               placeholder={t('registerRouter.adminPassPlaceholder')}
-              value={pass}
-              onChange={e => setPass(e.target.value)}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
               style={{ width: '100%' }}
             />
           </div>

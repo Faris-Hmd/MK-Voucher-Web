@@ -3,7 +3,7 @@ export interface RouterConfig {
   name?: string;
   ip?: string;
   user: string;
-  pass: string;
+  password: string;
   wifiName?: string;
   supportName?: string;
   supportPhone?: string;
