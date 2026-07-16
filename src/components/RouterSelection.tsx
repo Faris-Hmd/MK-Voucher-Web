@@ -423,7 +423,6 @@ export default function RouterSelection({
           <div className="gateway-header-container">
             <div>
               <h2 className="page-title">{t('dashboard.dashboardTitle')}</h2>
-              <p className="page-subtitle">{t('dashboard.selectGatewayTitle')}</p>
             </div>
             <div className="gateway-actions-container">
               <div ref={sortDropdownRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
