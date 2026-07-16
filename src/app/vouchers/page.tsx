@@ -25,9 +25,9 @@ export default function VouchersPage() {
   const getProfileLimit = (p: Profile) => {
     const comment = (p as any).comment || '';
     if (comment.includes('LIMIT:')) {
-      const parts = comment.split('|');
+      const parts = comment.split('|').map((s: string) => s.trim());
       const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
-      return limitPart ? `${limitPart.split(':')[1]} MB` : t('vouchers.dataBased');
+      return limitPart ? `${limitPart.substring(limitPart.indexOf(':') + 1).trim()} MB` : t('vouchers.dataBased');
     }
     return null;
   };
@@ -76,10 +76,10 @@ export default function VouchersPage() {
         let limitBytesTotal: number | undefined;
         const selectedProfObj = profiles.find(p => p.name === selectedProfile);
         if (selectedProfObj && (selectedProfObj as any).comment) {
-          const parts = (selectedProfObj as any).comment.split('|');
+          const parts = (selectedProfObj as any).comment.split('|').map((s: string) => s.trim());
           const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
           if (limitPart) {
-            const mb = parseInt(limitPart.split(':')[1], 10);
+            const mb = parseInt(limitPart.substring(limitPart.indexOf(':') + 1).trim(), 10);
             if (!isNaN(mb) && mb > 0) {
               limitBytesTotal = mb * 1024 * 1024;
             }

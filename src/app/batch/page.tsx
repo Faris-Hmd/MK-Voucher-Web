@@ -652,7 +652,7 @@ export default function BatchPage() {
                 try {
                   const data = await fetchVoucherBatchDetailAPI(selectedBatch.profile, selectedBatch.comment);
                   setSelectedBatch(data);
-                } catch (e) {}
+                } catch (e) { }
               }
             }} disabled={isLoading || isValidating} style={{ padding: '6px' }}>
               {(isLoading || isValidating) ? <div className="spinner" style={{ width: '16px', height: '16px', borderWidth: '2px', borderColor: 'var(--primary) transparent transparent transparent' }} /> : <RefreshCcw size={16} color="var(--primary)" />}
@@ -1125,7 +1125,7 @@ export default function BatchPage() {
                 return (
                   <div
                     key={name}
-                    className={`user-card-compact ${!isOnline ? 'offline' : ''}`}
+                    className={`list-item-card batch-voucher-card ${!isOnline ? 'offline' : ''}`}
                     style={{
                       padding: '12px 16px',
                       minHeight: '58px',
@@ -1141,59 +1141,49 @@ export default function BatchPage() {
                       }} />
                     </div>
 
-                    {/* Column 2: Name */}
+                    {/* Column 2: Voucher Code & Device Info */}
                     <div className="user-col-info">
                       <span className="user-name" style={{ fontWeight: '700' }}>
                         {name}
                       </span>
                       {u.deviceName && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }} title={u.deviceName}>
                           {u.deviceName}
                         </span>
                       )}
                     </div>
 
-                    {/* Badges Wrapper */}
-                    <div className="badges-wrapper">
-                      {/* Column 3: Profile */}
-                      <div className="user-col-profile">
-                        <span className="badge-profile">
-                          <Tag size={10} color="var(--text-muted)" />
-                          {selectedBatch.profile}
-                        </span>
-                      </div>
+                    {/* Column 3: Remaining Badge */}
+                    <div className="voucher-badges-col">
+                      {u.deviceName && <div className="badge-spacer" />}
+                      {(() => {
+                        const loginDateObj = parseVoucherDate(u.loginDate);
+                        const expDateObj = parseVoucherDate(u.expDate);
+                        const limitBytes = parseInt(u.limitBytesTotal) || 0;
+                        const remainBytes = u.remainingBytes !== null && u.remainingBytes !== undefined ? parseInt(u.remainingBytes) : null;
 
-                      {/* Column 4: Time Left / Status badge */}
-                      <div className="user-col-time">
-                        {(() => {
-                          const loginDateObj = parseVoucherDate(u.loginDate);
-                          const expDateObj = parseVoucherDate(u.expDate);
-                          const limitBytes = parseInt(u.limitBytesTotal) || 0;
-                          const remainBytes = u.remainingBytes !== null && u.remainingBytes !== undefined ? parseInt(u.remainingBytes) : null;
-
-                          if (loginDateObj && expDateObj) {
-                            return (
-                              <span className="badge-time active">
-                                <Clock size={10} />
-                                {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds, t) || t('batch.badgeActive')}
-                              </span>
-                            );
-                          }
-                          if (limitBytes > 0 && remainBytes !== null) {
-                            const usedBytes = Math.max(0, limitBytes - remainBytes);
-                            return (
-                              <span className="badge-traffic">
-                                <Database size={10} />
-                                ({formatBytes(usedBytes).toUpperCase().replace(' ', '')}/{formatBytes(limitBytes).toUpperCase().replace(' ', '')})
-                              </span>
-                            );
-                          }
-                          return <span className="badge-unlimited">{t('batch.unlimited')}</span>;
-                        })()}
-                      </div>
+                        if (loginDateObj && expDateObj) {
+                          return (
+                            <span className="badge-time active">
+                              <Clock size={10} />
+                              {u.timeLeftText || getRemainingTimeStr(u.remainingSeconds, t) || t('batch.badgeActive')}
+                            </span>
+                          );
+                        }
+                        if (limitBytes > 0 && remainBytes !== null) {
+                          const usedBytes = Math.max(0, limitBytes - remainBytes);
+                          return (
+                            <span className="badge-traffic">
+                              <Database size={10} />
+                              ({formatBytes(usedBytes).toUpperCase().replace(' ', '')}/{formatBytes(limitBytes).toUpperCase().replace(' ', '')})
+                            </span>
+                          );
+                        }
+                        return <span className="badge-unlimited">{t('batch.unlimited')}</span>;
+                      })()}
                     </div>
 
-                    {/* Column 5: Action */}
+                    {/* Column 4: Action */}
                     <div className="user-col-action">
                       <button
                         onClick={() => setSelectedVoucherInfo(u)}
@@ -1219,7 +1209,7 @@ export default function BatchPage() {
                 return (
                   <div
                     key={name}
-                    className="user-card-compact offline"
+                    className="list-item-card batch-voucher-card offline"
                     style={{
                       padding: '12px 16px',
                       minHeight: '58px',
@@ -1233,30 +1223,26 @@ export default function BatchPage() {
                       <div className="status-dot" style={{ backgroundColor: 'var(--text-muted)' }} />
                     </div>
 
-                    {/* Column 2: Name */}
+                    {/* Column 2: Voucher Code & Device Info */}
                     <div className="user-col-info">
                       <span className="user-name" style={{ fontWeight: '700', textDecoration: 'line-through', color: 'var(--text-muted)' }}>
                         {name}
                       </span>
                       {u.deviceName && (
-                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }}>
+                        <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'block', marginTop: '2px' }} title={u.deviceName}>
                           {u.deviceName}
                         </span>
                       )}
                     </div>
 
-                    {/* Badges Wrapper */}
-                    <div className="badges-wrapper">
-                      {/* Column 3: Profile */}
-                      <div className="user-col-profile">
+                    {/* Column 3: Badges Wrapper */}
+                    <div className="voucher-badges-col">
+                      {u.deviceName && <div className="badge-spacer" />}
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'nowrap', justifyContent: 'flex-start' }}>
                         <span className="badge-profile">
                           <Tag size={10} color="var(--text-muted)" />
                           {selectedBatch.profile}
                         </span>
-                      </div>
-
-                      {/* Column 4: Time Left / Status badge */}
-                      <div className="user-col-time">
                         <span className="badge-time expired">
                           <Clock size={10} />
                           {t('batch.badgeExpired')}
@@ -1264,7 +1250,7 @@ export default function BatchPage() {
                       </div>
                     </div>
 
-                    {/* Column 5: Action */}
+                    {/* Column 4: Action */}
                     <div className="user-col-action">
                       <button
                         onClick={() => setSelectedVoucherInfo(u)}
@@ -1537,18 +1523,18 @@ export default function BatchPage() {
                 </span>
               </div>
 
-              {batch.activeCount > 0 ? (
-                <div className="badge-cell">
-                  <span className="badge-active-voucher">
-                    {batch.activeCount} {t('batch.badgeActive')}
-                  </span>
-                </div>
-              ) : null}
-
               {batch.expiredCount > 0 ? (
                 <div className="badge-cell">
                   <span className="badge-expired-voucher">
                     {batch.expiredCount} {t('batch.badgeExpired')}
+                  </span>
+                </div>
+              ) : null}
+
+              {batch.activeCount > 0 ? (
+                <div className="badge-cell">
+                  <span className="badge-active-voucher">
+                    {batch.activeCount} {t('batch.badgeActive')}
                   </span>
                 </div>
               ) : null}

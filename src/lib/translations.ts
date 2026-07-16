@@ -20,6 +20,8 @@ export const translations = {
       confirm: "Are you sure?",
       yes: "Yes",
       no: "No",
+      ok: "OK",
+      proceed: "Proceed",
       search: "Search...",
       all: "All",
       none: "None",
@@ -32,7 +34,8 @@ export const translations = {
       checkingApproval: "Checking admin approval status...",
       loadingConfigs: "Loading configurations",
       establishingVps: "Establishing secure connection to VPS...",
-      signingOut: "Signing out..."
+      signingOut: "Signing out...",
+      home: "Home"
     },
     sidebar: {
       mainMenu: "MAIN",
@@ -56,7 +59,8 @@ export const translations = {
       darkMode: "Dark Mode",
       light: "Light",
       dark: "Dark",
-      copyright: "© {year} Faris Hamad"
+      copyright: "© {year} Faris Hamad",
+      menuTitle: "MIKMAN Menu"
     },
     header: {
       connected: "Connected",
@@ -70,7 +74,9 @@ export const translations = {
       connecting: "Connecting...",
       checkingState: "Checking state...",
       cpu: "CPU",
-      ram: "RAM"
+      ram: "RAM",
+      routerSelection: "Router Selection",
+      languageSelector: "Change Language"
     },
     dashboard: {
       selectRouterTitle: "Select a router to manage",
@@ -745,6 +751,8 @@ export const translations = {
       confirm: "هل أنت متأكد؟",
       yes: "نعم",
       no: "لا",
+      ok: "موافق",
+      proceed: "متابعة",
       search: "بحث...",
       all: "الكل",
       none: "لا يوجد",
@@ -757,7 +765,8 @@ export const translations = {
       checkingApproval: "جاري التحقق من حالة موافقة المسؤول...",
       loadingConfigs: "جاري تحميل الإعدادات",
       establishingVps: "جاري إنشاء اتصال آمن بخادم الـ VPS...",
-      signingOut: "جاري تسجيل الخروج..."
+      signingOut: "جاري تسجيل الخروج...",
+      home: "الرئيسية"
     },
     sidebar: {
       mainMenu: "الرئيسية",
@@ -781,7 +790,8 @@ export const translations = {
       darkMode: "الوضع الداكن",
       light: "مضيء",
       dark: "داكن",
-      copyright: "© {year} فارس حمد"
+      copyright: "© {year} فارس حمد",
+      menuTitle: "قائمة ميكمان"
     },
     header: {
       connected: "متصل",
@@ -795,7 +805,9 @@ export const translations = {
       connecting: "جاري الاتصال...",
       checkingState: "جاري التحقق...",
       cpu: "المعالج",
-      ram: "الذاكرة"
+      ram: "الذاكرة",
+      routerSelection: "تحديد الراوتر",
+      languageSelector: "تغيير اللغة"
     },
     dashboard: {
       selectRouterTitle: "اختر جهاز ميكروتك لإدارته",

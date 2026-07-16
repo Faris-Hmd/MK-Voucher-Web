@@ -1,7 +1,8 @@
 "use client";
 
 import React, { createContext, useContext, useState } from 'react';
-import { ShieldCheck, AlertTriangle, Rocket, X } from 'lucide-react';
+import { ShieldCheck, AlertTriangle, HelpCircle, X } from 'lucide-react';
+import { useLanguage } from '@/context/LanguageContext';
 
 interface ModalContextType {
   showAlert: (title: string, message: string, type?: 'success' | 'error' | 'warning') => void;
@@ -11,6 +12,7 @@ interface ModalContextType {
 const ModalContext = createContext<ModalContextType | undefined>(undefined);
 
 export function ModalProvider({ children }: { children: React.ReactNode }) {
+  const { t } = useLanguage();
   const [modal, setModal] = useState<{
     isOpen: boolean;
     title: string;
@@ -61,34 +63,30 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
           zIndex: 9999,
           padding: '20px',
         }}>
-          <div style={{
-            background: 'var(--glass-bg, rgba(20, 20, 20, 0.95))',
-            border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
-            borderRadius: '16px',
-            padding: '24px',
-            maxWidth: '450px',
+          <div className="glass-card" style={{
+            maxWidth: '400px',
             width: '100%',
-            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.5)',
+            padding: '20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
-            color: 'var(--foreground, #fff)',
+            boxShadow: '0 20px 40px rgba(0, 0, 0, 0.4)',
             animation: 'fadeIn 0.2s ease-out',
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {modal.type === 'success' && <ShieldCheck size={24} color="#22c55e" />}
-                {modal.type === 'error' && <AlertTriangle size={24} color="#ef4444" />}
-                {modal.type === 'warning' && <AlertTriangle size={24} color="#f59e0b" />}
-                {modal.type === 'confirm' && <Rocket size={24} color="var(--primary)" />}
-                <h4 style={{ margin: 0, fontSize: '18px', fontWeight: '700' }}>{modal.title}</h4>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {modal.type === 'success' && <ShieldCheck size={20} color="#22c55e" />}
+                {modal.type === 'error' && <AlertTriangle size={20} color="#ef4444" />}
+                {modal.type === 'warning' && <AlertTriangle size={20} color="#f59e0b" />}
+                {modal.type === 'confirm' && <HelpCircle size={20} color="var(--primary)" />}
+                <h4 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: 'var(--foreground)' }}>{modal.title}</h4>
               </div>
               <button 
                 onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
                 style={{ 
                   background: 'transparent', 
                   border: 'none', 
-                  color: 'var(--text-muted, #94a3b8)', 
+                  color: 'var(--text-muted)', 
                   cursor: 'pointer',
                   padding: '4px',
                   display: 'flex',
@@ -100,62 +98,38 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             
-            <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted, #94a3b8)', lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-muted)', lineHeight: 1.5 }}>
               {modal.message}
             </p>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
+            <div style={{ display: 'flex', gap: '8px', width: '100%', marginTop: '4px' }}>
               {modal.type === 'confirm' ? (
                 <>
                   <button 
-                    style={{ 
-                      padding: '8px 16px', 
-                      borderRadius: '8px', 
-                      border: '1px solid var(--glass-border, rgba(255, 255, 255, 0.1))',
-                      backgroundColor: 'transparent',
-                      color: 'var(--foreground, #fff)',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      cursor: 'pointer'
-                    }}
+                    className="btn-secondary"
+                    style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '10px', minHeight: '40px' }}
                     onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
                   >
-                    Cancel
+                    {t('common.cancel')}
                   </button>
                   <button 
-                    style={{ 
-                      padding: '8px 16px', 
-                      borderRadius: '8px', 
-                      border: 'none',
-                      backgroundColor: 'var(--primary, #3b82f6)',
-                      color: '#fff',
-                      fontSize: '13px',
-                      fontWeight: '600',
-                      cursor: 'pointer'
-                    }}
+                    className="btn-primary"
+                    style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '10px', minHeight: '40px' }}
                     onClick={() => {
                       setModal(prev => ({ ...prev, isOpen: false }));
                       if (modal.onConfirm) modal.onConfirm();
                     }}
                   >
-                    Proceed
+                    {t('common.proceed')}
                   </button>
                 </>
               ) : (
                 <button 
-                  style={{ 
-                    padding: '8px 20px', 
-                    borderRadius: '8px', 
-                    border: 'none',
-                    backgroundColor: modal.type === 'success' ? '#22c55e' : modal.type === 'error' ? '#ef4444' : 'var(--primary, #3b82f6)',
-                    color: '#fff',
-                    fontSize: '13px',
-                    fontWeight: '600',
-                    cursor: 'pointer'
-                  }}
+                  className="btn-primary"
+                  style={{ flex: 1, padding: '10px', fontSize: '13px', borderRadius: '10px', minHeight: '40px' }}
                   onClick={() => setModal(prev => ({ ...prev, isOpen: false }))}
                 >
-                  OK
+                  {t('common.ok')}
                 </button>
               )}
             </div>

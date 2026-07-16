@@ -41,7 +41,7 @@ export default function Header({
 
   const getTabTitle = () => {
     switch (pathname) {
-      case '/': return t('sidebar.dashboard');
+      case '/': return t('common.home');
       case '/account': return t('sidebar.accountDetails');
       case '/vouchers': return t('sidebar.vouchers');
       case '/profiles': return t('sidebar.profiles');
@@ -105,7 +105,7 @@ export default function Header({
       <header className="app-header">
         <div className="header-container">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '36px' }}>
-            {activeRouter && (
+            {user && (
               <button
                 onClick={onMenuToggle}
                 className="mobile-nav"
@@ -188,7 +188,7 @@ export default function Header({
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <button
               onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
-              className="header-action-btn"
+              className="header-action-btn hide-on-mobile"
               style={{
                 fontSize: '11px',
                 fontWeight: '800',

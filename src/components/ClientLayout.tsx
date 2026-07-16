@@ -952,7 +952,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   return (
     <ModalProvider>
       <div className="layout-container" style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
-        {isRouterConnected && (
+        {user && (
           <Sidebar 
             activeRouter={activeRouter}
             savedRouters={savedRouters}

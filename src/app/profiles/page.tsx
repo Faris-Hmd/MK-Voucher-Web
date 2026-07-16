@@ -197,15 +197,15 @@ export default function ProfilesPage() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '12px' }}>
         {profiles.map((p) => {
           const comment = (p as any).comment || '';
-          const parts = comment.split('|');
+          const parts = comment.split('|').map((s: string) => s.trim());
           const limitPart = parts.find((pt: string) => pt.startsWith('LIMIT:'));
           const endPart = parts.find((pt: string) => pt.startsWith('END_BY_USAGE:'));
           const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
           const revenuePart = parts.find((pt: string) => pt.startsWith('REVENUE:'));
 
-          const limitText = (p as any).limitMB ? `${(p as any).limitMB} MB` : (limitPart ? `${limitPart.split(':')[1]} MB` : '');
-          const labelText = (p as any).printLabel || (labelPart ? labelPart.split(':')[1] : '');
-          const revenueText = (p as any).revenue || (revenuePart ? revenuePart.split(':')[1] : '');
+          const limitText = (p as any).limitMB ? `${(p as any).limitMB} MB` : (limitPart ? `${limitPart.substring(limitPart.indexOf(':') + 1).trim()} MB` : '');
+          const labelText = (p as any).printLabel || (labelPart ? labelPart.substring(labelPart.indexOf(':') + 1).trim() : '');
+          const revenueText = (p as any).revenue || (revenuePart ? revenuePart.substring(revenuePart.indexOf(':') + 1).trim() : '');
           const isDataBased = !!limitText;
 
           // Parse validity from server field, or fallback to on-login script/session-timeout
@@ -284,11 +284,11 @@ export default function ProfilesPage() {
                   setEditTarget(p);
                   setEditName(p.name);
                   const comment = (p as any).comment || '';
-                  const parts = comment.split('|');
+                  const parts = comment.split('|').map((s: string) => s.trim());
                   const labelPart = parts.find((pt: string) => pt.startsWith('PRINT_LABEL:'));
-                  const currentPrintLabel = labelPart ? labelPart.split(':')[1] : '';
+                  const currentPrintLabel = labelPart ? labelPart.substring(labelPart.indexOf(':') + 1).trim() : '';
                   const revenuePart = parts.find((pt: string) => pt.startsWith('REVENUE:'));
-                  const currentRevenue = revenuePart ? revenuePart.split(':')[1] : '';
+                  const currentRevenue = revenuePart ? revenuePart.substring(revenuePart.indexOf(':') + 1).trim() : '';
                   setEditPrintLabel(currentPrintLabel);
                   setEditRevenue(currentRevenue);
                   setEditModal(true);
