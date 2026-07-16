@@ -270,25 +270,25 @@ input, textarea {
   }
   
   .page-title {
-    font-size: 20px;
+    font-size: 18px;
   }
   
   .page-subtitle {
-    font-size: 12px;
+    font-size: 11.5px;
   }
   
   .btn-primary {
-    padding: 12px;
-    font-size: 15px;
-    border-radius: 12px;
-    min-height: 48px;
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: 10px;
+    min-height: 42px;
   }
   
   .btn-secondary {
-    padding: 12px;
-    font-size: 15px;
-    border-radius: 12px;
-    min-height: 48px;
+    padding: 10px 14px;
+    font-size: 14px;
+    border-radius: 10px;
+    min-height: 42px;
   }
 
   .grid-2col {
@@ -301,16 +301,16 @@ input, textarea {
     gap: 8px;
   }
 
-  /* Larger, easier-to-tap form controls on phones */
+  /* Compact form controls on phones */
   .input-field {
-    height: 46px;
-    font-size: 14px;
-    border-radius: 14px;
+    height: 42px;
+    font-size: 13.5px;
+    border-radius: 10px;
   }
 
   .custom-select-trigger {
-    height: 48px;
-    border-radius: 14px;
+    height: 42px;
+    border-radius: 10px;
   }
 }
 
@@ -1247,6 +1247,53 @@ input, textarea {
   }
   .batch-count-desktop {
     display: none !important;
+  }
+  .page-title {
+    font-size: 16px !important;
+  }
+  .page-subtitle {
+    font-size: 10.5px !important;
+  }
+  .btn-primary, .btn-secondary {
+    font-size: 13px !important;
+    min-height: 38px !important;
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+  }
+  .input-field {
+    height: 38px !important;
+    font-size: 12.5px !important;
+    border-radius: 8px !important;
+  }
+  .custom-select-trigger {
+    height: 38px !important;
+    font-size: 12.5px !important;
+    border-radius: 8px !important;
+  }
+  .custom-select-option {
+    padding: 8px 10px !important;
+  }
+  .custom-select-option span {
+    font-size: 12px !important;
+  }
+  .badge-data-limit, .badge-time-limit {
+    font-size: 9px !important;
+    padding: 1px 6px !important;
+    border-radius: 4px !important;
+  }
+  .modal-title {
+    font-size: 12.5px !important;
+  }
+  .detail-row {
+    font-size: 11.5px !important;
+    padding-bottom: 8px !important;
+  }
+  .modal-action-btn.kick, .modal-action-btn.primary {
+    font-size: 12.5px !important;
+    height: 38px !important;
+    line-height: 38px !important;
+    border-radius: 8px !important;
+    padding: 8px 12px !important;
   }
 }
 
