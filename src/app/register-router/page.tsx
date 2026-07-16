@@ -6,7 +6,7 @@ import { ArrowLeft, ShieldCheck, Copy, Check, ChevronDown, Terminal, X } from 'l
 import { generateCloudScriptAPI } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { useLanguage } from '@/context/LanguageContext';
-import { auth } from '@/lib/firebase';
+import { supabase } from '@/lib/supabase';
 
 type RouterModel = 'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ac3' | 'hap-ax3' | 'hap-ax-lite' | 'chr' | 'other';
 
@@ -102,9 +102,13 @@ export default function RegisterRouterPage() {
   const [ownerEmail, setOwnerEmail] = useState('');
 
   useEffect(() => {
-    if (auth.currentUser?.email) {
-      setOwnerEmail(auth.currentUser.email);
-    }
+    const fetchUser = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.email) {
+        setOwnerEmail(session.user.email);
+      }
+    };
+    fetchUser();
   }, []);
 
   // Script state — with modal popup and inline fallback

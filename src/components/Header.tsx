@@ -3,7 +3,6 @@
 import { usePathname } from 'next/navigation';
 import { Ticket, LayoutDashboard, ArrowRightLeft, Settings, Router, Menu, Cpu, Activity, Clock, Thermometer, Sun, Moon } from 'lucide-react';
 import { RouterConfig } from '@/store';
-import { User } from 'firebase/auth';
 import { formatUptimeAPI } from '@/api';
 import { useLanguage } from '@/context/LanguageContext';
 
@@ -13,7 +12,7 @@ interface HeaderProps {
   resources: any;
   health: any;
   onDisconnect: () => void;
-  user: User | null;
+  user: any;
   userData?: any;
   onProfileClick: () => void;
   onMenuToggle: () => void;
@@ -233,16 +232,16 @@ export default function Header({
                   cursor: 'pointer'
                 }}
               >
-                {user.photoURL ? (
+                {user.user_metadata?.avatar_url ? (
                   <img
-                    src={user.photoURL}
+                    src={user.user_metadata.avatar_url}
                     alt="Profile"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     referrerPolicy="no-referrer"
                   />
                 ) : (
                   <span style={{ fontSize: '13px', fontWeight: '800', color: 'var(--primary)' }}>
-                    {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                    {user.user_metadata?.full_name ? user.user_metadata.full_name.charAt(0).toUpperCase() : (user.email ? user.email.charAt(0).toUpperCase() : 'U')}
                   </span>
                 )}
               </button>

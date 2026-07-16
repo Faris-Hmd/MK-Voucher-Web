@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
 import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList, TrendingUp, ArrowRightLeft, User, Globe } from 'lucide-react';
 import { RouterConfig } from '@/store';
-import { auth } from '@/lib/firebase';
-import { signOut } from 'firebase/auth';
+import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
 
 interface SidebarProps {
@@ -557,7 +556,7 @@ export default function Sidebar({
                     if (onSignOutRequest) {
                       onSignOutRequest();
                     } else if (confirm(t('account.signOutConfirmDesc'))) {
-                      signOut(auth);
+                      supabase.auth.signOut();
                       onClose?.();
                     }
                   }}
@@ -733,7 +732,7 @@ export default function Sidebar({
                     if (onSignOutRequest) {
                       onSignOutRequest();
                     } else if (confirm(t('account.signOutConfirmDesc'))) {
-                      signOut(auth);
+                      supabase.auth.signOut();
                       onClose?.();
                     }
                   }}

@@ -2,11 +2,7 @@
 
 import React, { useState } from 'react';
 import { Ticket, Mail, Lock } from 'lucide-react';
-import { auth, googleProvider } from '../lib/firebase';
-import { 
-  signInWithPopup, 
-  signInWithEmailAndPassword
-} from 'firebase/auth';
+import { supabase } from '../lib/supabase';
 
 interface SignInProps {
   onSuccess?: () => void;
@@ -26,18 +22,17 @@ export default function SignIn({ onSuccess }: SignInProps) {
     setLoading(true);
     setError(null);
     try {
-      await signInWithPopup(auth, googleProvider);
-      if (onSuccess) {
-        onSuccess();
-      }
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: `${window.location.origin}/auth/callback`
+        }
+      });
+      if (oauthError) throw oauthError;
+      // The browser will redirect — no further action needed here
     } catch (err: any) {
       console.error("Sign-in error:", err);
-      if (err.code === 'auth/popup-closed-by-user') {
-        setError('Sign-in popup was closed before completing. Please try again.');
-      } else {
-        setError(err.message || 'An error occurred during Google sign-in.');
-      }
-    } finally {
+      setError(err.message || 'An error occurred during Google sign-in.');
       setLoading(false);
     }
   };
@@ -51,19 +46,16 @@ export default function SignIn({ onSuccess }: SignInProps) {
     setAuthLoading(true);
     setError(null);
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      if (onSuccess) {
-        onSuccess();
-      }
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+      if (signInError) throw signInError;
+      if (onSuccess) onSuccess();
     } catch (err: any) {
       console.error("Email auth error:", err);
       let errMsg = err.message || 'An error occurred during authentication.';
-      if (err.code === 'auth/wrong-password') {
-        errMsg = 'Incorrect password. Please try again.';
-      } else if (err.code === 'auth/user-not-found') {
-        errMsg = 'No account found with this email. Please sign in with Google first to register.';
-      } else if (err.code === 'auth/invalid-email') {
-        errMsg = 'Please enter a valid email address.';
+      if (errMsg.includes('Invalid login credentials')) {
+        errMsg = 'Incorrect email or password. Please try again.';
+      } else if (errMsg.includes('Email not confirmed')) {
+        errMsg = 'Please verify your email before signing in.';
       }
       setError(errMsg);
     } finally {

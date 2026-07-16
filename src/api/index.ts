@@ -22,18 +22,22 @@ export const setServerUrl = (url: string) => {
   }
 };
 
-let firebaseIdToken: string | null = null;
+let supabaseIdToken: string | null = null;
 
+/** Set the Supabase access token for API calls. */
 export const setFirebaseIdToken = (token: string | null) => {
-  firebaseIdToken = token;
+  supabaseIdToken = token;
 };
+
+// Alias kept for any legacy call sites
+export const setSupabaseIdToken = setFirebaseIdToken;
 
 export const getAuthHeadersClient = () => {
   const headers: Record<string, string> = {
     'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026'
   };
-  if (firebaseIdToken) {
-    headers['Authorization'] = `Bearer ${firebaseIdToken}`;
+  if (supabaseIdToken) {
+    headers['Authorization'] = `Bearer ${supabaseIdToken}`;
   }
   return headers;
 };
@@ -159,9 +163,36 @@ const apiCall = async <T = any>(
   return res.json();
 };
 
+export interface UserData {
+  email: string;
+  approved: boolean;
+  expiresAt: string | null;
+  maxRouters: number;
+  quota: string;
+  hasPassword: boolean;
+  name: string | null;
+}
+
+/** Cached userData returned alongside profiles from the server */
+let _lastUserData: UserData | null = null;
+export const getLastUserData = (): UserData | null => _lastUserData;
+
 export const fetchRouterProfilesAPI = async (): Promise<RouterConfig[]> => {
   try {
-    return await apiCall('/routers/profiles', { cache: 'no-store' });
+    const response = await apiCall<{ profiles: RouterConfig[]; userData: UserData | null } | RouterConfig[]>(
+      '/routers/profiles',
+      { cache: 'no-store' }
+    );
+
+    // Handle both old (array) and new ({ profiles, userData }) response shapes
+    if (Array.isArray(response)) {
+      return response;
+    }
+    if (response && typeof response === 'object' && 'profiles' in response) {
+      _lastUserData = response.userData ?? null;
+      return response.profiles ?? [];
+    }
+    return [];
   } catch (e) {
     console.error("Fetch router profiles error:", e);
     return [];
@@ -476,4 +507,10 @@ export const fetchRevenueStatsAPI = async (startDate?: string, endDate?: string)
   }
   return apiCall(path, { requireRouterId: true, cache: 'no-store' });
 };
+
+/** Register user with backend. */
+export const registerUserAPI = async (): Promise<{ success: boolean; message: string }> => {
+  return apiCall('/users/register', { method: 'POST' });
+};
+
 

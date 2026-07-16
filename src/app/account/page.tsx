@@ -1,17 +1,8 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { auth, db } from '@/lib/firebase';
-import { 
-  onAuthStateChanged, 
-  User, 
-  EmailAuthProvider, 
-  reauthenticateWithCredential, 
-  updatePassword, 
-  linkWithCredential,
-  signOut
-} from 'firebase/auth';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { supabase } from '@/lib/supabase';
+import { User } from '@supabase/supabase-js';
 import { 
   User as UserIcon, Lock, Mail, Key, Calendar, ShieldCheck, 
   AlertCircle, Copy, Check, Eye, EyeOff, Shield, Crown, Clock,
@@ -51,22 +42,48 @@ export default function AccountPage() {
   }, [userData]);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+    const checkUser = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      setUser(session?.user || null);
+      setIsAuthLoading(false);
+    };
+    checkUser();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user || null);
       setIsAuthLoading(false);
     });
-    return () => unsubscribe();
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
     if (!user?.email) return;
-    const userRef = doc(db, 'users', user.email.toLowerCase().trim());
-    const unsubscribe = onSnapshot(userRef, (snapshot) => {
-      if (snapshot.exists()) {
-        setUserData(snapshot.data());
+
+    const fetchUserData = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+        const res = await fetch('/api/routers/profiles', {
+          headers: {
+            'Authorization': `Bearer ${session.access_token}`,
+            'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026'
+          }
+        });
+        if (res.ok) {
+          const body = await res.json();
+          if (body.userData) {
+            setUserData(body.userData);
+          }
+        }
+      } catch (err) {
+        console.error('Error fetching user data:', err);
       }
-    });
-    return () => unsubscribe();
+    };
+
+    fetchUserData();
   }, [user]);
 
   if (isAuthLoading) {
@@ -83,10 +100,11 @@ export default function AccountPage() {
   }
 
   const hasPassword = userData?.hasPassword === true;
+  const emailVerified = !!user.email_confirmed_at;
 
   const handleCopyUid = () => {
     if (!user) return;
-    navigator.clipboard.writeText(user.uid);
+    navigator.clipboard.writeText(user.id);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -108,28 +126,30 @@ export default function AccountPage() {
     setActionLoading(true);
 
     try {
-      if (hasPassword) {
-        if (!currentPassword) {
-          setError(t('account.enterCurrentPasswordError'));
-          setActionLoading(false);
-          return;
+      // Update password directly without verifying current password
+      const { error: updateErr } = await supabase.auth.updateUser({ password: newPassword });
+      if (updateErr) throw updateErr;
+
+      if (!hasPassword) {
+        // Mark hasPassword in the Supabase users table via the server
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          await fetch('/api/users/set-password-flag', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${session.access_token}`,
+              'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026',
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ hasPassword: true })
+          });
         }
-        // Re-authenticate user first
-        const credential = EmailAuthProvider.credential(user.email!, currentPassword);
-        await reauthenticateWithCredential(user, credential);
-        
-        // Update password
-        await updatePassword(user, newPassword);
-        setSuccess(t('account.passwordUpdateSuccess'));
-      } else {
-        // Link password credential
-        const credential = EmailAuthProvider.credential(user.email!, newPassword);
-        await linkWithCredential(user, credential);
-        
-        // Update Firestore
-        const userRef = doc(db, 'users', user.email!.toLowerCase().trim());
-        await setDoc(userRef, { hasPassword: true }, { merge: true });
         setSuccess(t('account.passwordSetSuccess'));
+        if (userData) {
+          setUserData({ ...userData, hasPassword: true });
+        }
+      } else {
+        setSuccess(t('account.passwordUpdateSuccess'));
       }
 
       // Clear fields
@@ -139,15 +159,6 @@ export default function AccountPage() {
     } catch (err: any) {
       console.error('Password operation failed:', err);
       let msg = err.message || t('account.errorDefault');
-      if (err.code === 'auth/wrong-password') {
-        msg = t('account.errorWrongPassword');
-      } else if (err.code === 'auth/requires-recent-login') {
-        msg = t('account.errorRecentLogin');
-      } else if (err.code === 'auth/provider-already-linked') {
-        const userRef = doc(db, 'users', user.email!.toLowerCase().trim());
-        await setDoc(userRef, { hasPassword: true }, { merge: true });
-        msg = t('account.errorProviderLinked');
-      }
       setError(msg);
     } finally {
       setActionLoading(false);
@@ -206,23 +217,23 @@ export default function AccountPage() {
               boxShadow: '0 4px 14px rgba(var(--primary-rgb), 0.2)',
               backgroundColor: 'var(--secondary)'
             }}>
-              {user.photoURL ? (
+              {user.user_metadata?.avatar_url ? (
                 <img 
-                  src={user.photoURL} 
+                  src={user.user_metadata.avatar_url} 
                   alt="Profile" 
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
                   referrerPolicy="no-referrer"
                 />
               ) : (
                 <div style={{ width: '100%', height: '100%', backgroundColor: 'var(--primary)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '32px', fontWeight: 'bold' }}>
-                  {user.displayName ? user.displayName.charAt(0).toUpperCase() : 'U'}
+                  {user.user_metadata?.full_name ? user.user_metadata.full_name.charAt(0).toUpperCase() : (user.email ? user.email.charAt(0).toUpperCase() : 'U')}
                 </div>
               )}
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
               <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '750', color: 'var(--foreground)' }}>
-                {user.displayName || 'Network Admin'}
+                {user.user_metadata?.full_name || user.email?.split('@')[0] || 'Network Admin'}
               </h3>
               <span style={{ fontSize: '13px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
                 <Mail size={14} /> {user.email}
@@ -235,12 +246,12 @@ export default function AccountPage() {
               gap: '6px',
               padding: '6px 12px',
               borderRadius: '20px',
-              backgroundColor: user.emailVerified ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-              border: '1px solid ' + (user.emailVerified ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)')
+              backgroundColor: emailVerified ? 'rgba(34, 197, 94, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+              border: '1px solid ' + (emailVerified ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)')
             }}>
-              <ShieldCheck size={14} color={user.emailVerified ? '#22c55e' : '#ef4444'} />
-              <span style={{ fontSize: '11.5px', fontWeight: '750', color: user.emailVerified ? '#22c55e' : '#ef4444' }}>
-                {user.emailVerified ? t('account.approvedAdmin') : t('account.statusUnverified')}
+              <ShieldCheck size={14} color={emailVerified ? '#22c55e' : '#ef4444'} />
+              <span style={{ fontSize: '11.5px', fontWeight: '750', color: emailVerified ? '#22c55e' : '#ef4444' }}>
+                {emailVerified ? t('account.approvedAdmin') : t('account.statusUnverified')}
               </span>
             </div>
 
@@ -248,7 +259,7 @@ export default function AccountPage() {
               onClick={async () => {
                 if (window.confirm(t('account.signOutConfirmDesc'))) {
                   try {
-                    await signOut(auth);
+                    await supabase.auth.signOut();
                   } catch (err) {
                     console.error('Logout failed:', err);
                   }
@@ -318,8 +329,8 @@ export default function AccountPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                 <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>{t('account.fieldJoined')}</span>
                 <span style={{ fontSize: '12.5px', color: 'var(--foreground)', fontWeight: '600' }}>
-                  {user.metadata?.creationTime 
-                    ? new Date(user.metadata.creationTime).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                  {user.created_at 
+                    ? new Date(user.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
                     : t('account.unknown')}
                 </span>
               </div>
@@ -328,8 +339,8 @@ export default function AccountPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                 <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>{t('account.fieldLastLogin')}</span>
                 <span style={{ fontSize: '12.5px', color: 'var(--foreground)', fontWeight: '600' }}>
-                  {user.metadata?.lastSignInTime 
-                    ? new Date(user.metadata.lastSignInTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+                  {user.last_sign_in_at 
+                    ? new Date(user.last_sign_in_at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
                     : t('account.unknown')}
                 </span>
               </div>
@@ -338,7 +349,7 @@ export default function AccountPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '8px', borderBottom: '1px solid var(--glass-border)' }}>
                 <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>{t('account.fieldProvider')}</span>
                 <span style={{ fontSize: '12.5px', color: 'var(--foreground)', fontWeight: '700', textTransform: 'capitalize' }}>
-                  {user.providerData?.[0]?.providerId ? user.providerData[0].providerId.replace('.com', '') : 'Google'}
+                  {user.app_metadata?.provider || 'Google'}
                 </span>
               </div>
 
@@ -347,7 +358,7 @@ export default function AccountPage() {
                 <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>{t('account.fieldAccountId')}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ fontSize: '11px', fontFamily: 'monospace', color: 'var(--text-muted)', fontWeight: '600' }}>
-                    {user.uid.substring(0, 10)}...
+                    {user.id.substring(0, 10)}...
                   </span>
                   <button 
                     onClick={handleCopyUid}
@@ -572,38 +583,6 @@ export default function AccountPage() {
             )}
 
             <form onSubmit={handleUpdatePassword} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-              {/* Current Password - Only if user has password already */}
-              {hasPassword && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <span className="label">{t('account.currentPassword')}</span>
-                  <div style={{ position: 'relative' }}>
-                    <input
-                      type={showPass ? "text" : "password"}
-                      value={currentPassword}
-                      onChange={(e) => setCurrentPassword(e.target.value)}
-                      placeholder={t('account.enterCurrentPasswordPlaceholder')}
-                      disabled={actionLoading}
-                      className="input-field"
-                      style={{ paddingRight: '40px' }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPass(!showPass)}
-                      style={{
-                        position: 'absolute',
-                        right: '12px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-              )}
-
               {/* New Password */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <span className="label">{hasPassword ? t('account.newPassword') : t('account.password')}</span>
@@ -617,22 +596,22 @@ export default function AccountPage() {
                     className="input-field"
                     style={{ paddingRight: '40px' }}
                   />
-                  {!hasPassword && (
-                    <button
-                      type="button"
-                      onClick={() => setShowPass(!showPass)}
-                      style={{
-                        position: 'absolute',
-                        right: '12px',
-                        top: '50%',
-                        transform: 'translateY(-50%)',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowPass(!showPass)}
+                    style={{
+                      position: 'absolute',
+                      right: '12px',
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      color: 'var(--text-muted)',
+                      cursor: 'pointer',
+                      border: 'none',
+                      background: 'none'
+                    }}
+                  >
+                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
               </div>
 

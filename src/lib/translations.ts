@@ -667,7 +667,11 @@ export const translations = {
       planQuota2: "Quota 2 (20 Routers Limit)",
       planCustom: "Custom ({count} Routers Limit)",
       unverifiedWarning: "If you sign in using Google, Email/Password, or any other method, your email must be verified. If you need help, please contact support.",
-      currentPlanBadge: "Active"
+      currentPlanBadge: "Active",
+      unsetPasswordWarningTitle: "Security Warning",
+      unsetPasswordWarningDesc: "You haven't set a password for your account yet. Setting a password allows you to log in from other devices directly using your email.",
+      unsetPasswordWarningSetBtn: "Set Password Now",
+      unsetPasswordWarningLaterBtn: "Later"
     },
     auth: {
       signInTitle: "Sign In to MIKMAN",
@@ -1398,7 +1402,11 @@ export const translations = {
       planQuota2: "الحصة الثانية (٢٠ راوتر كحد أقصى)",
       planCustom: "مخصص ({count} راوترات كحد أقصى)",
       unverifiedWarning: "إذا قمت بتسجيل الدخول باستخدام Google، البريد الإلكتروني وكلمة المرور، أو أي طريقة أخرى، فيجب التحقق من بريدك الإلكتروني. إذا كنت بحاجة للمساعدة، يرجى الاتصال بالدعم.",
-      currentPlanBadge: "نشط حالياً"
+      currentPlanBadge: "نشط حالياً",
+      unsetPasswordWarningTitle: "تحذير أمني",
+      unsetPasswordWarningDesc: "لم تقم بتعيين كلمة مرور لحسابك بعد. يتيح لك تعيين كلمة مرور تسجيل الدخول من أجهزة أخرى مباشرة باستخدام بريدك الإلكتروني.",
+      unsetPasswordWarningSetBtn: "تعيين كلمة المرور الآن",
+      unsetPasswordWarningLaterBtn: "لاحقاً"
     },
     auth: {
       signInTitle: "تسجيل الدخول إلى MIKMAN",

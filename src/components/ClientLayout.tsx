@@ -4,18 +4,15 @@ import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
-import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken, fetchAllRoutersStatusAPI } from '@/api';
+import { setServerUrl, fetchRouterProfilesAPI, setFirebaseIdToken, fetchAllRoutersStatusAPI, registerUserAPI } from '@/api';
 import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import { ModalProvider } from '@/context/ModalContext';
-import { auth, db } from '@/lib/firebase';
-import { onIdTokenChanged, signOut } from 'firebase/auth';
-import { doc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
-import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp, Lock, AlertCircle } from 'lucide-react';
 import SignIn from './SignIn';
-import SetPasswordScreen from './SetPasswordScreen';
 import { useLanguage } from '@/context/LanguageContext';
 import useSWR from 'swr';
 
@@ -110,6 +107,18 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [showPasswordWarning, setShowPasswordWarning] = useState(false);
+
+  useEffect(() => {
+    if (user && userData && userData.hasPassword === false) {
+      const dismissed = sessionStorage.getItem('dismissedPasswordWarning');
+      if (!dismissed) {
+        setShowPasswordWarning(true);
+      }
+    } else {
+      setShowPasswordWarning(false);
+    }
+  }, [user, userData]);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -160,14 +169,19 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   };
 
   useEffect(() => {
-    const unsubscribe = onIdTokenChanged(auth, async (currentUser) => {
-      if (currentUser) {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
+      if (session?.user) {
         try {
-          const token = await currentUser.getIdToken();
+          const token = session.access_token;
           setFirebaseIdToken(token);
-          setUser(currentUser);
+          setUser(session.user);
+
+          // Auto-register on first login (idempotent — safe to call every time)
+          if (event === 'SIGNED_IN') {
+            registerUserAPI().catch(err => console.warn('[Auth] Auto-register call failed:', err));
+          }
         } catch (e) {
-          console.error("Error getting ID token", e);
+          console.error("Error setting Supabase token", e);
           setFirebaseIdToken(null);
           setUser(null);
         }
@@ -179,6 +193,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         setSelectedRouterId(null);
         setIsApproved(null);
         setIsApprovalLoading(false);
+        setHasCachedSession(false);
         if (typeof window !== 'undefined') {
           localStorage.removeItem('@user_approved');
           localStorage.removeItem('@user_data');
@@ -189,7 +204,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       }
       setIsAuthLoading(false);
     });
-    return () => unsubscribe();
+    return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
@@ -200,73 +215,87 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       return;
     }
 
-    // Only set to true if we don't have a cached approval status yet, avoiding UI flash
+    // Only set loading if we don't have a cached approval status yet
     if (isApproved === null) {
       setIsApprovalLoading(true);
     }
-    
-    // Set up snapshot listener on user.email first
-    const emailRef = doc(db, 'users', user.email);
-    const unsubEmail = onSnapshot(emailRef, (docSnap) => {
-      if (docSnap.exists()) {
-        const data = docSnap.data();
-        setUserData(data);
-        const expiresAt = data.expiresAt;
-        let isExpired = false;
-        if (expiresAt) {
-          const expiresAtDate = expiresAt.seconds 
-            ? new Date(expiresAt.seconds * 1000) 
-            : new Date(expiresAt);
-          isExpired = expiresAtDate <= new Date();
-        }
-        setIsApproved(data.approved === true && !isExpired);
-        setIsApprovalLoading(false);
-      } else {
-        // Fallback: try UID doc
-        const uidRef = doc(db, 'users', user.uid);
-        const unsubUid = onSnapshot(uidRef, async (uidSnap) => {
-          if (uidSnap.exists()) {
-            const data = uidSnap.data();
-            setUserData(data);
-            const expiresAt = data.expiresAt;
-            let isExpired = false;
-            if (expiresAt) {
-              const expiresAtDate = expiresAt.seconds 
-                ? new Date(expiresAt.seconds * 1000) 
-                : new Date(expiresAt);
-              isExpired = expiresAtDate <= new Date();
-            }
-            setIsApproved(data.approved === true && !isExpired);
-            setIsApprovalLoading(false);
-          } else {
-            // Neither doc exists! Create a default unapproved user document immediately in Firestore
-            try {
-              const defaultUserDoc = {
-                uid: user.uid,
-                email: user.email.toLowerCase().trim(),
-                name: user.displayName || user.email.split('@')[0],
-                approved: false,
-                createdAt: serverTimestamp(),
-                expiresAt: null,
-                maxRouters: 1,
-                quota: 'free'
-              };
-              await setDoc(emailRef, defaultUserDoc);
-            } catch (err) {
-              console.error("Error creating default user doc:", err);
-            }
-            setUserData(null);
-            setIsApproved(false);
-            setIsApprovalLoading(false);
-          }
-        });
-        return () => unsubUid();
-      }
-    });
 
-    return () => {
-      unsubEmail();
+    // Poll user approval status from the server (which queries Supabase users table)
+    // We can't use Supabase Realtime here since the users table is service-role only.
+    // The server's /api/me endpoint (or we check via the 403 response on profile fetch)
+    // is a simpler approach: try fetching profiles — if 403, user is not approved.
+    const checkApproval = async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) return;
+
+        const res = await fetch('/api/routers/profiles', {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026'
+          },
+          cache: 'no-store'
+        });
+
+        if (res.status === 403) {
+          const body = await res.json().catch(() => ({}));
+          const defaultDoc = {
+            uid: user.id,
+            email: (user.email || '').toLowerCase().trim(),
+            name: user.user_metadata?.full_name || user.email?.split('@')[0] || '',
+            approved: false,
+            expiresAt: null,
+            maxRouters: 1,
+            quota: 'free'
+          };
+          setUserData((prev: any) => prev || defaultDoc);
+          setIsApproved(false);
+          setIsApprovalLoading(false);
+        } else if (res.ok) {
+          // Parse the { profiles, userData } response to get real quota/expiry data
+          const body = await res.json().catch(() => ({}));
+          const serverUserData = body.userData;
+          if (serverUserData) {
+            setUserData({
+              uid: user.id,
+              email: serverUserData.email || user.email,
+              name: serverUserData.name || user.user_metadata?.full_name || user.email?.split('@')[0] || '',
+              approved: true,
+              expiresAt: serverUserData.expiresAt || null,
+              maxRouters: serverUserData.maxRouters || 1,
+              quota: serverUserData.quota || 'free',
+              hasPassword: serverUserData.hasPassword || false,
+            });
+          } else {
+            // Fallback if userData missing from response
+            setUserData((prev: any) => prev || {
+              uid: user.id,
+              email: user.email,
+              name: user.user_metadata?.full_name || user.email?.split('@')[0] || '',
+              approved: true,
+              quota: 'free',
+              maxRouters: 1
+            });
+          }
+          setIsApproved(true);
+          setIsApprovalLoading(false);
+        } else {
+          // Any other error (401, 500) — treat as unapproved for safety
+          setIsApproved(false);
+          setIsApprovalLoading(false);
+        }
+      } catch (err) {
+        console.error('Error checking approval status:', err);
+        setIsApproved(false);
+        setIsApprovalLoading(false);
+      }
     };
+
+    checkApproval();
+
+    // Re-check every 2 minutes while the user is logged in
+    const interval = setInterval(checkApproval, 2 * 60 * 1000);
+    return () => clearInterval(interval);
   }, [user]);
 
   // Sync state values to localStorage for subsecond refreshes
@@ -388,7 +417,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         wsAttempts = 0;
         stopPolling();
         try {
-          const token = await auth.currentUser?.getIdToken(true);
+          const { data: { session } } = await supabase.auth.getSession();
+          const token = session?.access_token;
           if (token) {
             ws.send(JSON.stringify({ type: 'auth', token }));
           }
@@ -655,14 +685,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  if (userData && userData.hasPassword !== true) {
-    return (
-      <ModalProvider>
-        <SetPasswordScreen email={user.email} />
-      </ModalProvider>
-    );
-  }
-
   if (isApproved === false) {
     const expiresAt = userData?.expiresAt;
     let isExpired = false;
@@ -916,7 +938,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
               <button
                 onClick={() => {
-                  signOut(auth).then(() => {
+                  supabase.auth.signOut().then(() => {
                     setIsApproved(null);
                   });
                 }}
@@ -1378,7 +1400,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                       setShowLogoutConfirm(false);
                       setIsLoggingOut(true);
                       try {
-                        await signOut(auth);
+                        await supabase.auth.signOut();
                       } catch (e) {
                         console.error(e);
                       } finally {
@@ -1437,6 +1459,86 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               />
               <div style={{ color: 'var(--foreground)', fontWeight: '700', fontSize: '15px', letterSpacing: '0.5px' }}>
                 {t('common.signingOut')}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Unset Password Warning Modal */}
+        {showPasswordWarning && (
+          <div className="modal-overlay" onClick={() => {
+            setShowPasswordWarning(false);
+            sessionStorage.setItem('dismissedPasswordWarning', 'true');
+          }}>
+            <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ padding: '24px', maxWidth: '380px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: '16px' }}>
+                <div style={{
+                  width: '56px',
+                  height: '56px',
+                  borderRadius: '50%',
+                  backgroundColor: 'rgba(245, 158, 11, 0.12)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: '#f59e0b'
+                }}>
+                  <Lock size={28} />
+                </div>
+                <div>
+                  <h2 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--foreground)', margin: '0 0 8px 0' }}>
+                    {t('account.unsetPasswordWarningTitle')}
+                  </h2>
+                  <p style={{ fontSize: '13.5px', color: 'var(--text-muted)', margin: 0, lineHeight: '1.5' }}>
+                    {t('account.unsetPasswordWarningDesc')}
+                  </p>
+                </div>
+                <div style={{ display: 'flex', gap: '10px', width: '100%', marginTop: '8px' }}>
+                  <button
+                    onClick={() => {
+                      setShowPasswordWarning(false);
+                      sessionStorage.setItem('dismissedPasswordWarning', 'true');
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'transparent',
+                      border: '1px solid var(--glass-border)',
+                      color: 'var(--foreground)',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      transition: 'background-color 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
+                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                  >
+                    {t('account.unsetPasswordWarningLaterBtn')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setShowPasswordWarning(false);
+                      sessionStorage.setItem('dismissedPasswordWarning', 'true');
+                      nextRouter.push('/account');
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--primary)',
+                      border: 'none',
+                      color: '#fff',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      fontSize: '13px',
+                      transition: 'opacity 0.2s'
+                    }}
+                    onMouseEnter={(e) => e.currentTarget.style.opacity = '0.9'}
+                    onMouseLeave={(e) => e.currentTarget.style.opacity = '1'}
+                  >
+                    {t('account.unsetPasswordWarningSetBtn')}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
