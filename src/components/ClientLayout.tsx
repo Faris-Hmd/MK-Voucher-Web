@@ -67,6 +67,15 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         if (Array.isArray(parsed) && parsed.length > 0) setCachedRouters(parsed);
       }
     } catch {}
+    // Restore last-known router statuses so the router doesn't flash "offline"
+    // while the WebSocket reconnects after a page refresh.
+    try {
+      const storedStatuses = localStorage.getItem('@cached_ws_statuses');
+      if (storedStatuses) {
+        const parsed = JSON.parse(storedStatuses);
+        if (Array.isArray(parsed) && parsed.length > 0) setWsStatuses(parsed);
+      }
+    } catch {}
     const storedRouterId = localStorage.getItem('selectedRouterId');
     if (storedRouterId) setSelectedRouterId(storedRouterId);
   }, []);
@@ -174,6 +183,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           localStorage.removeItem('@user_approved');
           localStorage.removeItem('@user_data');
           localStorage.removeItem('@cached_routers_list');
+          localStorage.removeItem('@cached_ws_statuses');
           localStorage.removeItem('selectedRouterId');
         }
       }
@@ -321,6 +331,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   //   }
   // }, []);
 
+  // Helper: update wsStatuses and persist to localStorage so next page load
+  // restores last-known status before WebSocket reconnects (prevents offline flash).
+  const updateWsStatuses = (statuses: any[]) => {
+    setWsStatuses(statuses);
+    try { localStorage.setItem('@cached_ws_statuses', JSON.stringify(statuses)); } catch {}
+  };
+
   useEffect(() => {
     if (!user || !isApproved) return;
 
@@ -336,7 +353,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         try {
           const statuses = await fetchAllRoutersStatusAPI();
           if (statuses) {
-            setWsStatuses(statuses);
+            updateWsStatuses(statuses);
           }
         } catch (e) {
           console.error("HTTP status polling error:", e);
@@ -384,7 +401,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         try {
           const payload = JSON.parse(event.data);
           if (payload.type === 'status_update') {
-            setWsStatuses(payload.data);
+            updateWsStatuses(payload.data);
           }
         } catch (e) { }
       };
