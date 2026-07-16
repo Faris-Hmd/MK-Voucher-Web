@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 
@@ -29,47 +29,47 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
   const [wsStatuses, setWsStatuses] = useState<any[]>([]);
 
-  // hasCachedSession: computed once at init. When true, we skip the loading screen
-  // entirely and let Firebase validate the session silently in the background.
-  const [hasCachedSession] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return localStorage.getItem('@user_approved') !== null;
-  });
-
-  // Lazy initializers: read localStorage synchronously on first render.
-  const [isApproved, setIsApproved] = useState<boolean | null>(() => {
-    if (typeof window === 'undefined') return null;
-    const stored = localStorage.getItem('@user_approved');
-    return stored !== null ? stored === 'true' : null;
-  });
-  const [isApprovalLoading, setIsApprovalLoading] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return true;
-    return localStorage.getItem('@user_approved') === null;
-  });
-  const [userData, setUserData] = useState<any>(() => {
-    if (typeof window === 'undefined') return null;
-    try {
-      const stored = localStorage.getItem('@user_data');
-      return stored ? JSON.parse(stored) : null;
-    } catch { return null; }
-  });
-  const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(() => {
-    if (typeof window === 'undefined') return undefined;
-    try {
-      const stored = localStorage.getItem('@cached_routers_list');
-      if (!stored) return undefined;
-      const parsed = JSON.parse(stored);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : undefined;
-    } catch { return undefined; }
-  });
+  // hasCachedSession: set synchronously before first paint via useLayoutEffect.
+  // Prevents the loading screen from ever showing for returning users.
+  const [hasCachedSession, setHasCachedSession] = useState(false);
+  const [isApproved, setIsApproved] = useState<boolean | null>(null);
+  const [isApprovalLoading, setIsApprovalLoading] = useState(true);
+  const [userData, setUserData] = useState<any>(null);
+  const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(undefined);
   const [selectedQuota, setSelectedQuota] = useState<string>('free');
   const [selectedDuration, setSelectedDuration] = useState<string>('1m');
 
+  // useLayoutEffect: runs synchronously on the client BEFORE the browser paints.
+  // SSR and initial hydration both see the safe defaults above (no mismatch).
+  // This single effect reads all cached values and triggers one batched re-render
+  // before paint — so returning users never see the loading screen.
   useEffect(() => {
     if (userData?.quota) {
       setSelectedQuota(userData.quota);
     }
   }, [userData?.quota]);
+
+  useLayoutEffect(() => {
+    const storedApproved = localStorage.getItem('@user_approved');
+    if (storedApproved !== null) {
+      setHasCachedSession(true);
+      setIsApproved(storedApproved === 'true');
+      setIsApprovalLoading(false);
+    }
+    try {
+      const storedUserData = localStorage.getItem('@user_data');
+      if (storedUserData) setUserData(JSON.parse(storedUserData));
+    } catch {}
+    try {
+      const stored = localStorage.getItem('@cached_routers_list');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed) && parsed.length > 0) setCachedRouters(parsed);
+      }
+    } catch {}
+    const storedRouterId = localStorage.getItem('selectedRouterId');
+    if (storedRouterId) setSelectedRouterId(storedRouterId);
+  }, []);
 
   const { data: routersList, error: routersError, mutate: mutateRouters } = useSWR(
     user && isApproved ? 'router-profiles' : null,
@@ -86,10 +86,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const isCurrentlyConnecting = isAutoConnecting || isRoutersLoading;
 
   // Initialize selectedRouterId from localStorage so app renders with correct router immediately
-  const [selectedRouterId, setSelectedRouterId] = useState<string | null>(() => {
-    if (typeof window === 'undefined') return null;
-    return localStorage.getItem('selectedRouterId');
-  });
+  const [selectedRouterId, setSelectedRouterId] = useState<string | null>(null);
 
   const activeRouter = savedRouters.find(r => 
     r.id === selectedRouterId || 
