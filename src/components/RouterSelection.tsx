@@ -499,21 +499,20 @@ export default function RouterSelection({
             </div>
           </div>
 
-          {userData && (
-            (() => {
+          {(() => {
               const totalRouters = savedRouters.length;
-              const maxRouters = userData.maxRouters || (userData.quota === 'quota1' ? 10 : userData.quota === 'quota2' ? 20 : 1);
+              const maxRouters = userData?.maxRouters || (userData?.quota === 'quota1' ? 10 : userData?.quota === 'quota2' ? 20 : 1);
               const onlineRouters = savedRouters.filter(r => wsStatuses.find(s => s.id === r.id)?.status === 'online').length;
               const offlineRouters = totalRouters - onlineRouters;
-              const usagePercent = Math.min(100, Math.round((totalRouters / maxRouters) * 100));
+              const usagePercent = userData ? Math.min(100, Math.round((totalRouters / maxRouters) * 100)) : 0;
 
               const currentUser = auth.currentUser;
 
               const getRemainingDays = (expiresAt: any) => {
                 if (!expiresAt) return null;
                 try {
-                  const expiresAtDate = expiresAt.seconds 
-                    ? new Date(expiresAt.seconds * 1000) 
+                  const expiresAtDate = expiresAt.seconds
+                    ? new Date(expiresAt.seconds * 1000)
                     : new Date(expiresAt);
                   const diffTime = expiresAtDate.getTime() - Date.now();
                   return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
@@ -530,124 +529,156 @@ export default function RouterSelection({
                 return t('dashboard.planFree');
               };
 
-              const days = getRemainingDays(userData?.expiresAt);
-              const planName = getQuotaName(userData?.quota, userData?.maxRouters);
+              const days = userData ? getRemainingDays(userData?.expiresAt) : null;
+              const planName = userData ? getQuotaName(userData?.quota, userData?.maxRouters) : null;
+
+              // Shared skeleton style
+              const skeletonStyle = (w: string): React.CSSProperties => ({
+                display: 'inline-block',
+                width: w,
+                height: '10px',
+                borderRadius: '4px',
+                backgroundColor: 'var(--glass-border)',
+                animation: 'skeleton-pulse 1.4s ease-in-out infinite',
+                verticalAlign: 'middle',
+              });
 
               return (
-                <div className="gateway-info-panel">
-                  {/* Row 1: Account & Plan Info */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <>
+                  <style>{`
+                    @keyframes skeleton-pulse {
+                      0%, 100% { opacity: 1; }
+                      50% { opacity: 0.4; }
+                    }
+                  `}</style>
+                  <div className="gateway-info-panel">
+                    {/* Row 1: Account & Plan Info */}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '50%',
+                          backgroundColor: 'rgba(59, 116, 214, 0.1)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          color: 'var(--primary)',
+                          overflow: 'hidden',
+                          flexShrink: 0,
+                        }}>
+                          {currentUser?.photoURL ? (
+                            <img
+                              src={currentUser.photoURL}
+                              alt="Profile"
+                              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              referrerPolicy="no-referrer"
+                            />
+                          ) : (
+                            <UserIcon size={14} />
+                          )}
+                        </div>
+                        <div style={{ lineHeight: 1.15 }}>
+                          <div style={{ fontSize: '12px', fontWeight: '750', color: 'var(--foreground)', minHeight: '15px' }}>
+                            {currentUser?.email
+                              ? currentUser.email
+                              : <span style={skeletonStyle('120px')} />}
+                          </div>
+                          <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', minHeight: '13px' }}>
+                            {userData ? (
+                              <>
+                                <span>{planName}</span>
+                                <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: 'var(--text-muted)' }} />
+                                <span style={{
+                                  fontWeight: '600',
+                                  color: userData?.expiresAt
+                                    ? (days !== null && days > 3 ? 'var(--primary)' : 'var(--danger)')
+                                    : '#22c55e'
+                                }}>
+                                  {userData?.expiresAt
+                                    ? (days !== null && days > 0 ? t('dashboard.daysLeft').replace('{days}', String(days)) : t('dashboard.expired'))
+                                    : t('dashboard.lifetime')}
+                                </span>
+                              </>
+                            ) : (
+                              <span style={skeletonStyle('80px')} />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <Link
+                        href="/account"
+                        className="info-action-link"
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: '700',
+                          color: 'var(--primary)',
+                          textDecoration: 'none',
+                          padding: '4px 8px',
+                          borderRadius: '5px',
+                          backgroundColor: 'rgba(59, 116, 214, 0.08)',
+                          transition: 'background-color 0.2s',
+                          lineHeight: 1.2,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {t('dashboard.manage')}
+                      </Link>
+                    </div>
+
+                    {/* Divider */}
+                    <div style={{ borderTop: '1px solid rgba(59, 130, 246, 0.15)', margin: '4px 0' }} />
+
+                    {/* Row 2: Routers Info */}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: 'var(--foreground)' }}>
+                          <Server size={13} style={{ color: 'var(--text-muted)' }} />
+                          <span style={{ fontWeight: '750' }}>{t('dashboard.routers')}:</span>
+                          {userData ? (
+                            <span style={{ fontWeight: '500', color: 'var(--text-muted)' }}>
+                              {t('dashboard.routersActive').replace('{total}', String(totalRouters)).replace('{max}', String(maxRouters))}
+                            </span>
+                          ) : (
+                            <span style={skeletonStyle('60px')} />
+                          )}
+                        </div>
+
+                        <div style={{ display: 'flex', gap: '6px', fontSize: '10.5px', fontWeight: '600' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#22c55e' }} title="Online Routers">
+                            <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
+                            {t('dashboard.routersOnlineCount').replace('{count}', String(onlineRouters))}
+                          </span>
+                          {offlineRouters > 0 && (
+                            <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: 'var(--text-muted)' }} title="Offline Routers">
+                              <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', display: 'inline-block' }} />
+                              {t('dashboard.routersOfflineCount').replace('{count}', String(offlineRouters))}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
                       <div style={{
-                        width: '28px',
-                        height: '28px',
-                        borderRadius: '50%',
-                        backgroundColor: 'rgba(59, 116, 214, 0.1)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: 'var(--primary)',
+                        width: '100%',
+                        height: '4px',
+                        borderRadius: '2px',
+                        backgroundColor: 'var(--secondary)',
                         overflow: 'hidden'
                       }}>
-                        {currentUser?.photoURL ? (
-                          <img 
-                            src={currentUser.photoURL} 
-                            alt="Profile" 
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                            referrerPolicy="no-referrer"
-                          />
-                        ) : (
-                          <UserIcon size={14} />
-                        )}
+                        <div style={{
+                          width: `${usagePercent}%`,
+                          height: '100%',
+                          backgroundColor: 'var(--primary)',
+                          borderRadius: '2px',
+                          transition: 'width 0.3s ease'
+                        }} />
                       </div>
-                      <div style={{ lineHeight: 1.15 }}>
-                        <div style={{ fontSize: '12px', fontWeight: '750', color: 'var(--foreground)' }}>
-                          {currentUser?.email || t('dashboard.myAccount')}
-                        </div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span>{planName}</span>
-                          <span style={{ width: '3px', height: '3px', borderRadius: '50%', backgroundColor: 'var(--text-muted)' }} />
-                          <span style={{ 
-                            fontWeight: '600', 
-                            color: userData?.expiresAt 
-                              ? (days !== null && days > 3 ? 'var(--primary)' : 'var(--danger)')
-                              : '#22c55e'
-                          }}>
-                            {userData?.expiresAt 
-                              ? (days !== null && days > 0 ? t('dashboard.daysLeft').replace('{days}', String(days)) : t('dashboard.expired'))
-                              : t('dashboard.lifetime')}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <Link 
-                      href="/account" 
-                      className="info-action-link"
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: '700',
-                        color: 'var(--primary)',
-                        textDecoration: 'none',
-                        padding: '4px 8px',
-                        borderRadius: '5px',
-                        backgroundColor: 'rgba(59, 116, 214, 0.08)',
-                        transition: 'background-color 0.2s',
-                        lineHeight: 1.2
-                      }}
-                    >
-                      {t('dashboard.manage')}
-                    </Link>
-                  </div>
-
-                  {/* Divider */}
-                  <div style={{ borderTop: '1px solid rgba(59, 130, 246, 0.15)', margin: '4px 0' }} />
-
-                  {/* Row 2: Routers Info */}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11.5px', color: 'var(--foreground)' }}>
-                        <Server size={13} style={{ color: 'var(--text-muted)' }} />
-                        <span style={{ fontWeight: '750' }}>{t('dashboard.routers')}:</span>
-                        <span style={{ fontWeight: '500', color: 'var(--text-muted)' }}>
-                          {t('dashboard.routersActive').replace('{total}', String(totalRouters)).replace('{max}', String(maxRouters))}
-                        </span>
-                      </div>
-                      
-                      <div style={{ display: 'flex', gap: '6px', fontSize: '10.5px', fontWeight: '600' }}>
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: '#22c55e' }} title="Online Routers">
-                          <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#22c55e', display: 'inline-block' }} />
-                          {t('dashboard.routersOnlineCount').replace('{count}', String(onlineRouters))}
-                        </span>
-                        {offlineRouters > 0 && (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '3px', color: 'var(--text-muted)' }} title="Offline Routers">
-                            <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: 'var(--text-muted)', display: 'inline-block' }} />
-                            {t('dashboard.routersOfflineCount').replace('{count}', String(offlineRouters))}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    <div style={{
-                      width: '100%',
-                      height: '4px',
-                      borderRadius: '2px',
-                      backgroundColor: 'var(--secondary)',
-                      overflow: 'hidden'
-                    }}>
-                      <div style={{
-                        width: `${usagePercent}%`,
-                        height: '100%',
-                        backgroundColor: 'var(--primary)',
-                        borderRadius: '2px',
-                        transition: 'width 0.3s ease'
-                      }} />
                     </div>
                   </div>
-                </div>
+                </>
               );
-            })()
-          )}
+            })()}
 
           {isLoading ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', gap: '15px' }}>
