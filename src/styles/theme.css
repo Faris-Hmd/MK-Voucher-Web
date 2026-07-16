@@ -96,6 +96,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Global font-size scale reduction on mobile */
+@media (max-width: 768px) {
+  html {
+    font-size: 93%;
+  }
+}
+@media (max-width: 480px) {
+  html {
+    font-size: 87%;
+  }
+}
+
 /* Arabic: No explicit override needed.
    Nunito has no Arabic glyphs → browser auto-falls-through to Cairo.
    English glyphs use Nunito (first in stack). Both scripts render correctly. */
@@ -266,34 +278,34 @@ input, textarea {
   }
   
   .app-container {
-    padding: 12px 16px;
+    padding: 8px 12px;
   }
   
   .page-title {
-    font-size: 18px;
+    font-size: 15px;
   }
   
   .page-subtitle {
-    font-size: 11.5px;
+    font-size: 10px;
   }
   
   .btn-primary {
-    padding: 10px 14px;
-    font-size: 14px;
-    border-radius: 10px;
-    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-radius: 8px;
+    min-height: 38px;
   }
   
   .btn-secondary {
-    padding: 10px 14px;
-    font-size: 14px;
-    border-radius: 10px;
-    min-height: 42px;
+    padding: 8px 12px;
+    font-size: 13px;
+    border-radius: 8px;
+    min-height: 38px;
   }
 
   .grid-2col {
     grid-template-columns: 1fr;
-    gap: 12px;
+    gap: 10px;
   }
 
   .grid-3col {
@@ -303,14 +315,15 @@ input, textarea {
 
   /* Compact form controls on phones */
   .input-field {
-    height: 42px;
-    font-size: 13.5px;
-    border-radius: 10px;
+    height: 38px;
+    font-size: 12.5px;
+    border-radius: 8px;
   }
 
   .custom-select-trigger {
-    height: 42px;
-    border-radius: 10px;
+    height: 38px;
+    border-radius: 8px;
+    font-size: 12.5px;
   }
 }
 
@@ -879,10 +892,10 @@ input, textarea {
 }
 
 .modal-body {
-  padding: 16px 18px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .detail-row {
@@ -1249,51 +1262,52 @@ input, textarea {
     display: none !important;
   }
   .page-title {
-    font-size: 16px !important;
+    font-size: 13px !important;
   }
   .page-subtitle {
-    font-size: 10.5px !important;
+    font-size: 9.5px !important;
   }
   .btn-primary, .btn-secondary {
-    font-size: 13px !important;
-    min-height: 38px !important;
-    padding: 8px 12px !important;
-    border-radius: 8px !important;
+    font-size: 12px !important;
+    min-height: 34px !important;
+    padding: 6px 10px !important;
+    border-radius: 7px !important;
   }
   .input-field {
-    height: 38px !important;
-    font-size: 12.5px !important;
-    border-radius: 8px !important;
+    height: 34px !important;
+    font-size: 12px !important;
+    border-radius: 7px !important;
   }
   .custom-select-trigger {
-    height: 38px !important;
-    font-size: 12.5px !important;
-    border-radius: 8px !important;
+    height: 34px !important;
+    font-size: 12px !important;
+    border-radius: 7px !important;
+    padding: 0 10px !important;
   }
   .custom-select-option {
-    padding: 8px 10px !important;
+    padding: 6px 8px !important;
   }
   .custom-select-option span {
-    font-size: 12px !important;
+    font-size: 11.5px !important;
   }
   .badge-data-limit, .badge-time-limit {
-    font-size: 9px !important;
-    padding: 1px 6px !important;
+    font-size: 8.5px !important;
+    padding: 1px 5px !important;
     border-radius: 4px !important;
   }
   .modal-title {
-    font-size: 12.5px !important;
+    font-size: 11.5px !important;
   }
   .detail-row {
-    font-size: 11.5px !important;
-    padding-bottom: 8px !important;
+    font-size: 11px !important;
+    padding-bottom: 6px !important;
   }
   .modal-action-btn.kick, .modal-action-btn.primary {
-    font-size: 12.5px !important;
-    height: 38px !important;
-    line-height: 38px !important;
-    border-radius: 8px !important;
-    padding: 8px 12px !important;
+    font-size: 12px !important;
+    height: 34px !important;
+    line-height: 34px !important;
+    border-radius: 7px !important;
+    padding: 6px 10px !important;
   }
 }
 
@@ -1589,10 +1603,10 @@ input, textarea {
 
 @media (max-width: 768px) {
   .app-header {
-    height: 56px;
+    height: 48px;
   }
   .header-container {
-    padding: 0 16px;
+    padding: 0 12px;
   }
 }
 
@@ -1837,13 +1851,19 @@ input, textarea {
 @media (max-width: 768px) {
   .batch-stats-grid {
     grid-template-columns: repeat(2, 1fr);
-    gap: 8px;
+    gap: 6px;
   }
   .stat-counter-card {
-    padding: 10px 12px;
+    padding: 8px 10px;
   }
   .stat-counter-value {
-    font-size: 16px;
+    font-size: 14px;
+  }
+  .stat-counter-label {
+    font-size: 9px;
+  }
+  .glass-card {
+    padding: 12px !important;
   }
 }
 
@@ -1891,52 +1911,55 @@ input, textarea {
 
 /* Mobile tap-target & polish refinements */
 @media (max-width: 768px) {
-  /* Comfortable header buttons */
+  /* Compact header buttons */
   .header-action-btn {
-    width: 40px;
-    height: 40px;
-    border-radius: 10px;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
   }
 
-  /* Roomier telemetry sub-bar */
+  /* Slim telemetry sub-bar */
   .mobile-telemetry-bar {
-    padding: 9px 16px;
-    gap: 7px;
+    padding: 5px 12px;
+    gap: 5px;
+    top: 48px;
   }
 
-  /* Larger icon-only action buttons in list rows */
+  /* Compact icon-only action buttons in list rows */
   .user-card-kick-btn,
   .user-col-action .info-btn {
-    min-width: 40px;
-    min-height: 40px;
-    border-radius: 10px;
+    min-width: 32px;
+    min-height: 32px;
+    border-radius: 7px;
   }
 
-  /* Bigger modal action buttons for touch */
+  /* Compact modal action buttons */
   .modal-action-btn.kick,
   .modal-action-btn.primary {
-    padding: 11px 16px;
-    font-size: 13px;
-    min-height: 44px;
-  }
-
-  /* Icon-only sort trigger keeps a full tap target */
-  .sort-trigger-btn {
+    padding: 8px 12px;
+    font-size: 12px;
     min-height: 36px;
   }
 
-  /* Device tab switcher easier to tap */
+  /* Sort trigger */
+  .sort-trigger-btn {
+    min-height: 30px;
+  }
+
+  /* Device tab switcher */
   .device-tab-btn {
-    min-height: 42px;
+    min-height: 34px;
+    padding: 6px 8px;
+    font-size: 11px;
   }
   
-  /* Gateway header stacking on tablet/mobile screens */
+  /* Gateway header */
   .gateway-header-container {
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    margin-bottom: 16px;
+    gap: 6px;
+    margin-bottom: 12px;
   }
   
   .gateway-actions-container {
