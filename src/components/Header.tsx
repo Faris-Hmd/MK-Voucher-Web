@@ -282,22 +282,22 @@ export default function Header({
 
           {/* Telemetry metrics */}
           {isConnected && resources && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'wrap' }}>
               {resources['cpu-load'] !== undefined && (
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '3px 9px',
-                  borderRadius: '8px',
+                  gap: '3px',
+                  padding: '2px 7px',
+                  borderRadius: '6px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '26px',
+                  height: '22px',
                   boxSizing: 'border-box',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Cpu size={12} color="var(--primary)" />
+                  <Cpu size={10} color="var(--primary)" />
                   <span>
                     <span className="header-stat-label">{t('header.cpu')}: </span>
                     <strong style={{ color: 'var(--foreground)' }}>{resources['cpu-load']}%</strong>
@@ -313,17 +313,17 @@ export default function Header({
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '3px 9px',
-                    borderRadius: '8px',
+                    gap: '3px',
+                    padding: '2px 7px',
+                    borderRadius: '6px',
                     backgroundColor: 'var(--secondary)',
                     border: '1px solid var(--glass-border)',
-                    height: '26px',
+                    height: '22px',
                     boxSizing: 'border-box',
-                    fontSize: '11px',
+                    fontSize: '10px',
                     color: 'var(--text-muted)'
                   }}>
-                    <Activity size={12} color="var(--primary)" />
+                    <Activity size={10} color="var(--primary)" />
                     <span>
                       <span className="header-stat-label">{t('header.ram')}: </span>
                       <strong style={{ color: 'var(--foreground)' }}>{Math.round(used / (1024*1024))}/{Math.round(total / (1024*1024))}MB</strong>
@@ -336,17 +336,17 @@ export default function Header({
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '3px 9px',
-                  borderRadius: '8px',
+                  gap: '3px',
+                  padding: '2px 7px',
+                  borderRadius: '6px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '26px',
+                  height: '22px',
                   boxSizing: 'border-box',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Clock size={12} color="var(--primary)" />
+                  <Clock size={10} color="var(--primary)" />
                   <span>{formatUptimeAPI(resources['uptime'])}</span>
                 </div>
               )}
@@ -355,17 +355,17 @@ export default function Header({
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: '4px',
-                  padding: '3px 9px',
-                  borderRadius: '8px',
+                  gap: '3px',
+                  padding: '2px 7px',
+                  borderRadius: '6px',
                   backgroundColor: 'var(--secondary)',
                   border: '1px solid var(--glass-border)',
-                  height: '26px',
+                  height: '22px',
                   boxSizing: 'border-box',
-                  fontSize: '11px',
+                  fontSize: '10px',
                   color: 'var(--text-muted)'
                 }}>
-                  <Clock size={12} color="#3b82f6" />
+                  <Clock size={10} color="#3b82f6" />
                   <span style={{ fontWeight: '700', color: 'var(--foreground)' }}>{resources['router-time']}</span>
                 </div>
               )}
@@ -377,17 +377,17 @@ export default function Header({
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '4px',
-                    padding: '2px 6px',
+                    gap: '3px',
+                    padding: '2px 7px',
                     borderRadius: '6px',
                     backgroundColor: 'var(--secondary)',
                     border: '1px solid var(--glass-border)',
                     height: '22px',
                     boxSizing: 'border-box',
-                    fontSize: '9.5px',
+                    fontSize: '10px',
                     color: 'var(--text-muted)'
                   }}>
-                    <Thermometer size={12} color="var(--primary)" />
+                    <Thermometer size={10} color="var(--primary)" />
                     <span><strong style={{ color: 'var(--foreground)' }}>{temp}°C</strong></span>
                   </div>
                 );
