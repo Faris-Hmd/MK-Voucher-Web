@@ -29,7 +29,7 @@ export default function RevenuePage() {
   const [selectedDayIndex, setSelectedDayIndex] = useState<number | null>(null);
   
   // Date filter states
-  const [datePreset, setDatePreset] = useState<'all' | '7d' | '30d' | 'thisMonth' | 'custom'>('all');
+  const [datePreset, setDatePreset] = useState<'all' | '7d' | '30d' | 'thisMonth' | 'custom'>('thisMonth');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
 

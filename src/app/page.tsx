@@ -47,7 +47,14 @@ export default function Home() {
   // 3. Fetch revenue stats
   const { data: revenue, error: revenueError, mutate: mutateRevenue } = useSWR(
     routerId ? `router-revenue-${routerId}` : null,
-    () => fetchRevenueStatsAPI(),
+    () => {
+      const end = new Date();
+      const start = new Date();
+      start.setDate(start.getDate() - 30);
+      const startDateStr = start.toISOString().split('T')[0];
+      const endDateStr = end.toISOString().split('T')[0];
+      return fetchRevenueStatsAPI(startDateStr, endDateStr);
+    },
     { revalidateOnFocus: true }
   );
 
@@ -520,7 +527,9 @@ export default function Home() {
 
           <div style={{ display: 'flex', gap: '20px', flexWrap: 'wrap', marginTop: '4px' }}>
             <div style={{ flex: 1, minWidth: '140px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block' }}>{t('revenue.statsTotal')}</span>
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'block' }}>
+                {t('revenue.statsTotal')} ({t('last30Days')})
+              </span>
               <strong style={{ fontSize: '20px', fontWeight: '800', color: 'var(--accent)' }}>
                 {revenue.totalRevenue ? `${revenue.totalRevenue.toLocaleString()} SDG` : '0 SDG'}
               </strong>
