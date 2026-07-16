@@ -31,6 +31,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [isApproved, setIsApproved] = useState<boolean | null>(null);
   const [isApprovalLoading, setIsApprovalLoading] = useState(true);
   const [userData, setUserData] = useState<any>(null);
+  const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(undefined);
   const [selectedQuota, setSelectedQuota] = useState<string>('free');
   const [selectedDuration, setSelectedDuration] = useState<string>('1m');
 
@@ -46,6 +47,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     {
       revalidateOnFocus: false,
       revalidateOnReconnect: true,
+      fallbackData: cachedRouters,
     }
   );
 
@@ -88,6 +90,28 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       if (storedMobileTelemetry !== null) {
         setMobileTelemetryExpanded(storedMobileTelemetry === 'true');
       }
+
+      // Pre-load cached states from localStorage to prevent loading flash on page refreshes
+      const storedApproved = localStorage.getItem('@user_approved');
+      if (storedApproved) {
+        setIsApproved(storedApproved === 'true');
+        setIsApprovalLoading(false);
+      }
+      const storedUserData = localStorage.getItem('@user_data');
+      if (storedUserData) {
+        try {
+          setUserData(JSON.parse(storedUserData));
+        } catch (e) {}
+      }
+      const storedRouters = localStorage.getItem('@cached_routers_list');
+      if (storedRouters) {
+        try {
+          const parsed = JSON.parse(storedRouters);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setCachedRouters(parsed);
+          }
+        } catch (e) {}
+      }
     }
   }, []);
 
@@ -129,6 +153,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         setUser(null);
         setIsAutoConnecting(true);
         setSelectedRouterId(null);
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('@user_approved');
+          localStorage.removeItem('@user_data');
+          localStorage.removeItem('@cached_routers_list');
+        }
       }
       setIsAuthLoading(false);
     });
@@ -143,7 +172,10 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       return;
     }
 
-    setIsApprovalLoading(true);
+    // Only set to true if we don't have a cached approval status yet, avoiding UI flash
+    if (isApproved === null) {
+      setIsApprovalLoading(true);
+    }
     
     // Set up snapshot listener on user.email first
     const emailRef = doc(db, 'users', user.email);
@@ -208,6 +240,33 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       unsubEmail();
     };
   }, [user]);
+
+  // Sync state values to localStorage for subsecond refreshes
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (isApproved !== null) {
+        localStorage.setItem('@user_approved', String(isApproved));
+      } else {
+        localStorage.removeItem('@user_approved');
+      }
+    }
+  }, [isApproved]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      if (userData) {
+        localStorage.setItem('@user_data', JSON.stringify(userData));
+      } else {
+        localStorage.removeItem('@user_data');
+      }
+    }
+  }, [userData]);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && routersList && routersList.length > 0) {
+      localStorage.setItem('@cached_routers_list', JSON.stringify(routersList));
+    }
+  }, [routersList]);
 
   useEffect(() => {
     if (!user || !isApproved) return;
@@ -411,7 +470,23 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     nextRouter.push('/');
   };
 
+  const showLoadingScreen = isAuthLoading || (!!user && isApprovalLoading) || (!!user && isApproved === true && isCurrentlyConnecting);
+
+  let loadingTitle = t('common.verifyingSession');
+  let loadingSubtitle = t('common.checkingAuthState');
+
   if (isAuthLoading) {
+    loadingTitle = t('common.verifyingSession');
+    loadingSubtitle = t('common.checkingAuthState');
+  } else if (user && isApprovalLoading) {
+    loadingTitle = t('common.verifyingPermissions');
+    loadingSubtitle = t('common.checkingApproval');
+  } else if (user && isApproved && isCurrentlyConnecting) {
+    loadingTitle = t('common.loadingConfigs');
+    loadingSubtitle = t('common.establishingVps');
+  }
+
+  if (showLoadingScreen) {
     return (
       <ModalProvider>
         <div style={{ 
@@ -504,7 +579,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                {t('common.verifyingSession')}
+                {loadingTitle}
               </p>
               <p style={{ 
                 color: 'var(--text-muted)', 
@@ -513,7 +588,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 margin: 0,
                 letterSpacing: '0.1px'
               }}>
-                {t('common.checkingAuthState')}
+                {loadingSubtitle}
               </p>
             </div>
           </div>
@@ -526,117 +601,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return (
       <ModalProvider>
         <SignIn />
-      </ModalProvider>
-    );
-  }
-
-  if (isApprovalLoading) {
-    return (
-      <ModalProvider>
-        <div style={{ 
-          flex: 1, 
-          display: 'flex', 
-          flexDirection: 'column', 
-          backgroundColor: 'var(--background)', 
-          justifyContent: 'center', 
-          alignItems: 'center', 
-          height: '100dvh',
-          padding: '20px',
-          boxSizing: 'border-box'
-        }}>
-          <div 
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '24px',
-              padding: '40px',
-              borderRadius: '24px',
-              border: '1px solid var(--glass-border)',
-              background: 'var(--glass-bg)',
-              backdropFilter: 'blur(16px)',
-              boxShadow: 'var(--shadow-lg)',
-              maxWidth: '360px',
-              width: '100%',
-              textAlign: 'center',
-              boxSizing: 'border-box'
-            }}
-          >
-            {/* App Logo & Branding */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 0 20px rgba(var(--primary-rgb), 0.4)'
-              }}>
-                <Ticket size={28} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <h1 style={{ fontSize: '20px', fontWeight: '850', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.6px' }}>
-                  MIKMAN
-                </h1>
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', margin: 0 }}>
-                  Cloud Hotspot Manager
-                </p>
-              </div>
-            </div>
-
-            {/* Premium Progress / Loading Bar */}
-            <div style={{ 
-              width: '100%', 
-              height: '4px', 
-              backgroundColor: 'var(--secondary)', 
-              borderRadius: '2px', 
-              overflow: 'hidden',
-              position: 'relative'
-            }}>
-              <style>{`
-                @keyframes loading-bar-animation {
-                  0% { left: -50%; }
-                  50% { left: 100%; }
-                  100% { left: -50%; }
-                }
-              `}</style>
-              <div 
-                style={{
-                  position: 'absolute',
-                  height: '100%',
-                  width: '50%',
-                  backgroundColor: 'var(--primary)',
-                  borderRadius: '2px',
-                  animation: 'loading-bar-animation 1.5s infinite ease-in-out'
-                }}
-              />
-            </div>
-
-            {/* Glowing Dot & Text */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <p style={{ 
-                color: 'var(--foreground)', 
-                fontSize: '13.5px', 
-                fontWeight: '700', 
-                margin: 0,
-                letterSpacing: '0.1px'
-              }}>
-                {t('common.verifyingPermissions')}
-              </p>
-              <p style={{ 
-                color: 'var(--text-muted)', 
-                fontSize: '11px', 
-                fontWeight: '500', 
-                margin: 0,
-                letterSpacing: '0.1px'
-              }}>
-                {t('common.checkingApproval')}
-              </p>
-            </div>
-          </div>
-        </div>
       </ModalProvider>
     );
   }
@@ -934,116 +898,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     );
   }
 
-  if (isCurrentlyConnecting) {
-    return (
-      <ModalProvider>
-        <div style={{ 
-          flex: 1, 
-          display: 'flex', 
-          flexDirection: 'column', 
-          backgroundColor: 'var(--background)', 
-          justifyContent: 'center', 
-          alignItems: 'center', 
-          height: '100dvh',
-          padding: '20px',
-          boxSizing: 'border-box'
-        }}>
-          <div 
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '24px',
-              padding: '40px',
-              borderRadius: '24px',
-              border: '1px solid var(--glass-border)',
-              background: 'var(--glass-bg)',
-              backdropFilter: 'blur(16px)',
-              boxShadow: 'var(--shadow-lg)',
-              maxWidth: '360px',
-              width: '100%',
-              textAlign: 'center',
-              boxSizing: 'border-box'
-            }}
-          >
-            {/* App Logo & Branding */}
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-              <div style={{
-                width: '48px',
-                height: '48px',
-                borderRadius: '12px',
-                backgroundColor: 'var(--primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 0 20px rgba(var(--primary-rgb), 0.4)'
-              }}>
-                <Ticket size={28} color="#fff" style={{ transform: 'rotate(-45deg)' }} />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <h1 style={{ fontSize: '20px', fontWeight: '850', color: 'var(--foreground)', margin: 0, letterSpacing: '-0.6px' }}>
-                  MIKMAN
-                </h1>
-                <p style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '1px', margin: 0 }}>
-                  Cloud Hotspot Manager
-                </p>
-              </div>
-            </div>
-
-            {/* Premium Progress / Loading Bar */}
-            <div style={{ 
-              width: '100%', 
-              height: '4px', 
-              backgroundColor: 'var(--secondary)', 
-              borderRadius: '2px', 
-              overflow: 'hidden',
-              position: 'relative'
-            }}>
-              <style>{`
-                @keyframes loading-bar-animation {
-                  0% { left: -50%; }
-                  50% { left: 100%; }
-                  100% { left: -50%; }
-                }
-              `}</style>
-              <div 
-                style={{
-                  position: 'absolute',
-                  height: '100%',
-                  width: '50%',
-                  backgroundColor: 'var(--primary)',
-                  borderRadius: '2px',
-                  animation: 'loading-bar-animation 1.5s infinite ease-in-out'
-                }}
-              />
-            </div>
-
-            {/* Glowing Dot & Text */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <p style={{ 
-                color: 'var(--foreground)', 
-                fontSize: '13.5px', 
-                fontWeight: '700', 
-                margin: 0,
-                letterSpacing: '0.1px'
-              }}>
-                {t('common.loadingConfigs')}
-              </p>
-              <p style={{ 
-                color: 'var(--text-muted)', 
-                fontSize: '11px', 
-                fontWeight: '500', 
-                margin: 0,
-                letterSpacing: '0.1px'
-              }}>
-                {t('common.establishingVps')}
-              </p>
-            </div>
-          </div>
-        </div>
-      </ModalProvider>
-    );
-  }
 
   return (
     <ModalProvider>

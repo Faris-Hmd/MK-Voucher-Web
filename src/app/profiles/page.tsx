@@ -158,7 +158,7 @@ export default function ProfilesPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message={t('profiles.loadingProfiles')} />}
+      {isLoading && <LoadingSpinner overlay message={t('profiles.loadingProfiles')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0 }}>
           {t('sidebar.profiles').toUpperCase()} ({profiles.length})

@@ -381,7 +381,7 @@ export default function UsersPage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message={t('users.loadingNetworkUsers')} />}
+      {isLoading && <LoadingSpinner overlay message={t('users.loadingNetworkUsers')} />}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
         <h2 style={{ fontSize: '11px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
           {t('users.headerTitle')}

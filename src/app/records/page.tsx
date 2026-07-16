@@ -123,7 +123,7 @@ function RecordsView({ presenter }: RecordsViewProps) {
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
       
       {/* Non-blocking top loading spinner to align with other screens */}
-      {isValidating && <LoadingSpinner overlay message="Syncing audit logs..." />}
+
 
       {/* Header section - Unified with other views */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>

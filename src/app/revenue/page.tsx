@@ -474,7 +474,7 @@ export default function RevenuePage() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '32px' }}>
-      {(isLoading || isValidating) && <LoadingSpinner overlay message={isRtl ? 'جاري حساب إحصائيات الإيرادات...' : 'Calculating revenue analytics...'} />}
+      {isLoading && <LoadingSpinner overlay message={isRtl ? 'جاري حساب إحصائيات الإيرادات...' : 'Calculating revenue analytics...'} />}
 
       {/* Screen Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>

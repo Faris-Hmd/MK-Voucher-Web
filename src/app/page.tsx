@@ -93,7 +93,7 @@ export default function Home() {
 
   return (
     <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {(isLoading || isStatusValidating) && <LoadingSpinner overlay message={t('header.checkingState')} />}
+      {isLoading && <LoadingSpinner overlay message={t('header.checkingState')} />}
 
       {/* Header section */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

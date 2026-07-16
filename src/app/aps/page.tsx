@@ -326,7 +326,7 @@ export default function AccessPointsPage() {
 
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} style={{ position: 'relative', padding: '16px', paddingBottom: '24px' }}>
-      {(isLoading || isValidating || actionLoading) && <LoadingSpinner overlay message={t('aps.loadingDevices')} />}
+      {(isLoading || actionLoading) && <LoadingSpinner overlay message={t('aps.loadingDevices')} />}
       
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
