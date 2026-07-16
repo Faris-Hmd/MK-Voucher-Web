@@ -44,13 +44,10 @@ body {
 }
 
 /* Arabic: switch to Cairo as primary font on mobile and desktop */
-[dir="rtl"] body,
-[dir="rtl"] *,
-[dir="rtl"] input,
-[dir="rtl"] textarea,
-[dir="rtl"] button {
-  font-family: var(--font-family-arabic) !important;
-}
+/* NOTE: No override needed — the font stack var(--font-nunito), var(--font-cairo)
+   handles both scripts naturally. Nunito covers Latin/English; Cairo covers Arabic
+   (Nunito has no Arabic glyphs, so the browser falls through to Cairo automatically).
+   Forcing Cairo on [dir=rtl] * would break English text appearance. */
 
 * {
   box-sizing: border-box;
