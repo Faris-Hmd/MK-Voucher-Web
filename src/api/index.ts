@@ -510,4 +510,9 @@ export const registerUserAPI = async (): Promise<{ success: boolean; message: st
   return apiCall('/users/register', { method: 'POST' });
 };
 
+/** Fetch telemetry history for the active router. */
+export const fetchRouterHistoryAPI = async (hours = 24, limit = 500): Promise<any[]> => {
+  return apiCall(`/history?hours=${hours}&limit=${limit}`, { requireRouterId: true, cache: 'no-store' });
+};
+
 

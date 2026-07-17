@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import Link from 'next/link';
 
 import { setServerUrl, fetchRouterProfilesAPI, setSupabaseIdToken, fetchAllRoutersStatusAPI, registerUserAPI } from '@/api';
-import { loadServerUrl, RouterConfig, saveConfig } from '@/store';
+import { RouterConfig } from '@/store';
 import RouterSelection from './RouterSelection';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import { ModalProvider } from '@/context/ModalContext';
 import { supabase } from '@/lib/supabase';
-import { CheckCircle2, LogOut, Ticket, Server, Layers, Users, Laptop, Settings, Home, Router, Sun, Moon, Plus, ChevronDown, ChevronUp, Lock, AlertCircle } from 'lucide-react';
 import LoadingScreen from './LoadingScreen';
 import LogoutConfirmModal from './LogoutConfirmModal';
 import { useLanguage } from '@/context/LanguageContext';
@@ -25,7 +23,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   const [user, setUser] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
   const [isAutoConnecting, setIsAutoConnecting] = useState(true);
-  const [wsStatuses, setWsStatuses] = useState<any[]>([]);
+  const [routerStatuses, setRouterStatuses] = useState<any[]>([]);
 
   // hasCachedSession: set synchronously before first paint via useLayoutEffect.
   // Prevents the loading screen from ever showing for returning users.
@@ -55,12 +53,12 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       }
     } catch {}
     // Restore last-known router statuses so the router doesn't flash "offline"
-    // while the WebSocket reconnects after a page refresh.
+    // while the status poller starts up after a page refresh.
     try {
-      const storedStatuses = localStorage.getItem('@cached_ws_statuses');
+      const storedStatuses = localStorage.getItem('@cached_router_statuses');
       if (storedStatuses) {
         const parsed = JSON.parse(storedStatuses);
-        if (Array.isArray(parsed) && parsed.length > 0) setWsStatuses(parsed);
+        if (Array.isArray(parsed) && parsed.length > 0) setRouterStatuses(parsed);
       }
     } catch {}
     const storedRouterId = localStorage.getItem('selectedRouterId');
@@ -91,7 +89,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
   const isRouterConnected = !!activeRouter;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [mobileTelemetryExpanded, setMobileTelemetryExpanded] = useState(true);
 
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -113,10 +110,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           document.documentElement.removeAttribute('data-theme');
         }
       }
-      const storedMobileTelemetry = localStorage.getItem('@mobile_telemetry_expanded');
-      if (storedMobileTelemetry !== null) {
-        setMobileTelemetryExpanded(storedMobileTelemetry === 'true');
-      }
 
       // NOTE: isApproved, isApprovalLoading, userData, and cachedRouters are now
       // initialized via lazy useState so localStorage is read synchronously on first
@@ -134,14 +127,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       } else {
         document.documentElement.removeAttribute('data-theme');
       }
-    }
-  };
-
-  const toggleMobileTelemetry = () => {
-    const nextState = !mobileTelemetryExpanded;
-    setMobileTelemetryExpanded(nextState);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem('@mobile_telemetry_expanded', String(nextState));
     }
   };
 
@@ -175,7 +160,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           localStorage.removeItem('@user_approved');
           localStorage.removeItem('@user_data');
           localStorage.removeItem('@cached_routers_list');
-          localStorage.removeItem('@cached_ws_statuses');
+          localStorage.removeItem('@cached_router_statuses');
           localStorage.removeItem('selectedRouterId');
         }
       }
@@ -215,7 +200,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         });
 
         if (res.status === 403) {
-          const body = await res.json().catch(() => ({}));
           const defaultDoc = {
             uid: user.id,
             email: (user.email || '').toLowerCase().trim(),
@@ -354,21 +338,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   //   }
   // }, []);
 
-  // Helper: update wsStatuses and persist to localStorage so next page load
-  // restores last-known status before WebSocket reconnects (prevents offline flash).
-  const updateWsStatuses = (statuses: any[]) => {
-    setWsStatuses(statuses);
-    try { localStorage.setItem('@cached_ws_statuses', JSON.stringify(statuses)); } catch {}
+  // Helper: update routerStatuses and persist to localStorage so next page load
+  // restores last-known status (prevents offline flash).
+  const updateRouterStatuses = (statuses: any[]) => {
+    setRouterStatuses(statuses);
+    try { localStorage.setItem('@cached_router_statuses', JSON.stringify(statuses)); } catch {}
   };
 
   useEffect(() => {
     if (!user || !isApproved) return;
 
-    let ws: WebSocket;
-    let reconnectTimeout: any;
     let pollingInterval: any = null;
-    let isWsConnected = false;
-    let wsAttempts = 0;
 
     const startPolling = () => {
       if (pollingInterval) return;
@@ -376,102 +356,43 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         try {
           const statuses = await fetchAllRoutersStatusAPI();
           if (statuses) {
-            updateWsStatuses(statuses);
+            updateRouterStatuses(statuses);
           }
         } catch (e) {
           console.error("HTTP status polling error:", e);
         }
       };
       poll();
-      pollingInterval = setInterval(poll, 15000);
-    };
-
-    const stopPolling = () => {
-      if (pollingInterval) {
-        clearInterval(pollingInterval);
-        pollingInterval = null;
-      }
-    };
-
-    const connectWs = () => {
-      const storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '') : '';
-      let wsUrl = 'wss://2a02-4780-7-43e7--1.sslip.io/ws';
-      if (storedUrl && !storedUrl.startsWith('/') && storedUrl !== 'https://2a02-4780-7-43e7--1.sslip.io') {
-        wsUrl = storedUrl.replace(/^http/, 'ws') + '/ws';
-      }
-
-      if (wsAttempts > 0 && wsUrl === 'wss://2a02-4780-7-43e7--1.sslip.io/ws') {
-        wsUrl = 'wss://187-127-234-201.nip.io/ws';
-      }
-
-      ws = new WebSocket(wsUrl);
-      
-      ws.onopen = async () => {
-        isWsConnected = true;
-        wsAttempts = 0;
-        stopPolling();
-        try {
-          const { data: { session } } = await supabase.auth.getSession();
-          const token = session?.access_token;
-          if (token) {
-            ws.send(JSON.stringify({ type: 'auth', token }));
-          }
-        } catch (e) {
-          console.error("Failed to send WebSocket auth token:", e);
-        }
-      };
-
-      ws.onmessage = (event) => {
-        try {
-          const payload = JSON.parse(event.data);
-          if (payload.type === 'status_update') {
-            updateWsStatuses(payload.data);
-          }
-        } catch (e) { }
-      };
-
-      ws.onclose = () => {
-        isWsConnected = false;
-        wsAttempts++;
-        startPolling();
-        reconnectTimeout = setTimeout(connectWs, 5000);
-      };
-
-      ws.onerror = () => {
-        isWsConnected = false;
-        wsAttempts++;
-        startPolling();
-      };
+      pollingInterval = setInterval(poll, 30000);
     };
 
     startPolling();
-    connectWs();
 
     return () => {
-      clearTimeout(reconnectTimeout);
-      stopPolling();
-      if (ws) ws.close();
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+      }
     };
   }, [user, isApproved]);
 
-  // Dynamic reconciliation effect when wsStatuses or activeRouter changes
+  // Dynamic reconciliation effect when routerStatuses or activeRouter changes
   useEffect(() => {
-    if (activeRouter && wsStatuses.length > 0) {
-      const matchingStatus = wsStatuses.find(status => {
+    if (activeRouter && routerStatuses.length > 0) {
+      const matchingStatus = routerStatuses.find(status => {
         if (status.id === activeRouter.id) return true;
         const nameMatch = status.name && activeRouter.name && status.name.toLowerCase() === activeRouter.name.toLowerCase();
         return nameMatch;
       });
 
       if (matchingStatus && matchingStatus.id !== activeRouter.id) {
-        console.log(`Reconciling active router ID from WebSocket: ${activeRouter.id} -> ${matchingStatus.id}`);
+        console.log(`Reconciling active router ID: ${activeRouter.id} -> ${matchingStatus.id}`);
         if (typeof window !== 'undefined') {
           localStorage.setItem('selectedRouterId', matchingStatus.id);
         }
         setSelectedRouterId(matchingStatus.id);
       }
     }
-  }, [activeRouter, wsStatuses]);
+  }, [activeRouter, routerStatuses]);
 
   // Sync selectedRouterId with resolved activeRouter.id if it's currently using the name
   useEffect(() => {
@@ -483,22 +404,22 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   }, [activeRouter, selectedRouterId]);
 
-  const activeRouterWsData = wsStatuses.find(r => r.id === activeRouter?.id);
-  const isConnected = activeRouterWsData?.status === 'online';
+  const activeRouterStatusData = routerStatuses.find(r => r.id === activeRouter?.id);
+  const isConnected = activeRouterStatusData?.status === 'online';
   const resources = isConnected ? {
-    uptime: activeRouterWsData.uptime,
-    'cpu-load': activeRouterWsData.cpuLoad,
-    'free-memory': activeRouterWsData.freeMemory,
-    'total-memory': activeRouterWsData.totalMemory,
-    'router-time': activeRouterWsData.routerTime,
+    uptime: activeRouterStatusData.uptime,
+    'cpu-load': activeRouterStatusData.cpuLoad,
+    'free-memory': activeRouterStatusData.freeMemory,
+    'total-memory': activeRouterStatusData.totalMemory,
+    'router-time': activeRouterStatusData.routerTime,
   } : null;
-  const health = isConnected ? activeRouterWsData.health : null;
+  const health = isConnected ? activeRouterStatusData.health : null;
 
   const updateSavedRouters = (updated: RouterConfig[]) => {
     mutateRouters(updated, false);
   };
 
-  const connectRouter = async (router: RouterConfig, useVpn: boolean): Promise<boolean> => {
+  const connectRouter = async (router: RouterConfig): Promise<boolean> => {
     let targetRouterId = router.id || '';
     if (savedRouters.length > 0) {
       const matchingProfile = savedRouters.find(r => 
@@ -572,7 +493,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             activeRouter={activeRouter}
             savedRouters={savedRouters}
             isConnected={isConnected}
-            onConnectRouter={(router) => connectRouter(router, router.useVpn !== false)}
+            onConnectRouter={connectRouter}
             theme={theme}
             toggleTheme={toggleTheme}
             isRouterConnected={isRouterConnected}
@@ -618,7 +539,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 {!isRouterConnected && pathname !== '/register-router' && pathname !== '/account' ? (
                   <RouterSelection
                     savedRouters={savedRouters}
-                    wsStatuses={wsStatuses}
+                    routerStatuses={routerStatuses}
                     onConnectRouter={connectRouter}
                     onUpdateSavedRouters={updateSavedRouters}
                     userData={userData}
@@ -668,7 +589,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 activeRouter={activeRouter}
                 savedRouters={savedRouters}
                 isConnected={isConnected}
-                onConnectRouter={(router) => connectRouter(router, router.useVpn !== false)}
+                onConnectRouter={connectRouter}
                 theme={theme}
                 toggleTheme={toggleTheme}
                 isRouterConnected={isRouterConnected}

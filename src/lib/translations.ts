@@ -39,6 +39,7 @@ export const translations = {
     },
     sidebar: {
       mainMenu: "MAIN",
+      mainPage: "Main Page",
       routerMenu: "Router",
       dashboard: "Dashboard",
       accountDetails: "Account Details",
@@ -794,6 +795,7 @@ export const translations = {
     },
     sidebar: {
       mainMenu: "الرئيسية",
+      mainPage: "الصفحة الرئيسية",
       routerMenu: "الراوتر",
       dashboard: "لوحة التحكم",
       accountDetails: "تفاصيل الحساب",

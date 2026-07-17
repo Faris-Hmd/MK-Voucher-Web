@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter as useNextRouter } from 'next/navigation';
-import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList, TrendingUp, ArrowRightLeft, User, Globe } from 'lucide-react';
+import { Ticket, Server, Layers, Users, Laptop, Settings, ChevronLeft, ChevronRight, Sun, Moon, LogOut, LayoutDashboard, ClipboardList, TrendingUp, ArrowRightLeft, User, Globe, Home } from 'lucide-react';
 import { RouterConfig } from '@/store';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/context/LanguageContext';
@@ -97,24 +97,29 @@ export default function Sidebar({
     isActive: boolean;
   }> = [
       {
-        label: t('sidebar.dashboard'),
-        icon: LayoutDashboard,
+        label: t('sidebar.mainPage') || 'Main Page',
+        icon: Home,
         href: '/',
-        isActive: (pathname === '/')
+        onClick: (e: React.MouseEvent) => {
+          if (isRouterConnected) {
+            onDisconnect();
+          }
+        },
+        isActive: (pathname === '/' && !isRouterConnected)
       },
       {
         label: t('sidebar.accountDetails'),
         icon: User,
         href: '/account',
         isActive: (pathname === '/account')
-      },
-      ...(isRouterConnected ? [{ href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp, isActive: (pathname === '/revenue') }] : [])
+      }
     ];
 
   // Router-specific items (visible only when router connected)
   const routerItems = [
+    { href: '/', label: t('sidebar.dashboard'), icon: LayoutDashboard },
+    { href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp },
     { href: '/vouchers', label: t('sidebar.vouchers'), icon: Ticket },
-    // { href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp },
     { href: '/profiles', label: t('sidebar.profiles'), icon: Server },
     { href: '/batch', label: t('sidebar.batchPrint'), icon: Layers },
     { href: '/users', label: t('sidebar.users'), icon: Users },

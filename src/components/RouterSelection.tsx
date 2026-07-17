@@ -3,32 +3,47 @@
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { RouterConfig } from '@/store';
-import { setupWireguardTunnelAPI, updateRouterProfileAPI, deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, generateCloudScriptAPI, SERVER_URL } from '@/api';
+import { deleteRouterProfileAPI, fetchRouterProfilesAPI, formatUptimeAPI, SERVER_URL } from '@/api';
 import { useModal } from '@/context/ModalContext';
 import { supabase } from '@/lib/supabase';
 
 import {
-  Server, Wifi, ChevronRight, Plus, Trash2, Edit3, Ticket,
-  ArrowLeft, Copy, Check, Info, AlertTriangle, ShieldCheck,
-  MoreVertical, Users, Activity, Cpu, Clock, Cloud, Loader2, RefreshCw, Settings, ArrowUpDown,
-  User as UserIcon, ExternalLink, Thermometer
+  Server, ChevronRight, Plus, Trash2,
+  MoreVertical, Users, Activity, Cpu, Clock, Loader2, RefreshCw, Settings, ArrowUpDown,
+  User as UserIcon, ExternalLink, Thermometer, Globe, SlidersHorizontal, X
 } from 'lucide-react';
 import Link from 'next/link';
 import { useLanguage } from '@/context/LanguageContext';
+import { useSpeedUnit } from '@/lib/speedUnit';
 
 interface RouterSelectionProps {
   savedRouters: RouterConfig[];
-  wsStatuses: any[];
-  onConnectRouter: (router: RouterConfig, useVpn: boolean) => Promise<boolean>;
+  routerStatuses: Record<string, unknown>[];
+  onConnectRouter: (router: RouterConfig) => Promise<boolean>;
   onUpdateSavedRouters: (updated: RouterConfig[]) => void;
-  userData?: any;
+  userData?: Record<string, unknown> | null;
 }
 
-type SelectionView = 'list' | 'add' | 'edit';
+interface ExpiresAtObj {
+  seconds?: number;
+}
+
+const getRemainingDays = (expiresAt: ExpiresAtObj | string | number | null | undefined, nowTime: number) => {
+  if (!expiresAt) return null;
+  try {
+    const expiresAtDate = typeof expiresAt === 'object' && expiresAt.seconds
+      ? new Date(expiresAt.seconds * 1000)
+      : new Date(expiresAt as string | number);
+    const diffTime = expiresAtDate.getTime() - nowTime;
+    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+  } catch {
+    return null;
+  }
+};
 
 export default function RouterSelection({
   savedRouters,
-  wsStatuses,
+  routerStatuses,
   onConnectRouter,
   onUpdateSavedRouters,
   userData
@@ -36,7 +51,16 @@ export default function RouterSelection({
   const nextRouter = useRouter();
   const { showAlert, showConfirm } = useModal();
   const { t, isRtl } = useLanguage();
-  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [speedUnit, setSpeedUnit] = useSpeedUnit();
+  const [nowTime, setNowTime] = useState<number>(0);
+  const [currentUser, setCurrentUser] = useState<import('@supabase/supabase-js').User | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setNowTime(Date.now());
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     const checkUser = async () => {
@@ -54,60 +78,77 @@ export default function RouterSelection({
     };
   }, []);
 
-  const getTemperature = (wsStatus: any): number | null => {
-    if (!wsStatus) return null;
-    const health = wsStatus.health;
+  const getTemperature = (routerStatus: Record<string, unknown>): number | null => {
+    if (!routerStatus) return null;
+    const health = routerStatus.health;
     if (health == null) return null;
 
     // Format 1: Array of {name, value} objects (common in RouterOS 7.x)
     if (Array.isArray(health)) {
-      const entry = health.find((i: any) =>
-        i.name === 'temperature' ||
-        i.name === 'cpu-temperature' ||
-        i.name === 'board-temperature1'
-      );
-      return entry?.value ?? null;
+      const entry = health.find((i: unknown) => {
+        const item = i as Record<string, unknown>;
+        return item.name === 'temperature' ||
+               item.name === 'cpu-temperature' ||
+               item.name === 'board-temperature1';
+      }) as Record<string, unknown> | undefined;
+      return entry?.value !== undefined ? Number(entry.value) : null;
     }
 
     // Format 2: Plain object — use ?? (not ||) so 0°C is valid
     if (typeof health === 'object') {
-      const val = health.temperature ?? health['cpu-temperature'] ?? health['board-temperature1'] ?? null;
+      const hObj = health as Record<string, unknown>;
+      const val = hObj.temperature ?? hObj['cpu-temperature'] ?? hObj['board-temperature1'] ?? null;
       return val !== null ? Number(val) : null;
     }
 
     return null;
   };
 
+  const formatSpeed = (bps: number | undefined | null): string => {
+    if (bps === undefined || bps === null) return speedUnit === 'bytes' ? '0 B/s' : '0 bps';
+    if (speedUnit === 'bytes') {
+      const Bps = bps / 8;
+      if (Bps >= 1000000000) return `${(Bps / 1000000000).toFixed(1)} GB/s`;
+      if (Bps >= 1000000) return `${(Bps / 1000000).toFixed(1)} MB/s`;
+      if (Bps >= 1000) return `${(Bps / 1000).toFixed(0)} KB/s`;
+      return `${Bps.toFixed(0)} B/s`;
+    } else {
+      if (bps >= 1000000000) return `${(bps / 1000000000).toFixed(1)} Gbps`;
+      if (bps >= 1000000) return `${(bps / 1000000).toFixed(1)} Mbps`;
+      if (bps >= 1000) return `${(bps / 1000).toFixed(0)} Kbps`;
+      return `${bps} bps`;
+    }
+  };
 
-  const [currentView, setCurrentView] = useState<SelectionView>('list');
-  const [editingRouterId, setEditingRouterId] = useState<string | null>(null);
+  const formatSpeedCompact = (bps: number | undefined | null): string => {
+    if (bps === undefined || bps === null) return '—';
+    if (speedUnit === 'bytes') {
+      const Bps = bps / 8;
+      if (Bps >= 1000000000) return `${(Bps / 1000000000).toFixed(1)} GB`;
+      if (Bps >= 1000000) return `${(Bps / 1000000).toFixed(1)} MB`;
+      if (Bps >= 1000) return `${(Bps / 1000).toFixed(0)} KB`;
+      return `${Bps.toFixed(0)} B`;
+    } else {
+      if (bps >= 1000000000) return `${(bps / 1000000000).toFixed(1)}G`;
+      if (bps >= 1000000) return `${(bps / 1000000).toFixed(1)}M`;
+      if (bps >= 1000) return `${(bps / 1000).toFixed(0)}K`;
+      return `${bps}`;
+    }
+  };
 
-  // Form states
-  const [deviceName, setDeviceName] = useState('');
-  const [ip, setIp] = useState('192.168.88.1');
-  const [wifiName, setWifiName] = useState('');
-  const [routerModel, setRouterModel] = useState<'hap-ax2' | 'l009' | 'hap-lite' | 'hap-ac2' | 'hap-ax3' | 'hap-ac3' | 'hap-ax-lite' | 'chr' | 'other'>('hap-ax2');
-  const [user, setUser] = useState('admin');
-  const [password, setPassword] = useState('');
 
   // Loading & status states
   const [isLoading, setIsLoading] = useState(false);
-  const [zeroTouchStatus, setZeroTouchStatus] = useState('');
-  const [showScriptModal, setShowScriptModal] = useState(false);
-  const [generatedScript, setGeneratedScript] = useState('');
-  const [copied, setCopied] = useState(false);
   const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
   const [connectingRouterId, setConnectingRouterId] = useState<string | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [ownersList, setOwnersList] = useState('');
   const [sortBy, setSortBy] = useState<'status' | 'name' | 'users'>('status');
-  const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
-  const sortDropdownRef = React.useRef<HTMLDivElement>(null);
+  const [isOptionsModalOpen, setIsOptionsModalOpen] = useState(false);
 
   const sortedRouters = React.useMemo(() => {
     return [...savedRouters].sort((a, b) => {
-      const statusA = wsStatuses.find(s => s.id === a.id);
-      const statusB = wsStatuses.find(s => s.id === b.id);
+      const statusA = routerStatuses.find(s => s.id === a.id);
+      const statusB = routerStatuses.find(s => s.id === b.id);
 
       if (sortBy === 'status') {
         const isOnlineA = statusA?.status === 'online' ? 1 : 0;
@@ -119,8 +160,8 @@ export default function RouterSelection({
       }
 
       if (sortBy === 'users') {
-        const usersA = (statusA?.status === 'online' && statusA?.activeUsers) ? statusA.activeUsers : 0;
-        const usersB = (statusB?.status === 'online' && statusB?.activeUsers) ? statusB.activeUsers : 0;
+        const usersA = (statusA?.status === 'online' && typeof statusA?.activeUsers === 'number') ? (statusA.activeUsers as number) : 0;
+        const usersB = (statusB?.status === 'online' && typeof statusB?.activeUsers === 'number') ? (statusB.activeUsers as number) : 0;
         if (usersA !== usersB) {
           return usersB - usersA; // More users first
         }
@@ -130,24 +171,22 @@ export default function RouterSelection({
       // Default: name (A-Z)
       return (a.name || '').localeCompare(b.name || '');
     });
-  }, [savedRouters, wsStatuses, sortBy]);
+  }, [savedRouters, routerStatuses, sortBy]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
     try {
       const fresh = await fetchRouterProfilesAPI();
       onUpdateSavedRouters(fresh || []);
-    } catch (err: any) {
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : String(err);
       console.error(err);
-      showAlert(t('dashboard.refreshFailed'), t('dashboard.refreshFailedMsg').replace('{error}', err.message), 'error');
+      showAlert(t('dashboard.refreshFailed'), t('dashboard.refreshFailedMsg').replace('{error}', errMsg), 'error');
     } finally {
       setIsRefreshing(false);
     }
   };
 
-  const editingRouter = savedRouters.find(r => r.id === editingRouterId);
-  const isCloudRouter = editingRouter ? (editingRouter.isCloudManaged || editingRouter.useVpn) : false;
-  const showLocalIpField = currentView === 'edit' && !isCloudRouter;
 
   useEffect(() => {
     const handleGlobalClick = () => {
@@ -157,17 +196,7 @@ export default function RouterSelection({
     return () => window.removeEventListener('click', handleGlobalClick);
   }, []);
 
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (sortDropdownRef.current && !sortDropdownRef.current.contains(event.target as Node)) {
-        setIsSortDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
+
 
   const getRouterImage = (router: RouterConfig) => {
     const nameLower = (router.name || '').toLowerCase();
@@ -209,7 +238,7 @@ export default function RouterSelection({
             const url = new URL(SERVER_URL.startsWith('http') ? SERVER_URL : `http://${SERVER_URL}`);
             host = url.hostname;
           }
-        } catch (err) {
+        } catch {
           // ignore
         }
         if (!host) {
@@ -223,10 +252,10 @@ export default function RouterSelection({
     return router.vpnIp || router.ip || '';
   };
 
-  const handleConnect = async (router: RouterConfig, useVpn: boolean = true) => {
+  const handleConnect = async (router: RouterConfig) => {
     setConnectingRouterId(router.id || null);
     setIsLoading(true);
-    const success = await onConnectRouter(router, useVpn);
+    const success = await onConnectRouter(router);
     setIsLoading(false);
     setConnectingRouterId(null);
     if (!success) {
@@ -238,7 +267,7 @@ export default function RouterSelection({
     e.stopPropagation();
     setConnectingRouterId(router.id || null);
     setIsLoading(true);
-    const success = await onConnectRouter(router, router.useVpn !== false);
+    const success = await onConnectRouter(router);
     setIsLoading(false);
     setConnectingRouterId(null);
     if (success) {
@@ -246,31 +275,6 @@ export default function RouterSelection({
     } else {
       showAlert(t('dashboard.connectionFailed'), t('dashboard.connectionFailedMsg'), 'error');
     }
-  };
-
-  const handleOpenAdd = () => {
-    setEditingRouterId(null);
-    setDeviceName('');
-    setIp('192.168.88.1');
-    setWifiName('');
-    setRouterModel('hap-ax2');
-    setUser('admin');
-    setPassword('');
-    setOwnersList(currentUser?.email || '');
-    setCurrentView('add');
-  };
-
-  const handleOpenEdit = (router: RouterConfig, e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent trigger connecting flow
-    setEditingRouterId(router.id || null);
-    setDeviceName(router.name || '');
-    setIp(router.ip || '192.168.88.1');
-    setWifiName(router.wifiName || '');
-    setRouterModel((router.model as any) || 'other');
-    setUser(router.user || 'admin');
-    setPassword(router.password || '');
-    setOwnersList(router.owners ? router.owners.join(', ') : (router.owner || ''));
-    setCurrentView('edit');
   };
 
   const handleDeleteRouter = async (routerId: string, e: React.MouseEvent) => {
@@ -285,9 +289,10 @@ export default function RouterSelection({
           const fresh = await fetchRouterProfilesAPI();
           onUpdateSavedRouters(fresh || []);
           showAlert(t('dashboard.deleted'), t('dashboard.deleteSuccess'), 'success');
-        } catch (err: any) {
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : String(err);
           console.error(err);
-          showAlert(t('dashboard.deleteFailed'), t('dashboard.deleteFailedMsg').replace('{error}', err.message), 'error');
+          showAlert(t('dashboard.deleteFailed'), t('dashboard.deleteFailedMsg').replace('{error}', errMsg), 'error');
         } finally {
           setIsLoading(false);
         }
@@ -295,215 +300,22 @@ export default function RouterSelection({
     );
   };
 
-  // Update Cloud Profile
-  const handleUpdateRouter = async () => {
-    if (!editingRouterId) return;
-    if (!deviceName && !wifiName) {
-      showAlert(t('dashboard.inputRequired'), t('dashboard.deviceNameWifiSsidRequired'), 'warning');
-      return;
-    }
-
-    const parsedOwners = ownersList.split(',').map(e => e.trim()).filter(Boolean);
-    if (parsedOwners.length === 0) {
-      showAlert(t('dashboard.ownerRequired'), t('dashboard.ownerEmailRequired'), 'warning');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      await updateRouterProfileAPI(editingRouterId, {
-        name: deviceName,
-        user: user,
-        password: password,
-        model: routerModel,
-        owners: ownersList.split(',').map(e => e.trim()).filter(Boolean),
-      });
-      const fresh = await fetchRouterProfilesAPI();
-      onUpdateSavedRouters(fresh || []);
-      showAlert(t('dashboard.saved'), t('dashboard.saveSuccess'), 'success');
-      setCurrentView('list');
-    } catch (err: any) {
-      console.error(err);
-      showAlert(t('dashboard.saveFailed'), t('dashboard.saveFailedMsg').replace('{error}', err.message), 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-
-  // Auto-Provision via REST
-  const handleAutoProvisionVPN = async () => {
-    if (!ip || !user) {
-      showAlert(t('dashboard.credentialsRequired'), t('dashboard.credentialsRequiredMsg'), 'warning');
-      return;
-    }
-
-    const ownersArray = ownersList
-      .split(',')
-      .map(e => e.trim())
-      .filter(Boolean);
-    if (ownersArray.length === 0) {
-      showAlert(t('dashboard.ownerRequired'), t('dashboard.ownerEmailRequired'), 'warning');
-      return;
-    }
-
-    setIsLoading(true);
-    setZeroTouchStatus(t('dashboard.submittingConfig'));
-    try {
-      const routerId = editingRouterId || `cloud_${Date.now()}`;
-      const ownersArray = ownersList
-        .split(',')
-        .map(e => e.trim())
-        .filter(Boolean);
-
-      const routerData = {
-        id: routerId,
-        name: deviceName || 'New Router',
-        host: ip.trim(),
-        user: user,
-        password: password,
-        model: routerModel,
-        wifiName: wifiName,
-        owners: ownersArray,
-      };
-
-      setZeroTouchStatus(t('dashboard.registeringWireguard'));
-      await setupWireguardTunnelAPI(routerId, routerData);
-
-      const fresh = await fetchRouterProfilesAPI();
-      onUpdateSavedRouters(fresh || []);
-
-      showAlert(t('dashboard.vpnConfigured'), t('dashboard.vpnConfiguredMsg'), 'success');
-      setCurrentView('list');
-    } catch (e: any) {
-      console.error(e);
-      showAlert(t('dashboard.provisioningFailed'), t('dashboard.provisioningFailedMsg').replace('{error}', e.message || 'REST connection timed out'), 'error');
-    } finally {
-      setIsLoading(false);
-      setZeroTouchStatus('');
-    }
-  };
-
-  // Show Terminal Script Modal
-  const handleGenerateScriptModal = async () => {
-    const ownersArray = ownersList
-      .split(',')
-      .map(e => e.trim())
-      .filter(Boolean);
-    if (ownersArray.length === 0) {
-      showAlert(t('dashboard.ownerRequired'), t('dashboard.ownerEmailRequired'), 'warning');
-      return;
-    }
-
-    setIsLoading(true);
-    try {
-      const routerId = editingRouterId || `cloud_${Date.now()}`;
-
-      const data = await generateCloudScriptAPI({
-        id: routerId,
-        name: deviceName || 'New Router',
-        model: routerModel,
-        wifiName: wifiName,
-        user: user,
-        password: password,
-        owners: ownersArray,
-      });
-      if (data) {
-        setGeneratedScript(data.script);
-        setShowScriptModal(true);
-        const fresh = await fetchRouterProfilesAPI();
-        onUpdateSavedRouters(fresh || []);
-      }
-    } catch (e: any) {
-      showAlert(t('dashboard.scriptError'), t('dashboard.scriptErrorMsg').replace('{error}', e.message), 'error');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const copyScript = () => {
-    navigator.clipboard.writeText(generatedScript);
-    setCopied(true);
-    setTimeout(() => {
-      setCopied(false);
-      setShowScriptModal(false);
-      setCurrentView('list');
-    }, 1200);
-  };
-
   return (
     <div className="app-container" style={{ padding: '24px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
       {/* List View */}
-      {currentView === 'list' && (
         <>
           <div className="gateway-header-container">
             <div>
               <h2 className="page-title">{t('dashboard.dashboardTitle')}</h2>
             </div>
             <div className="gateway-actions-container">
-              <div ref={sortDropdownRef} style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                <button
-                  className="sort-trigger-btn"
-                  onClick={() => setIsSortDropdownOpen(!isSortDropdownOpen)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    backgroundColor: 'var(--secondary)',
-                    border: '1px solid var(--glass-border)',
-                    color: 'var(--foreground)',
-                    borderRadius: '8px',
-                    height: '36px',
-                    boxSizing: 'border-box',
-                    cursor: 'pointer',
-                    transition: 'background-color 0.2s',
-                    padding: 0,
-                  }}
-                >
-                  <span className="sort-icon-mobile" style={{ display: 'none' }}>
-                    <ArrowUpDown size={16} color="var(--primary)" />
-                  </span>
-
-                  <span className="sort-text-desktop" style={{ display: 'flex', alignItems: 'center', padding: '0 28px 0 12px', fontSize: '12.5px', fontWeight: '700', gap: '4px', position: 'relative', width: '100%', height: '100%' }}>
-                    {t('dashboard.sort')}: {sortBy === 'status' ? t('dashboard.sortByStatus') : sortBy === 'name' ? t('dashboard.sortByName') : t('dashboard.sortByUsers')}
-                    <span style={{ position: 'absolute', right: '10px', top: '10px' }}>
-                      <ChevronRight size={14} color="var(--text-muted)" style={{ transform: isSortDropdownOpen ? 'rotate(270deg)' : 'rotate(90deg)', transition: 'transform 0.2s' }} />
-                    </span>
-                  </span>
-                </button>
-
-                {isSortDropdownOpen && (
-                  <div className="custom-dropdown-menu">
-                    <button
-                      className={`custom-dropdown-item ${sortBy === 'status' ? 'active' : ''}`}
-                      onClick={() => {
-                        setSortBy('status');
-                        setIsSortDropdownOpen(false);
-                      }}
-                    >
-                      {t('dashboard.sortByStatus')}
-                    </button>
-                    <button
-                      className={`custom-dropdown-item ${sortBy === 'name' ? 'active' : ''}`}
-                      onClick={() => {
-                        setSortBy('name');
-                        setIsSortDropdownOpen(false);
-                      }}
-                    >
-                      {t('dashboard.sortByName')}
-                    </button>
-                    <button
-                      className={`custom-dropdown-item ${sortBy === 'users' ? 'active' : ''}`}
-                      onClick={() => {
-                        setSortBy('users');
-                        setIsSortDropdownOpen(false);
-                      }}
-                    >
-                      {t('dashboard.sortByUsers')}
-                    </button>
-                  </div>
-                )}
-              </div>
+              <button
+                onClick={() => setIsOptionsModalOpen(true)}
+                className="gateway-refresh-btn"
+                title={isRtl ? 'إعدادات الترتيب والوحدة' : 'Sort & Unit Settings'}
+              >
+                <SlidersHorizontal size={16} color="var(--primary)" />
+              </button>
 
               <button
                 onClick={handleRefresh}
@@ -529,23 +341,10 @@ export default function RouterSelection({
 
           {(() => {
             const totalRouters = savedRouters.length;
-            const maxRouters = userData?.maxRouters || (userData?.quota === 'quota1' ? 10 : userData?.quota === 'quota2' ? 20 : 1);
-            const onlineRouters = savedRouters.filter(r => wsStatuses.find(s => s.id === r.id)?.status === 'online').length;
+            const maxRouters = (userData?.maxRouters as number) || (userData?.quota === 'quota1' ? 10 : userData?.quota === 'quota2' ? 20 : 1);
+            const onlineRouters = savedRouters.filter(r => routerStatuses.find(s => s.id === r.id)?.status === 'online').length;
             const offlineRouters = totalRouters - onlineRouters;
             const usagePercent = userData ? Math.min(100, Math.round((totalRouters / maxRouters) * 100)) : 0;
-
-            const getRemainingDays = (expiresAt: any) => {
-              if (!expiresAt) return null;
-              try {
-                const expiresAtDate = expiresAt.seconds
-                  ? new Date(expiresAt.seconds * 1000)
-                  : new Date(expiresAt);
-                const diffTime = expiresAtDate.getTime() - Date.now();
-                return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-              } catch (e) {
-                return null;
-              }
-            };
 
             const getQuotaName = (quota?: string, maxRouters?: number) => {
               if (quota === 'free') return t('dashboard.planFree');
@@ -555,8 +354,8 @@ export default function RouterSelection({
               return t('dashboard.planFree');
             };
 
-            const days = userData ? getRemainingDays(userData?.expiresAt) : null;
-            const planName = userData ? getQuotaName(userData?.quota, userData?.maxRouters) : null;
+            const days = userData ? getRemainingDays(userData.expiresAt as ExpiresAtObj, nowTime) : null;
+            const planName = userData ? getQuotaName(userData.quota as string, userData.maxRouters as number) : null;
 
             // Shared skeleton style
             const skeletonStyle = (w: string): React.CSSProperties => ({
@@ -709,7 +508,7 @@ export default function RouterSelection({
           {isLoading ? (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '60px 0', gap: '15px' }}>
               <div className="spinner" style={{ width: '32px', height: '32px', borderRadius: '50%', border: '3px solid var(--primary)', borderTopColor: 'transparent' }}></div>
-              <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>{zeroTouchStatus || 'Loading gateways...'}</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>{t('common.loading') || 'Loading...'}</p>
             </div>
           ) : (
             <>
@@ -744,12 +543,12 @@ export default function RouterSelection({
                   <div style={{ textAlign: 'center', padding: '60px 20px', color: 'var(--text-muted)', border: '1px dashed var(--glass-border)', borderRadius: '16px', gridColumn: '1 / -1' }}>
                     <Server size={16} style={{ marginBottom: '12px', opacity: 0.5 }} />
                     <p style={{ fontSize: '15px', fontWeight: '600', margin: '0 0 4px' }}>No routers added yet</p>
-                    <p style={{ fontSize: '12px', margin: 0 }}>Click the "Add Router" button to get started.</p>
+                    <p style={{ fontSize: '12px', margin: 0 }}>Click the &quot;Add Router&quot; button to get started.</p>
                   </div>
                 ) : (
                   sortedRouters.map(router => {
-                    const wsStatus = wsStatuses.find(s => s.id === router.id);
-                    const isOnline = wsStatus?.status === 'online';
+                    const routerStatus = routerStatuses.find(s => s.id === router.id) as any;
+                    const isOnline = routerStatus?.status === 'online';
                     const isConnectingThis = connectingRouterId === router.id;
                     const routerImg = getRouterImage(router);
 
@@ -759,12 +558,12 @@ export default function RouterSelection({
                         className="router-card"
                         onClick={() => {
                           if (!isLoading) {
-                            handleConnect(router, router.useVpn !== false);
+                            handleConnect(router);
                           }
                         }}
                         style={{
                           zIndex: activeDropdownId === router.id ? 10 : 1,
-                          opacity: isConnectingThis ? 0.85 : (wsStatus ? (isOnline ? 1 : 0.55) : 0.8),
+                          opacity: isConnectingThis ? 0.85 : (routerStatus ? (isOnline ? 1 : 0.55) : 0.8),
                           transition: 'opacity 0.25s ease'
                         }}
                       >
@@ -782,7 +581,7 @@ export default function RouterSelection({
                                   <Cpu size={18} color="var(--text-muted)" />
                                 </div>
                               )}
-                              {isOnline && wsStatus && (
+                              {isOnline && routerStatus && (
                                 <div style={{
                                   position: 'absolute',
                                   top: '-2px',
@@ -942,7 +741,7 @@ export default function RouterSelection({
                         {/* Telemetry Stats Grid - Always rendered for uniform card sizes */}
                         <div style={{
                           display: 'grid',
-                          gridTemplateColumns: 'repeat(5, 1fr)',
+                          gridTemplateColumns: 'repeat(6, 1fr)',
                           gap: '4px',
                           paddingTop: '8px',
                           borderTop: '1px solid var(--glass-border)',
@@ -955,8 +754,8 @@ export default function RouterSelection({
                             <Users size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                             <span style={{ whiteSpace: 'nowrap' }}>
                               <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
-                                {isOnline && wsStatus ? (wsStatus.activeUsers || 0) : '—'}
-                              </strong> {isOnline ? (isRtl ? 'نشط' : 'online') : (isRtl ? 'مستخدم' : 'users')}
+                                {isOnline && routerStatus ? ((routerStatus.activeUsers as number) || 0) : '—'}
+                              </strong>
                             </span>
                           </div>
 
@@ -965,8 +764,8 @@ export default function RouterSelection({
                             <Activity size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                             <span style={{ whiteSpace: 'nowrap' }}>
                               <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
-                                {isOnline && wsStatus && wsStatus.cpuLoad !== undefined ? `${wsStatus.cpuLoad}%` : '—'}
-                              </strong> {t('header.cpu')}
+                                {isOnline && routerStatus && routerStatus.cpuLoad !== undefined ? `${routerStatus.cpuLoad as number}%` : '—'}
+                              </strong>
                             </span>
                           </div>
 
@@ -975,12 +774,12 @@ export default function RouterSelection({
                             <Cpu size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
-                                {isOnline && wsStatus && wsStatus.totalMemory && wsStatus.freeMemory ? (
-                                  `${Math.round((wsStatus.totalMemory - wsStatus.freeMemory) / (1024 * 1024))}M`
+                                {isOnline && routerStatus && typeof routerStatus.totalMemory === 'number' && typeof routerStatus.freeMemory === 'number' ? (
+                                  `${Math.round((routerStatus.totalMemory - routerStatus.freeMemory) / (1024 * 1024))}M`
                                 ) : (
                                   '—'
                                 )}
-                              </strong> {t('header.ram')}
+                              </strong>
                             </span>
                           </div>
 
@@ -990,10 +789,24 @@ export default function RouterSelection({
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
                                 {(() => {
-                                  const temp = isOnline && wsStatus ? getTemperature(wsStatus) : null;
+                                  const temp = isOnline && routerStatus ? getTemperature(routerStatus) : null;
                                   return temp !== null ? `${temp}°C` : '—';
                                 })()}
-                              </strong> {t('header.temp')}
+                              </strong>
+                            </span>
+                          </div>
+
+                          {/* WAN Speed */}
+                          <div className="telemetry-grid-cell" style={{ minWidth: 0 }}>
+                            <Globe size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
+                            <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
+                                {isOnline && routerStatus ? (
+                                  `↓${formatSpeedCompact(routerStatus.wanRxSpeed as number)}`
+                                ) : (
+                                  '—'
+                                )}
+                              </strong>
                             </span>
                           </div>
 
@@ -1001,7 +814,11 @@ export default function RouterSelection({
                           <div className="telemetry-grid-cell" style={{ minWidth: 0 }}>
                             <Clock size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: isOnline ? 'var(--foreground)' : 'var(--text-muted)' }}>
-                              {isOnline && wsStatus ? formatUptimeAPI(wsStatus.uptime) : (isRtl ? 'غير نشط' : 'offline')}
+                              {isOnline && routerStatus ? (
+                                formatUptimeAPI(routerStatus.uptime as string)
+                              ) : (
+                                '—'
+                              )}
                             </span>
                           </div>
                         </div>
@@ -1009,307 +826,150 @@ export default function RouterSelection({
                     );
                   })
                 )}
-
               </div>
             </>
           )}
         </>
-      )}
 
-      {/* Form View (Add/Edit) */}
-      {(currentView === 'add' || currentView === 'edit') && (
-        <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '24px' }}>
-            <button
-              style={{ color: 'var(--text-muted)' }}
-              onClick={() => setCurrentView('list')}
-            >
-              <ArrowLeft size={20} />
-            </button>
-            <h2 style={{ fontSize: '20px', fontWeight: '700', margin: 0 }}>
-              {currentView === 'add' ? t('dashboard.registerNewRouter') : t('dashboard.editRouterConfig')}
-            </h2>
-          </div>
-
-          <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-            <div>
-              <label className="label">{t('dashboard.deviceLabelProfileName')}</label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder={t('dashboard.placeholderDeviceLabel') || ''}
-                value={deviceName}
-                onChange={e => setDeviceName(e.target.value)}
-                disabled={currentView === 'edit'}
-                style={{
-                  opacity: currentView === 'edit' ? 0.6 : 1,
-                  cursor: currentView === 'edit' ? 'not-allowed' : 'text'
-                }}
-              />
-            </div>
-
-            {showLocalIpField ? (
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                <div>
-                  <label className="label">{t('dashboard.localIpGateway')}</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    placeholder={t('dashboard.placeholderLocalIp') || ''}
-                    value={ip}
-                    onChange={e => setIp(e.target.value)}
-                    disabled={currentView === 'edit'}
-                    style={{
-                      opacity: currentView === 'edit' ? 0.6 : 1,
-                      cursor: currentView === 'edit' ? 'not-allowed' : 'text'
-                    }}
-                  />
-                </div>
-                <div>
-                  <label className="label">{t('dashboard.ssidWifiName')}</label>
-                  <input
-                    type="text"
-                    className="input-field"
-                    placeholder={t('dashboard.placeholderSsid') || ''}
-                    value={wifiName}
-                    onChange={e => setWifiName(e.target.value)}
-                    disabled={currentView === 'edit'}
-                    style={{
-                      opacity: currentView === 'edit' ? 0.6 : 1,
-                      cursor: currentView === 'edit' ? 'not-allowed' : 'text'
-                    }}
-                  />
-                </div>
-              </div>
-            ) : (
-              <div>
-                <label className="label">{t('dashboard.ssidWifiName')}</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  placeholder={t('dashboard.placeholderSsid') || ''}
-                  value={wifiName}
-                  onChange={e => setWifiName(e.target.value)}
-                  disabled={currentView === 'edit'}
-                  style={{
-                    opacity: currentView === 'edit' ? 0.6 : 1,
-                    cursor: currentView === 'edit' ? 'not-allowed' : 'text'
-                  }}
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="label">{t('dashboard.hardwareModel')}</label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: '8px' }}>
-                {(['hap-ax2', 'hap-ax3', 'l009', 'hap-lite', 'hap-ac2', 'hap-ac3', 'hap-ax-lite', 'chr', 'other'] as const).map(model => (
-                  <button
-                    key={model}
-                    type="button"
-                    style={{
-                      padding: '10px 5px',
-                      borderRadius: '8px',
-                      border: '1px solid var(--glass-border)',
-                      backgroundColor: routerModel === model ? 'var(--primary)' : 'var(--secondary)',
-                      color: '#fff',
-                      fontSize: '11px',
-                      fontWeight: '600',
-                      textAlign: 'center',
-                      cursor: currentView === 'edit' ? 'not-allowed' : 'pointer',
-                      opacity: currentView === 'edit' && routerModel !== model ? 0.5 : 1
-                    }}
-                    onClick={() => {
-                      if (currentView !== 'edit') {
-                        setRouterModel(model);
-                      }
-                    }}
-                    disabled={currentView === 'edit'}
-                  >
-                    {model === 'other'
-                      ? t('dashboard.otherModel')
-                      : model === 'hap-lite'
-                        ? 'hAP Lite'
-                        : model === 'hap-ac2'
-                          ? 'hAP ac²'
-                          : model === 'hap-ax2'
-                            ? 'hAP ax²'
-                            : model === 'hap-ax3'
-                              ? 'hAP ax³'
-                              : model === 'hap-ac3'
-                                ? 'hAP ac³'
-                                : model === 'hap-ax-lite'
-                                  ? 'hAP ax lite'
-                                  : model === 'chr'
-                                    ? 'CHR'
-                                    : model.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              <div>
-                <label className="label">{t('dashboard.adminUsername')}</label>
-                <input
-                  type="text"
-                  className="input-field"
-                  value={user}
-                  onChange={e => setUser(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label">{t('dashboard.adminPassword')}</label>
-                <input
-                  type="password"
-                  className="input-field"
-                  placeholder={t('dashboard.placeholderPassword') || ''}
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="label" style={{ marginBottom: '6px', display: 'block', fontWeight: '600', fontSize: '13px' }}>{t('dashboard.authorizedOwners')}</label>
-              <input
-                type="text"
-                className="input-field"
-                placeholder={t('dashboard.placeholderOwners') || ''}
-                value={ownersList}
-                onChange={e => setOwnersList(e.target.value)}
-                disabled={currentView === 'edit'}
-                style={{
-                  width: '100%',
-                  opacity: currentView === 'edit' ? 0.6 : 1,
-                  cursor: currentView === 'edit' ? 'not-allowed' : 'text'
-                }}
-              />
-            </div>
-
-            {/* Quick Actions Panel */}
-            <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              {currentView === 'edit' ? (
-                <button
-                  className="btn-primary"
-                  style={{ width: '100%', gap: '8px' }}
-                  disabled={isLoading}
-                  onClick={handleUpdateRouter}
-                >
-                  {isLoading ? t('dashboard.savingChanges') : t('dashboard.saveChanges')}
-                </button>
-              ) : (
-                <button
-                  className="btn-primary"
-                  style={{ width: '100%' }}
-                  onClick={handleGenerateScriptModal}
-                >
-                  {t('dashboard.generateScriptBtn')}
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Script Copy Modal */}
-      {showScriptModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: 'rgba(0,0,0,0.85)',
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: '20px',
-          zIndex: 9999,
-          backdropFilter: 'blur(5px)',
-        }}>
-          <div className="glass-card" style={{
-            width: '100%',
-            maxWidth: '650px',
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '15px',
-            backgroundColor: '#16161a',
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <ShieldCheck size={20} /> {t('dashboard.setupScriptTitle')}
+      {isOptionsModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsOptionsModalOpen(false)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '360px', width: '95%', borderRadius: '16px', overflow: 'hidden' }}>
+            <div className="modal-header">
+              <h3 className="modal-title" style={{ fontSize: '13.5px', fontWeight: '800' }}>
+                {isRtl ? 'إعدادات العرض والترتيب' : 'View Settings & Filters'}
               </h3>
-              <button
-                style={{ color: 'var(--text-muted)', fontSize: '20px', fontWeight: '700' }}
-                onClick={() => setShowScriptModal(false)}
-              >
-                &times;
+              <button className="modal-close-btn" onClick={() => setIsOptionsModalOpen(false)} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <X size={18} />
               </button>
             </div>
+            
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '20px', padding: '20px' }}>
+              {/* Sort Section */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {isRtl ? 'ترتيب الأجهزة حسب' : 'Sort Routers By'}
+                </label>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {[
+                    { key: 'status', label: t('dashboard.sortByStatus') },
+                    { key: 'name', label: t('dashboard.sortByName') },
+                    { key: 'users', label: t('dashboard.sortByUsers') }
+                  ].map((opt) => (
+                    <button
+                      key={opt.key}
+                      onClick={() => setSortBy(opt.key as any)}
+                      style={{
+                        padding: '10px 12px',
+                        fontSize: '12.5px',
+                        fontWeight: '700',
+                        borderRadius: '8px',
+                        border: sortBy === opt.key ? '1px solid var(--primary)' : '1px solid var(--glass-border)',
+                        backgroundColor: sortBy === opt.key ? 'rgba(59, 116, 214, 0.12)' : 'rgba(255,255,255,0.01)',
+                        color: sortBy === opt.key ? 'var(--primary)' : 'var(--foreground)',
+                        cursor: 'pointer',
+                        textAlign: isRtl ? 'right' : 'left',
+                        transition: 'all 0.2s ease',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexDirection: isRtl ? 'row-reverse' : 'row'
+                      }}
+                    >
+                      <span>{opt.label}</span>
+                      {sortBy === opt.key && (
+                        <span style={{
+                          width: '6px',
+                          height: '6px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--primary)'
+                        }} />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-            <div style={{ backgroundColor: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', padding: '10px 12px', borderRadius: '8px', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-              <AlertTriangle size={18} color="#ef4444" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div style={{ fontSize: '12px', color: '#ef4444', lineHeight: 1.4 }}>
-                {t('dashboard.setupScriptNotice')}
+              {/* Unit Section */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--glass-border)', paddingTop: '16px' }}>
+                <label style={{ fontSize: '11px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                  {isRtl ? 'وحدة سرعة الشبكة' : 'Network Speed Unit'}
+                </label>
+                <div style={{
+                  display: 'flex',
+                  backgroundColor: 'var(--secondary)',
+                  borderRadius: '8px',
+                  padding: '3px',
+                  border: '1px solid var(--glass-border)',
+                  height: '40px',
+                  alignItems: 'center',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}>
+                  <button
+                    onClick={() => setSpeedUnit('bits')}
+                    style={{
+                      flex: 1,
+                      height: '100%',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      borderRadius: '6px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      backgroundColor: speedUnit === 'bits' ? 'var(--primary)' : 'transparent',
+                      color: speedUnit === 'bits' ? '#ffffff' : 'var(--text-muted)',
+                      transition: 'all 0.2s ease',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {isRtl ? 'ميغابت (Mb)' : 'Megabits (Mb)'}
+                  </button>
+                  <button
+                    onClick={() => setSpeedUnit('bytes')}
+                    style={{
+                      flex: 1,
+                      height: '100%',
+                      fontSize: '12px',
+                      fontWeight: '800',
+                      borderRadius: '6px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      backgroundColor: speedUnit === 'bytes' ? 'var(--primary)' : 'transparent',
+                      color: speedUnit === 'bytes' ? '#ffffff' : 'var(--text-muted)',
+                      transition: 'all 0.2s ease',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}
+                  >
+                    {isRtl ? 'ميغابايت (MB)' : 'Megabytes (MB)'}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <div style={{ position: 'relative', flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <textarea
-                readOnly
-                value={generatedScript}
-                style={{
-                  width: '100%',
-                  flex: 1,
-                  fontSize: '11px',
-                  backgroundColor: '#0c0c0e',
-                  border: '1px solid var(--glass-border)',
-                  color: '#22c55e',
-                  padding: '12px',
-                  borderRadius: '8px',
-                  resize: 'none',
-                  outline: 'none',
-                  whiteSpace: 'pre',
-                  overflowY: 'auto',
-                }}
-              />
-              <button
-                style={{
-                  position: 'absolute',
-                  top: '10px',
-                  right: '10px',
-                  backgroundColor: copied ? 'var(--accent)' : 'var(--primary)',
-                  color: '#fff',
-                  border: 'none',
+            <div className="modal-footer" style={{ padding: '12px 16px', display: 'flex', justifyContent: 'flex-end', borderTop: '1px solid var(--glass-border)' }}>
+              <button 
+                onClick={() => setIsOptionsModalOpen(false)}
+                className="modal-action-btn primary"
+                style={{ 
+                  padding: '8px 24px', 
+                  fontSize: '12.5px', 
+                  fontWeight: '700',
                   borderRadius: '6px',
-                  padding: '6px 12px',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  boxShadow: '0 4px 6px rgba(0,0,0,0.3)',
+                  cursor: 'pointer',
+                  border: 'none',
+                  backgroundColor: 'var(--primary)',
+                  color: '#ffffff'
                 }}
-                onClick={copyScript}
               >
-                {copied ? <Check size={14} /> : <Copy size={14} />}
-                {copied ? t('common.copied') : t('common.copy')}
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-              <button
-                className="btn-primary"
-                style={{ padding: '8px 20px', borderRadius: '8px', backgroundColor: 'var(--secondary)', color: 'var(--foreground)' }}
-                onClick={() => setShowScriptModal(false)}
-              >
-                {t('common.close')}
+                {isRtl ? 'حفظ وإغلاق' : 'Save & Close'}
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
+      </div>
+    );
 }
