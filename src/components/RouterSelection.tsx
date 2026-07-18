@@ -80,6 +80,9 @@ export default function RouterSelection({
 
   const getTemperature = (routerStatus: Record<string, unknown>): number | null => {
     if (!routerStatus) return null;
+    if (routerStatus.temperature !== undefined && routerStatus.temperature !== null) {
+      return Number(routerStatus.temperature);
+    }
     const health = routerStatus.health;
     if (health == null) return null;
 
@@ -764,7 +767,7 @@ export default function RouterSelection({
                             <Activity size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                             <span style={{ whiteSpace: 'nowrap' }}>
                               <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
-                                {isOnline && routerStatus && routerStatus.cpuLoad !== undefined ? `${routerStatus.cpuLoad as number}%` : '—'}
+                                {isOnline && routerStatus ? (routerStatus.cpuLoad_display || (routerStatus.cpuLoad !== undefined ? `${routerStatus.cpuLoad}%` : '—')) : '—'}
                               </strong>
                             </span>
                           </div>
@@ -789,7 +792,9 @@ export default function RouterSelection({
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               <strong style={{ color: 'var(--foreground)', fontWeight: '700' }}>
                                 {(() => {
-                                  const temp = isOnline && routerStatus ? getTemperature(routerStatus) : null;
+                                  if (!isOnline || !routerStatus) return '—';
+                                  if (routerStatus.temperature_display) return routerStatus.temperature_display;
+                                  const temp = getTemperature(routerStatus);
                                   return temp !== null ? `${temp}°C` : '—';
                                 })()}
                               </strong>
@@ -815,7 +820,7 @@ export default function RouterSelection({
                             <Clock size={10} color="var(--primary)" style={{ opacity: isOnline ? 1 : 0.5 }} />
                             <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontWeight: '600', color: isOnline ? 'var(--foreground)' : 'var(--text-muted)' }}>
                               {isOnline && routerStatus ? (
-                                formatUptimeAPI(routerStatus.uptime as string)
+                                routerStatus.uptime_display || (routerStatus.uptime ? formatUptimeAPI(routerStatus.uptime as string) : '—')
                               ) : (
                                 '—'
                               )}

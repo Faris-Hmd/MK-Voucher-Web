@@ -137,6 +137,9 @@ export default function RouterDashboardPage() {
   };
 
   const getTemperature = (): number | null => {
+    if (status?.temperature !== undefined && status?.temperature !== null) {
+      return status.temperature;
+    }
     const health = (status as any)?.health;
     if (health == null) return null;
 
@@ -190,14 +193,10 @@ export default function RouterDashboardPage() {
     if (historyData.length === 0) return { points: [], areaPath: '', linePath: '', minVal: 0, maxVal: 100, chartWidth: 450, chartHeight: 145, paddingLeft: 40, paddingTop: 15 };
     
     const values = historyData.map(d => {
-      if (selectedMetric === 'cpu') return d.cpu_load ?? 0;
-      if (selectedMetric === 'ram') {
-        const tot = Number(d.total_memory || 0);
-        const fr = Number(d.free_memory || 0);
-        return Math.round((tot - fr) / (1024 * 1024));
-      }
-      if (selectedMetric === 'users') return d.active_users ?? 0;
-      if (selectedMetric === 'temp') return Number(d.temperature || 0);
+      if (selectedMetric === 'cpu') return d.cpu_load;
+      if (selectedMetric === 'ram') return d.ram_used_mb;
+      if (selectedMetric === 'users') return d.active_users;
+      if (selectedMetric === 'temp') return d.temperature;
       return 0;
     });
 
@@ -520,8 +519,8 @@ export default function RouterDashboardPage() {
                 <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {isStatusLoading ? (
                     <span className="animate-pulse" style={{ fontWeight: '500', color: 'var(--text-muted)', fontSize: '11px' }}>{t('common.loading')}</span>
-                  ) : isConnected && status?.uptime ? (
-                    formatUptimeAPI(status.uptime)
+                  ) : isConnected && (status?.uptime_display || status?.uptime) ? (
+                    status?.uptime_display || formatUptimeAPI(status.uptime!)
                   ) : (
                     '—'
                   )}
@@ -568,7 +567,7 @@ export default function RouterDashboardPage() {
                   fontWeight: '800',
                   color: 'var(--foreground)'
                 }}>
-                  {isStatusLoading ? '—' : `${status?.cpuLoad ?? 0}%`}
+                  {isStatusLoading ? '—' : (status?.cpuLoad_display || `${status?.cpuLoad ?? 0}%`)}
                 </div>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
@@ -579,7 +578,7 @@ export default function RouterDashboardPage() {
                   {isStatusLoading ? (
                     <span className="animate-pulse" style={{ fontWeight: '500', color: 'var(--text-muted)', fontSize: '12px' }}>{t('common.loading')}</span>
                   ) : (
-                    `${status?.cpuLoad ?? 0}%`
+                    status?.cpuLoad_display || `${status?.cpuLoad ?? 0}%`
                   )}
                 </span>
               </div>
@@ -659,10 +658,10 @@ export default function RouterDashboardPage() {
                 <Thermometer size={12} color="var(--primary)" />
                 {t('dashboard.cpuTemp')}: <strong style={{ color: 'var(--foreground)', fontWeight: '500' }}>{t('common.loading')}</strong>
               </span>
-            ) : temp !== null ? (
+            ) : (status?.temperature_display || temp !== null) ? (
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <Thermometer size={12} color="var(--primary)" />
-                {t('dashboard.cpuTemp')}: <strong style={{ color: 'var(--foreground)' }}>{temp}°C</strong>
+                {t('dashboard.cpuTemp')}: <strong style={{ color: 'var(--foreground)' }}>{status?.temperature_display || `${temp}°C`}</strong>
               </span>
             ) : null}
             

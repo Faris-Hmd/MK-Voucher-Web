@@ -83,6 +83,13 @@ const apiCall = async <T = any>(
     ...getAuthHeadersClient()
   };
 
+  if (typeof window !== 'undefined') {
+    const storedLang = localStorage.getItem('@app_lang');
+    if (storedLang) {
+      headers['Accept-Language'] = storedLang;
+    }
+  }
+
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
@@ -330,11 +337,15 @@ export interface RouterProvisionStatus {
   wifiName: string;
   // Other telemetry properties
   uptime?: string;
+  uptime_display?: string;
   cpuLoad?: number | null;
+  cpuLoad_display?: string;
   totalMemory?: number | null;
   freeMemory?: number | null;
   activeUsers?: number;
   status?: 'online' | 'offline';
+  temperature?: number | null;
+  temperature_display?: string;
 }
 
 export const fetchSingleRouterStatusAPI = async (id: string): Promise<RouterProvisionStatus> => {
