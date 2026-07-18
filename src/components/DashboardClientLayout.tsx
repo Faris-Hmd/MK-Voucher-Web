@@ -1,49 +1,39 @@
 "use client";
 
 import React, { useState, useEffect, useLayoutEffect } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useParams } from 'next/navigation';
+import useSWR from 'swr';
 
 import { setServerUrl, fetchRouterProfilesAPI, setSupabaseIdToken, fetchAllRoutersStatusAPI, registerUserAPI } from '@/api';
 import { RouterConfig } from '@/store';
-import RouterSelection from './RouterSelection';
 import Header from './Header';
 import Sidebar from './Sidebar';
 import { ModalProvider } from '@/context/ModalContext';
 import { supabase } from '@/lib/supabase';
-import LoadingScreen from './LoadingScreen';
 import LogoutConfirmModal from './LogoutConfirmModal';
+import LoadingScreen from './LoadingScreen';
 import { useLanguage } from '@/context/LanguageContext';
-import useSWR from 'swr';
 
-
-export default function ClientLayout({ children }: { children: React.ReactNode }) {
+export default function DashboardClientLayout({ children }: { children: React.ReactNode }) {
   const { t } = useLanguage();
   const pathname = usePathname();
   const nextRouter = useRouter();
+  const params = useParams();
+  const routerId = params?.routerId as string | undefined;
+
   const [user, setUser] = useState<any>(null);
   const [isAuthLoading, setIsAuthLoading] = useState(true);
-  const [isAutoConnecting, setIsAutoConnecting] = useState(true);
   const [routerStatuses, setRouterStatuses] = useState<any[]>([]);
-
-  // hasCachedSession: set synchronously before first paint via useLayoutEffect.
-  // Prevents the loading screen from ever showing for returning users.
-  const [hasCachedSession, setHasCachedSession] = useState(false);
-  const [isApproved, setIsApproved] = useState<boolean | null>(null);
-  const [isApprovalLoading, setIsApprovalLoading] = useState(true);
-  const [userData, setUserData] = useState<any>(null);
   const [cachedRouters, setCachedRouters] = useState<any[] | undefined>(undefined);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-
+  // Sync state values from localStorage before first paint
   useLayoutEffect(() => {
-    const storedApproved = localStorage.getItem('@user_approved');
-    if (storedApproved !== null) {
-      setHasCachedSession(true);
-      setIsApproved(storedApproved === 'true');
-      setIsApprovalLoading(false);
-    }
     try {
       const storedUserData = localStorage.getItem('@user_data');
-      if (storedUserData) setUserData(JSON.parse(storedUserData));
     } catch {}
     try {
       const stored = localStorage.getItem('@cached_routers_list');
@@ -52,8 +42,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         if (Array.isArray(parsed) && parsed.length > 0) setCachedRouters(parsed);
       }
     } catch {}
-    // Restore last-known router statuses so the router doesn't flash "offline"
-    // while the status poller starts up after a page refresh.
     try {
       const storedStatuses = localStorage.getItem('@cached_router_statuses');
       if (storedStatuses) {
@@ -61,12 +49,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         if (Array.isArray(parsed) && parsed.length > 0) setRouterStatuses(parsed);
       }
     } catch {}
-    const storedRouterId = localStorage.getItem('selectedRouterId');
-    if (storedRouterId) setSelectedRouterId(storedRouterId);
   }, []);
 
+  // Fetch router profiles list
   const { data: routersList, error: routersError, mutate: mutateRouters } = useSWR(
-    user && isApproved ? 'router-profiles' : null,
+    user ? 'router-profiles' : null,
     fetchRouterProfilesAPI,
     {
       revalidateOnFocus: false,
@@ -76,23 +63,31 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
   );
 
   const savedRouters = routersList || [];
-  const isRoutersLoading = !!user && isApproved === true && !routersList && !routersError;
-  const isCurrentlyConnecting = isAutoConnecting || isRoutersLoading;
 
-  // Initialize selectedRouterId from localStorage so app renders with correct router immediately
-  const [selectedRouterId, setSelectedRouterId] = useState<string | null>(null);
-
+  // Active router selection is determined by URL param `routerId`
   const activeRouter = savedRouters.find(r => 
-    r.id === selectedRouterId || 
-    (r.name && selectedRouterId && r.name.toLowerCase() === selectedRouterId.toLowerCase())
+    r.id === routerId || 
+    (r.name && routerId && r.name.toLowerCase() === routerId.toLowerCase())
   ) || null;
 
   const isRouterConnected = !!activeRouter;
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  // Sync routerId parameter with localStorage 'selectedRouterId' for retro-compatibility
+  useEffect(() => {
+    if (routerId) {
+      localStorage.setItem('selectedRouterId', routerId);
+    }
+  }, [routerId]);
+
+  // Restore state: Redirect to /[routerId] if on root / page but there is a saved router ID in localStorage
+  useEffect(() => {
+    if (pathname === '/') {
+      const storedRouterId = localStorage.getItem('selectedRouterId');
+      if (storedRouterId && storedRouterId !== 'null' && storedRouterId !== 'undefined') {
+        nextRouter.push(`/${storedRouterId}`);
+      }
+    }
+  }, [pathname, nextRouter]);
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
@@ -110,10 +105,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           document.documentElement.removeAttribute('data-theme');
         }
       }
-
-      // NOTE: isApproved, isApprovalLoading, userData, and cachedRouters are now
-      // initialized via lazy useState so localStorage is read synchronously on first
-      // render. No need to set them again here.
     }
   }, []);
 
@@ -130,6 +121,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     }
   };
 
+  // Auth session tracking
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
       if (session?.user) {
@@ -138,7 +130,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           setSupabaseIdToken(token);
           setUser(session.user);
 
-          // Auto-register on first login (idempotent — safe to call every time)
           if (event === 'SIGNED_IN') {
             registerUserAPI().catch(err => console.warn('[Auth] Auto-register call failed:', err));
           }
@@ -148,14 +139,8 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           setUser(null);
         }
       } else {
-        // Session expired or logged out — clear all cached auth data
         setSupabaseIdToken(null);
         setUser(null);
-        setIsAutoConnecting(true);
-        setSelectedRouterId(null);
-        setIsApproved(null);
-        setIsApprovalLoading(false);
-        setHasCachedSession(false);
         if (typeof window !== 'undefined') {
           localStorage.removeItem('@user_approved');
           localStorage.removeItem('@user_data');
@@ -169,184 +154,24 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     return () => subscription.unsubscribe();
   }, []);
 
+  // Set local server URL setting
   useEffect(() => {
-    if (!user) {
-      setIsApproved(null);
-      setIsApprovalLoading(false);
-      setUserData(null);
-      return;
-    }
-
-    // Only set loading if we don't have a cached approval status yet
-    if (isApproved === null) {
-      setIsApprovalLoading(true);
-    }
-
-    // Poll user approval status from the server (which queries Supabase users table)
-    // We can't use Supabase Realtime here since the users table is service-role only.
-    // The server's /api/me endpoint (or we check via the 403 response on profile fetch)
-    // is a simpler approach: try fetching profiles — if 403, user is not approved.
-    const checkApproval = async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) return;
-
-        const res = await fetch('/api/routers/profiles', {
-          headers: {
-            Authorization: `Bearer ${session.access_token}`,
-            'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || 'mk-voucher-secret-2026'
-          },
-          cache: 'no-store'
-        });
-
-        if (res.status === 403) {
-          const defaultDoc = {
-            uid: user.id,
-            email: (user.email || '').toLowerCase().trim(),
-            name: user.user_metadata?.full_name || user.email?.split('@')[0] || '',
-            approved: false,
-            expiresAt: null,
-            maxRouters: 1,
-            quota: 'free'
-          };
-          setUserData((prev: any) => prev || defaultDoc);
-          setIsApproved(false);
-          setIsApprovalLoading(false);
-        } else if (res.ok) {
-          // Parse the { profiles, userData } response to get real quota/expiry data
-          const body = await res.json().catch(() => ({}));
-          const serverUserData = body.userData;
-          if (serverUserData) {
-            setUserData({
-              uid: user.id,
-              email: serverUserData.email || user.email,
-              name: serverUserData.name || user.user_metadata?.full_name || user.email?.split('@')[0] || '',
-              approved: true,
-              expiresAt: serverUserData.expiresAt || null,
-              maxRouters: serverUserData.maxRouters || 1,
-              quota: serverUserData.quota || 'free',
-              hasPassword: serverUserData.hasPassword || false,
-            });
-          } else {
-            // Fallback if userData missing from response
-            setUserData((prev: any) => prev || {
-              uid: user.id,
-              email: user.email,
-              name: user.user_metadata?.full_name || user.email?.split('@')[0] || '',
-              approved: true,
-              quota: 'free',
-              maxRouters: 1
-            });
-          }
-          setIsApproved(true);
-          setIsApprovalLoading(false);
-        } else {
-          // Any other error (401, 500) — treat as unapproved for safety
-          setIsApproved(false);
-          setIsApprovalLoading(false);
-        }
-      } catch (err) {
-        console.error('Error checking approval status:', err);
-        setIsApproved(false);
-        setIsApprovalLoading(false);
-      }
-    };
-
-    checkApproval();
-
-    // Re-check every 2 minutes while the user is logged in
-    const interval = setInterval(checkApproval, 2 * 60 * 1000);
-    return () => clearInterval(interval);
-  }, [user]);
-
-  // Sync state values to localStorage for subsecond refreshes
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      if (isApproved !== null) {
-        localStorage.setItem('@user_approved', String(isApproved));
-      } else {
-        localStorage.removeItem('@user_approved');
-      }
-    }
-  }, [isApproved]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      if (userData) {
-        localStorage.setItem('@user_data', JSON.stringify(userData));
-      } else {
-        localStorage.removeItem('@user_data');
-      }
-    }
-  }, [userData]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && routersList && routersList.length > 0) {
-      localStorage.setItem('@cached_routers_list', JSON.stringify(routersList));
-    }
-  }, [routersList]);
-
-  useEffect(() => {
-    if (!user || !isApproved) return;
+    if (!user) return;
     let storedUrl = typeof window !== 'undefined' ? (localStorage.getItem('@server_url') || '') : '';
     if (!storedUrl || storedUrl === 'https://2a02-4780-7-43e7--1.sslip.io') {
       storedUrl = '';
     }
     setServerUrl(storedUrl);
+  }, [user]);
 
-    if (typeof window !== 'undefined') {
-      setSelectedRouterId(localStorage.getItem('selectedRouterId'));
-    }
-
-    setIsAutoConnecting(false);
-  }, [user, isApproved]);
-
-  // Global auth routing redirects
-  useEffect(() => {
-    if (isAuthLoading || isApprovalLoading) return;
-
-    if (!user) {
-      if (pathname !== '/login') {
-        nextRouter.push('/login');
-      }
-    } else {
-      if (isApproved === false) {
-        if (pathname !== '/unapproved') {
-          nextRouter.push('/unapproved');
-        }
-      } else if (isApproved === true) {
-        if (pathname === '/login' || pathname === '/unapproved') {
-          nextRouter.push('/');
-        } else {
-          // Normal router routing:
-          const hasSelectedRouter = !!selectedRouterId;
-          if (!hasSelectedRouter) {
-            if (pathname !== '/' && pathname !== '/register-router' && pathname !== '/account') {
-              nextRouter.push('/');
-            }
-          }
-        }
-      }
-    }
-  }, [user, isApproved, isAuthLoading, isApprovalLoading, selectedRouterId, pathname, nextRouter]);
-
-  // useEffect(() => {
-  //   if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  //     navigator.serviceWorker.register('/sw.js')
-  //       .then(reg => console.log('SW registered:', reg.scope))
-  //       .catch(err => console.error('SW registration failed:', err));
-  //   }
-  // }, []);
-
-  // Helper: update routerStatuses and persist to localStorage so next page load
-  // restores last-known status (prevents offline flash).
   const updateRouterStatuses = (statuses: any[]) => {
     setRouterStatuses(statuses);
     try { localStorage.setItem('@cached_router_statuses', JSON.stringify(statuses)); } catch {}
   };
 
+  // Poll all router statuses for connection lists/sidebar indicators
   useEffect(() => {
-    if (!user || !isApproved) return;
+    if (!user) return;
 
     let pollingInterval: any = null;
 
@@ -373,37 +198,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         clearInterval(pollingInterval);
       }
     };
-  }, [user, isApproved]);
+  }, [user]);
 
-  // Dynamic reconciliation effect when routerStatuses or activeRouter changes
+  // Sync profiles list to localStorage
   useEffect(() => {
-    if (activeRouter && routerStatuses.length > 0) {
-      const matchingStatus = routerStatuses.find(status => {
-        if (status.id === activeRouter.id) return true;
-        const nameMatch = status.name && activeRouter.name && status.name.toLowerCase() === activeRouter.name.toLowerCase();
-        return nameMatch;
-      });
-
-      if (matchingStatus && matchingStatus.id !== activeRouter.id) {
-        console.log(`Reconciling active router ID: ${activeRouter.id} -> ${matchingStatus.id}`);
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('selectedRouterId', matchingStatus.id);
-        }
-        setSelectedRouterId(matchingStatus.id);
-      }
+    if (typeof window !== 'undefined' && routersList && routersList.length > 0) {
+      localStorage.setItem('@cached_routers_list', JSON.stringify(routersList));
     }
-  }, [activeRouter, routerStatuses]);
+  }, [routersList]);
 
-  // Sync selectedRouterId with resolved activeRouter.id if it's currently using the name
-  useEffect(() => {
-    if (activeRouter && activeRouter.id && selectedRouterId !== activeRouter.id) {
-      if (typeof window !== 'undefined') {
-        localStorage.setItem('selectedRouterId', activeRouter.id);
-      }
-      setSelectedRouterId(activeRouter.id);
-    }
-  }, [activeRouter, selectedRouterId]);
-
+  // Reconciliation for selected router
   const activeRouterStatusData = routerStatuses.find(r => r.id === activeRouter?.id);
   const isConnected = activeRouterStatusData?.status === 'online';
   const resources = isConnected ? {
@@ -427,7 +231,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         (r.name && router.name && r.name.toLowerCase() === router.name.toLowerCase())
       );
       if (matchingProfile && matchingProfile.id !== router.id) {
-        console.log(`Reconciling connect router ID: ${router.id} -> ${matchingProfile.id}`);
         targetRouterId = matchingProfile.id || '';
       }
     }
@@ -435,9 +238,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
     if (typeof window !== 'undefined') {
       localStorage.setItem('selectedRouterId', targetRouterId);
     }
-    setSelectedRouterId(targetRouterId);
-    setIsAutoConnecting(false);
-    mutateRouters();
+    nextRouter.push(`/${targetRouterId}`);
     return true;
   };
 
@@ -446,48 +247,16 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
       localStorage.removeItem('selectedRouterId');
       localStorage.removeItem('@router_config');
     }
-    setSelectedRouterId(null);
     nextRouter.push('/');
   };
 
-  // For returning users (hasCachedSession), skip the loading screen entirely.
-  // Supabase validates the session silently; if invalid it clears cache & redirects.
-  const showLoadingScreen = !hasCachedSession && (
-    isAuthLoading || (!!user && isApprovalLoading) || (!!user && isApproved === true && isCurrentlyConnecting && !routersList)
-  );
-
-  let loadingTitle = t('common.verifyingSession');
-  let loadingSubtitle = t('common.checkingAuthState');
-
   if (isAuthLoading) {
-    loadingTitle = t('common.verifyingSession');
-    loadingSubtitle = t('common.checkingAuthState');
-  } else if (user && isApprovalLoading) {
-    loadingTitle = t('common.verifyingPermissions');
-    loadingSubtitle = t('common.checkingApproval');
-  } else if (user && isApproved && isCurrentlyConnecting) {
-    loadingTitle = t('common.loadingConfigs');
-    loadingSubtitle = t('common.establishingVps');
+    return <LoadingScreen loadingTitle={t('common.verifyingSession')} loadingSubtitle={t('common.checkingAuthState')} />;
   }
-
-  const isAuthPage = pathname === '/login' || pathname === '/unapproved';
-
-  if (showLoadingScreen && !isAuthPage) {
-    return <LoadingScreen loadingTitle={loadingTitle} loadingSubtitle={loadingSubtitle} />;
-  }
-
-  if (isAuthPage) {
-    return (
-      <ModalProvider>
-        {children}
-      </ModalProvider>
-    );
-  }
-
 
   return (
     <ModalProvider>
-      <div className="layout-container" style={{ display: 'flex', height: '100dvh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
+      <div className="layout-container" style={{ display: 'flex', height: '100vh', backgroundColor: 'var(--background)', overflow: 'hidden' }}>
         {user && (
           <Sidebar 
             activeRouter={activeRouter}
@@ -512,7 +281,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
             health={isRouterConnected ? health : null}
             onDisconnect={disconnectRouter}
             user={user}
-            userData={userData}
             onProfileClick={() => nextRouter.push('/account')}
             onMenuToggle={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             isMobileMenuOpen={isMobileMenuOpen}
@@ -536,17 +304,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 display: 'flex', 
                 flexDirection: 'column', 
               }}>
-                {!isRouterConnected && pathname !== '/register-router' && pathname !== '/account' ? (
-                  <RouterSelection
-                    savedRouters={savedRouters}
-                    routerStatuses={routerStatuses}
-                    onConnectRouter={connectRouter}
-                    onUpdateSavedRouters={updateSavedRouters}
-                    userData={userData}
-                  />
-                ) : (
-                  children
-                )}
+                {children}
               </div>
             </div>
           </main>
@@ -625,7 +383,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
           />
         )}
 
-        {/* Blocking Loading Overlay */}
         {isLoggingOut && (
           <div className="modal-overlay" style={{ zIndex: 2000, pointerEvents: 'all' }}>
             <div 

@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Nunito, Cairo } from "next/font/google";
 import "./globals.css";
-import ClientLayout from "@/components/ClientLayout";
 import { LanguageProvider } from "@/context/LanguageContext";
 
 const nunito = Nunito({
@@ -69,10 +68,9 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${nunito.variable} ${cairo.variable} min-h-full flex flex-col`}>
         <LanguageProvider>
-          <ClientLayout>{children}</ClientLayout>
+          {children}
         </LanguageProvider>
       </body>
     </html>
   );
 }
-

@@ -9,27 +9,25 @@ import {
   Layers, Laptop, ClipboardList, Thermometer, ChevronRight, Lock,
   Globe
 } from 'lucide-react';
+
 import { 
   fetchRouterProfilesAPI, 
-  fetchSingleRouterStatusAPI, 
   fetchRevenueStatsAPI, 
   formatUptimeAPI,
   fetchRouterHistoryAPI
 } from '@/api';
-import LoadingSpinner from '@/components/LoadingSpinner';
+import { useRouterContext } from '@/context/RouterContext';
 import { useLanguage } from '@/context/LanguageContext';
 import { useSpeedUnit } from '@/lib/speedUnit';
 
-export default function Home() {
-  const [routerId, setRouterId] = useState<string>('');
+export default function RouterDashboardPage() {
+  const { routerId, status, isConnected, isLoading: isStatusLoading, mutate: mutateStatus } = useRouterContext();
   const { t, isRtl } = useLanguage();
   const [speedUnit, setSpeedUnit] = useSpeedUnit();
-
   const [showPasswordWarning, setShowPasswordWarning] = useState(false);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
-      setRouterId(localStorage.getItem('selectedRouterId') || '');
       const storedUserData = localStorage.getItem('@user_data');
       if (storedUserData) {
         try {
@@ -45,25 +43,17 @@ export default function Home() {
     }
   }, []);
 
-  // 1. Fetch all router profiles to find our selected one
-  const { data: profiles, error: profilesError, mutate: mutateProfiles } = useSWR(
-    routerId ? 'router-profiles' : null,
+  // Fetch router profiles to find our selected one
+  const { data: profiles, mutate: mutateProfiles } = useSWR(
+    'router-profiles',
     fetchRouterProfilesAPI,
     { revalidateOnFocus: true }
   );
 
-  // 2. Fetch the telemetry / live status of this specific router
-  const { data: status, error: statusError, mutate: mutateStatus, isValidating: isStatusValidating } = useSWR(
-    routerId ? `router-status-${routerId}` : null,
-    () => fetchSingleRouterStatusAPI(routerId),
-    { 
-      revalidateOnFocus: true, 
-      refreshInterval: 10000 // refresh telemetry every 10 seconds
-    }
-  );
+  const activeRouter = profiles?.find(r => r.id === routerId);
 
-  // 3. Fetch revenue stats
-  const { data: revenue, error: revenueError, mutate: mutateRevenue } = useSWR(
+  // Fetch revenue stats
+  const { data: revenue, mutate: mutateRevenue } = useSWR(
     routerId ? `router-revenue-${routerId}` : null,
     () => {
       const end = new Date();
@@ -79,12 +69,12 @@ export default function Home() {
   // Telemetry Graph History States
   const [historyData, setHistoryData] = useState<any[]>([]);
   const [isHistoryLoading, setIsHistoryLoading] = useState<boolean>(true);
-  const [timeRange, setTimeRange] = useState<number>(24); // default to 24 hours
+  const [timeRange, setTimeRange] = useState<number>(24);
   const [selectedMetric, setSelectedMetric] = useState<'cpu' | 'ram' | 'users' | 'temp'>('users');
   const [hoveredPoint, setHoveredPoint] = useState<any | null>(null);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
 
-  // Fetch telemetry history on mount, active router change, or time range change
+  // Fetch telemetry history on mount or time range change
   useEffect(() => {
     if (!routerId) return;
     let active = true;
@@ -92,7 +82,6 @@ export default function Home() {
     fetchRouterHistoryAPI(timeRange, 500)
       .then(data => {
         if (active) {
-          // Sort chronologically
           const sorted = [...data].sort((a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime());
           setHistoryData(sorted);
           setIsHistoryLoading(false);
@@ -119,12 +108,11 @@ export default function Home() {
     }
     
     const x = clientX - rect.left;
-    const relativeX = (x / rect.width) * 500; // Map back to 500 width viewbox
+    const relativeX = (x / rect.width) * 500;
     
     const { points } = getChartParams();
     if (points.length === 0) return;
 
-    // Find nearest point
     let nearestIdx = 0;
     let minDist = Infinity;
     points.forEach((p, idx) => {
@@ -144,12 +132,6 @@ export default function Home() {
     setHoveredPoint(null);
   };
 
-  if (!routerId) {
-    return null; // Let ClientLayout handle router selection overlay
-  }
-
-  const activeRouter = profiles?.find(r => r.id === routerId);
-
   const handleRefresh = async () => {
     await Promise.all([mutateProfiles(), mutateStatus(), mutateRevenue()]);
   };
@@ -158,7 +140,6 @@ export default function Home() {
     const health = (status as any)?.health;
     if (health == null) return null;
 
-    // Format 1: Array of {name, value} objects (RouterOS 7.x)
     if (Array.isArray(health)) {
       const entry = health.find((i: any) =>
         i.name === 'temperature' ||
@@ -168,7 +149,6 @@ export default function Home() {
       return entry?.value ?? null;
     }
 
-    // Format 2: Plain object — use ?? so 0°C is treated as valid
     if (typeof health === 'object') {
       const val = health.temperature ?? health['cpu-temperature'] ?? health['board-temperature1'] ?? null;
       return val !== null ? Number(val) : null;
@@ -230,7 +210,6 @@ export default function Home() {
 
     const valRange = maxVal - minVal || 1;
 
-    // SVG grid: 0 to 500 wide, 0 to 180 high (leaving margins)
     const width = 500;
     const height = 180;
     const paddingLeft = 40;
@@ -250,34 +229,26 @@ export default function Home() {
 
     if (points.length === 0) return { points: [], areaPath: '', linePath: '', minVal, maxVal, chartWidth, chartHeight, paddingLeft, paddingTop };
 
-    // Line path
     const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ');
-
-    // Area path
     const areaPath = `${linePath} L ${points[points.length - 1].x} ${paddingTop + chartHeight} L ${points[0].x} ${paddingTop + chartHeight} Z`;
 
     return { points, areaPath, linePath, minVal, maxVal, chartWidth, chartHeight, paddingLeft, paddingTop };
   };
 
-  const isOnline = status?.online ?? false;
-  const isStatusLoading = !status && !statusError;
   const temp = getTemperature();
 
-  // Strip interfaces list to wifi/wlan and ether1-5, hiding wg, lo, bridge, etc.
   const filteredInterfaces = (((status as any)?.interfaces as any[]) || []).filter((inf: any) => {
     const name = (inf.name || '').toLowerCase();
-    // Explicitly hide wireguard, loopback, bridge, and btj interfaces
     if (name.includes('wg') || name.includes('lo') || name === 'lo' || name.includes('bridge') || name.includes('btj')) {
       return false;
     }
-    // Only allow wifi/wlan and ether1-5
     const isWifi = name.includes('wifi') || name.includes('wlan');
     const isEther1to5 = name.includes('ether1') || name.includes('ether2') || name.includes('ether3') || name.includes('ether4') || name.includes('ether5');
     return isWifi || isEther1to5;
   });
 
   return (
-    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
+    <div style={{ position: 'relative', padding: '16px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '20px', width: '100%' }}>
       
       {showPasswordWarning && (
         <div className="glass-card" style={{
@@ -349,7 +320,7 @@ export default function Home() {
         </div>
         <button
           onClick={handleRefresh}
-          disabled={isStatusValidating}
+          disabled={isStatusLoading}
           style={{
             padding: '8px',
             borderRadius: '10px',
@@ -366,12 +337,12 @@ export default function Home() {
           onMouseLeave={e => e.currentTarget.style.backgroundColor = 'var(--secondary)'}
           title={t('common.loading')}
         >
-          <RefreshCcw size={16} className={isStatusValidating ? 'spinner' : ''} />
+          <RefreshCcw size={16} className={isStatusLoading ? 'spinner' : ''} />
         </button>
       </div>
 
       {/* Router Connection Status Banner */}
-      {!isOnline && !isStatusLoading && (
+      {!isConnected && !isStatusLoading && (
         <div className="glass-card" style={{
           borderColor: 'rgba(239, 68, 68, 0.3)',
           backgroundColor: 'rgba(239, 68, 68, 0.06)',
@@ -392,7 +363,7 @@ export default function Home() {
       )}
 
       {/* Hardware & Session Telemetry (System Health & Performance) */}
-      {(isOnline || isStatusLoading) && (
+      {(isConnected || isStatusLoading) && (
         <div className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -400,7 +371,6 @@ export default function Home() {
                 {t('dashboard.systemHealth')}
               </h3>
               
-              {/* Online/Offline/Connecting Status Badge directly in the header */}
               {isStatusLoading ? (
                 <div style={{
                   display: 'flex',
@@ -413,7 +383,7 @@ export default function Home() {
                   <span className="status-dot" style={{ width: '6px', height: '6px', backgroundColor: 'var(--primary)', borderRadius: '50%', display: 'inline-block' }} />
                   <span style={{ fontSize: '9px', fontWeight: '700', color: 'var(--primary)', textTransform: 'uppercase' }}>{t('dashboard.connectingBadge')}</span>
                 </div>
-              ) : isOnline ? (
+              ) : isConnected ? (
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -519,7 +489,7 @@ export default function Home() {
                 <span style={{ fontSize: '15px', fontWeight: '800', color: 'var(--foreground)', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {isStatusLoading ? (
                     <span className="animate-pulse" style={{ fontWeight: '500', color: 'var(--text-muted)', fontSize: '12px' }}>{t('common.loading')}</span>
-                  ) : isOnline ? (
+                  ) : isConnected ? (
                     status?.activeUsers ?? 0
                   ) : (
                     '—'
@@ -550,7 +520,7 @@ export default function Home() {
                 <span style={{ fontSize: '14px', fontWeight: '800', color: 'var(--foreground)', marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                   {isStatusLoading ? (
                     <span className="animate-pulse" style={{ fontWeight: '500', color: 'var(--text-muted)', fontSize: '11px' }}>{t('common.loading')}</span>
-                  ) : isOnline && status?.uptime ? (
+                  ) : isConnected && status?.uptime ? (
                     formatUptimeAPI(status.uptime)
                   ) : (
                     '—'
@@ -704,7 +674,7 @@ export default function Home() {
             ) : (
               <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <ShieldCheck size={12} color="var(--accent)" />
-                {t('dashboard.ssidConfigured')}: <strong style={{ color: 'var(--foreground)' }}>{status?.wifiName || activeRouter?.wifiName || 'ود الجاك واي فاي'}</strong>
+                {t('dashboard.ssidConfigured')}: <strong style={{ color: 'var(--foreground)' }}>{status?.wifiName || activeRouter?.wifiName || 'WiFi Network'}</strong>
               </span>
             )}
 
@@ -749,7 +719,7 @@ export default function Home() {
           gap: '12px'
         }}>
           {/* Voucher Shortcut */}
-          <Link href="/vouchers" className="glass-card" style={{
+          <Link href={`/${routerId}/vouchers`} className="glass-card" style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -769,7 +739,7 @@ export default function Home() {
           </Link>
 
           {/* Batch Shortcut */}
-          <Link href="/batch" className="glass-card" style={{
+          <Link href={`/${routerId}/batch`} className="glass-card" style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -789,7 +759,7 @@ export default function Home() {
           </Link>
 
           {/* Devices Shortcut */}
-          <Link href="/aps" className="glass-card" style={{
+          <Link href={`/${routerId}/aps`} className="glass-card" style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -809,7 +779,7 @@ export default function Home() {
           </Link>
 
           {/* Revenue Shortcut */}
-          <Link href="/revenue" className="glass-card" style={{
+          <Link href={`/${routerId}/revenue`} className="glass-card" style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -829,7 +799,7 @@ export default function Home() {
           </Link>
 
           {/* Router Settings Shortcut */}
-          <Link href="/settings" className="glass-card" style={{
+          <Link href={`/${routerId}/settings`} className="glass-card" style={{
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
@@ -850,10 +820,8 @@ export default function Home() {
         </div>
       </div>
 
-
-
       {/* Telemetry History Graph Card */}
-      {(isOnline || isStatusLoading) && (
+      {(isConnected || isStatusLoading) && (
         <div className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
             <h3 style={{ fontSize: '12px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
@@ -953,7 +921,6 @@ export default function Home() {
                 selectedMetric === 'cpu' ? '#3b82f6' :
                 selectedMetric === 'ram' ? '#a855f7' : '#f97316';
 
-              // Format Y-axis grid labels
               const gridLines = [0, 0.25, 0.5, 0.75, 1];
 
               return (
@@ -1056,7 +1023,7 @@ export default function Home() {
                     />
                   )}
 
-                  {/* Hover tooltip box (rendered in SVG space for seamless viewport alignment) */}
+                  {/* Hover tooltip box */}
                   {hoveredPoint && (() => {
                     const formatTooltipVal = (v: number) => {
                       if (selectedMetric === 'cpu') return `${v}%`;
@@ -1075,7 +1042,6 @@ export default function Home() {
                     const valText = formatTooltipVal(hoveredPoint.value);
                     const metricName = getMetricLabel();
                     
-                    // Put tooltip in top-right or top-left depending on hover position to prevent overflow
                     const isRight = hoveredPoint.x > 250;
                     const tooltipWidth = 175;
                     const tooltipHeight = 44;
@@ -1093,7 +1059,6 @@ export default function Home() {
                           strokeWidth="1.2"
                           style={{ filter: 'drop-shadow(0 4px 12px rgba(0,0,0,0.5))' }}
                         />
-                        {/* Colored left/right indicator bar */}
                         <rect
                           x={isRtl ? tooltipWidth - 4 : 0}
                           y="0"
@@ -1102,7 +1067,6 @@ export default function Home() {
                           fill={activeColor}
                           rx="2"
                         />
-                        {/* Line 1: Date & Time */}
                         <text
                           x={isRtl ? tooltipWidth - 14 : 14}
                           y="17"
@@ -1114,7 +1078,6 @@ export default function Home() {
                         >
                           {`${dateStr}, ${timeStr}`}
                         </text>
-                        {/* Line 2: Metric name & value */}
                         <text
                           x={isRtl ? tooltipWidth - 14 : 14}
                           y="32"
@@ -1137,7 +1100,7 @@ export default function Home() {
       )}
 
       {/* Interface Speeds Card */}
-      {(isOnline || isStatusLoading) && filteredInterfaces.length > 0 && (
+      {(isConnected || isStatusLoading) && filteredInterfaces.length > 0 && (
         <div className="glass-card" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <h3 style={{ fontSize: '12px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
@@ -1234,7 +1197,7 @@ export default function Home() {
             <h3 style={{ fontSize: '12px', fontWeight: '800', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.6px', margin: 0 }}>
               {t('dashboard.revenueSummary')}
             </h3>
-            <Link href="/revenue" style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Link href={`/${routerId}/revenue`} style={{ fontSize: '11.5px', fontWeight: '700', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               {t('revenue.detailedStats')} <ChevronRight size={12} style={{ transform: isRtl ? 'rotate(180deg)' : 'none' }} />
             </Link>
           </div>

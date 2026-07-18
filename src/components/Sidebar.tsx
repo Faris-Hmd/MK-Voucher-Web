@@ -116,17 +116,17 @@ export default function Sidebar({
     ];
 
   // Router-specific items (visible only when router connected)
-  const routerItems = [
-    { href: '/', label: t('sidebar.dashboard'), icon: LayoutDashboard },
-    { href: '/revenue', label: t('sidebar.revenue'), icon: TrendingUp },
-    { href: '/vouchers', label: t('sidebar.vouchers'), icon: Ticket },
-    { href: '/profiles', label: t('sidebar.profiles'), icon: Server },
-    { href: '/batch', label: t('sidebar.batchPrint'), icon: Layers },
-    { href: '/users', label: t('sidebar.users'), icon: Users },
-    { href: '/aps', label: t('sidebar.devices'), icon: Laptop },
-    { href: '/records', label: t('sidebar.audit'), icon: ClipboardList },
-    { href: '/settings', label: t('sidebar.settings'), icon: Settings },
-  ];
+  const routerItems = activeRouter ? [
+    { href: `/${activeRouter.id}`, label: t('sidebar.dashboard'), icon: LayoutDashboard },
+    { href: `/${activeRouter.id}/revenue`, label: t('sidebar.revenue'), icon: TrendingUp },
+    { href: `/${activeRouter.id}/vouchers`, label: t('sidebar.vouchers'), icon: Ticket },
+    { href: `/${activeRouter.id}/profiles`, label: t('sidebar.profiles'), icon: Server },
+    { href: `/${activeRouter.id}/batch`, label: t('sidebar.batchPrint'), icon: Layers },
+    { href: `/${activeRouter.id}/users`, label: t('sidebar.users'), icon: Users },
+    { href: `/${activeRouter.id}/aps`, label: t('sidebar.devices'), icon: Laptop },
+    { href: `/${activeRouter.id}/records`, label: t('sidebar.audit'), icon: ClipboardList },
+    { href: `/${activeRouter.id}/settings`, label: t('sidebar.settings'), icon: Settings },
+  ] : [];
 
   const SidebarContainer = isMobile ? 'div' : 'aside';
 

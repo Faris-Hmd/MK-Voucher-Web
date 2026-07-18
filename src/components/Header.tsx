@@ -39,19 +39,19 @@ export default function Header({
   const { language, setLanguage, t } = useLanguage();
 
   const getTabTitle = () => {
-    switch (pathname) {
-      case '/': return t('common.home');
-      case '/account': return t('sidebar.accountDetails');
-      case '/vouchers': return t('sidebar.vouchers');
-      case '/profiles': return t('sidebar.profiles');
-      case '/batch': return t('sidebar.batchPrint');
-      case '/users': return t('sidebar.users');
-      case '/aps': return t('sidebar.devices');
-      case '/records': return t('sidebar.audit');
-      case '/revenue': return t('sidebar.revenue');
-      case '/settings': return t('sidebar.settings');
-      default: return 'App';
+    if (pathname === '/' || (activeRouter && pathname === `/${activeRouter.id}`)) {
+      return t('common.home');
     }
+    if (pathname.endsWith('/account')) return t('sidebar.accountDetails');
+    if (pathname.endsWith('/vouchers')) return t('sidebar.vouchers');
+    if (pathname.endsWith('/profiles')) return t('sidebar.profiles');
+    if (pathname.endsWith('/batch')) return t('sidebar.batchPrint');
+    if (pathname.endsWith('/users')) return t('sidebar.users');
+    if (pathname.endsWith('/aps')) return t('sidebar.devices');
+    if (pathname.endsWith('/records')) return t('sidebar.audit');
+    if (pathname.endsWith('/revenue')) return t('sidebar.revenue');
+    if (pathname.endsWith('/settings')) return t('sidebar.settings');
+    return 'App';
   };
 
   const title = getTabTitle();
