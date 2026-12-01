@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { updateRouterProfileAPI, fetchSingleRouterStatusAPI, provisionHotspotFilesAPI, provisionHotspotServerAPI, provisionWifiSSIDAPI, provisionTimezoneAPI, fetchRouterProfilesAPI } from '@/api';
+import { updateRouterProfileAPI, fetchSingleRouterStatusAPI, provisionHotspotFilesAPI, fetchHotspotUploadJobStatusAPI, provisionHotspotServerAPI, provisionWifiSSIDAPI, provisionTimezoneAPI, fetchRouterProfilesAPI } from '@/api';
 import useSWR from 'swr';
 import { useLanguage } from '@/context/LanguageContext';
 import {
@@ -310,7 +310,34 @@ export default function SettingsPage() {
             supportName: supportNameEdit,
             supportPhone: supportPhoneEdit
           });
-          if (res.success) {
+
+          if (res.jobId) {
+            const jobId = res.jobId;
+            let completed = false;
+            let attempts = 0;
+            const maxAttempts = 120; // Up to 4 minutes polling
+
+            while (!completed && attempts < maxAttempts) {
+              await new Promise(resolve => setTimeout(resolve, 2000));
+              attempts++;
+              try {
+                const jobStatus = await fetchHotspotUploadJobStatusAPI(activeRouterId, jobId);
+                if (jobStatus.status === 'completed') {
+                  completed = true;
+                  showAlert(t('settings.modal.filesUploadedTitle'), t('settings.modal.filesUploadedMsg'), 'success');
+                } else if (jobStatus.status === 'failed') {
+                  completed = true;
+                  showAlert(t('settings.modal.uploadFailedTitle'), jobStatus.error || 'Failed to upload portal files.', 'error');
+                }
+              } catch (pollErr) {
+                console.warn('Error polling upload status:', pollErr);
+              }
+            }
+
+            if (!completed) {
+              showAlert(t('settings.modal.uploadFailedTitle'), 'Upload status check timed out.', 'error');
+            }
+          } else if (res.success) {
             showAlert(t('settings.modal.filesUploadedTitle'), t('settings.modal.filesUploadedMsg'), 'success');
           } else {
             showAlert(t('settings.modal.uploadFailedTitle'), res.message || 'Failed to upload portal files.', 'error');

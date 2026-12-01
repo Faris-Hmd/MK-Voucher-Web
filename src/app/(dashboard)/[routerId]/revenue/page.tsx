@@ -89,7 +89,7 @@ export default function RevenuePage() {
   const isLoading = !stats && !error;
 
   const trendData = stats ? (groupPeriod === 'week' ? stats.weekly : stats.monthly) : [];
-  const dailyData = stats?.daily || [];
+  const dailyData = (stats?.daily || []).slice(-30);
   const profileData = stats?.profiles || [];
 
   // Custom Bar Chart Render Function (Weekly / Monthly Grouping)

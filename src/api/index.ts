@@ -376,6 +376,15 @@ export const updateRouterProfileAPI = async (
   });
 };
 
+export interface UploadJobStatus {
+  id: string;
+  routerId: string;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  progress: number;
+  message?: string;
+  error?: string;
+}
+
 export const provisionHotspotFilesAPI = async (
   id: string,
   data: {
@@ -383,11 +392,18 @@ export const provisionHotspotFilesAPI = async (
     supportName?: string;
     supportPhone?: string;
   }
-): Promise<{ success: boolean; message: string }> => {
+): Promise<{ success: boolean; message: string; jobId?: string; status?: string }> => {
   return apiCall(`/routers/${id}/provision/hotspot-files`, {
     method: 'POST',
     body: data,
-    timeoutMs: 180_000
+    timeoutMs: 30_000
+  });
+};
+
+export const fetchHotspotUploadJobStatusAPI = async (id: string, jobId: string): Promise<UploadJobStatus> => {
+  return apiCall(`/routers/${id}/provision/hotspot-files/status/${jobId}`, {
+    cache: 'no-store',
+    timeoutMs: 15_000
   });
 };
 
